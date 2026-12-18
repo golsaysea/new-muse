@@ -8,7 +8,7 @@ import { Confirm, Dialog } from "../components/Overlay";
 import { Button, Field, IconButton, Pill, Segmented, Spinner, Switch, TextInput } from "../components/ui";
 import { agentTemplates, pickAgentUrl } from "../lib/agentTemplates";
 import { act, call } from "../lib/api";
-import { IS_LINUX } from "../lib/platform";
+import { IS_LINUX, IS_MAC, IS_WIN } from "../lib/platform";
 import { pushToast, useUi } from "../lib/store";
 import { cx } from "../lib/ui";
 import { AddressPicker, DOMAIN_MSG, DomainCard, UNREACHABLE_NOTE } from "./SettingsDomain";
@@ -254,7 +254,11 @@ function TunnelState({ api }: { api: ApiStatus }) {
 function AccessDetail({ api }: { api: ApiStatus }) {
   if (api.access === "local") return <p className="text-sm text-ink-2">{t("Chỉ chương trình chạy trên máy này (ví dụ Claude Code, n8n cài cùng máy) gọi được, qua địa chỉ {localUrl}.", { localUrl: api.localUrl ?? `http://127.0.0.1:${api.port}` })}</p>;
   if (api.access === "lan") {
-    const fw = IS_LINUX ? `sudo ufw allow ${api.port}/tcp` : `New-NetFirewallRule -DisplayName "New-muse API" -Direction Inbound -Protocol TCP -LocalPort ${api.port} -Action Allow -Profile Private`;
+    const fw = IS_LINUX
+      ? `sudo ufw allow ${api.port}/tcp`
+      : IS_MAC
+        ? `lsof -nP -iTCP:${api.port} -sTCP:LISTEN`
+        : `New-NetFirewallRule -DisplayName "New-muse API" -Direction Inbound -Protocol TCP -LocalPort ${api.port} -Action Allow -Profile Private`;
     return (
       <div className="flex flex-col gap-3">
         <p className="text-sm text-ink-2">{t("Máy trong mạng nội bộ hoặc Tailscale gọi được; địa chỉ từ Internet công cộng bị từ chối. Địa chỉ của máy này:")}</p>
@@ -262,9 +266,11 @@ function AccessDetail({ api }: { api: ApiStatus }) {
         <p className="text-sm text-ink-2">
           {IS_LINUX
             ? t("Nếu máy khác không gọi tới được, mở cổng ở tường lửa của máy (app không tự sửa tường lửa). Với ufw, chạy lệnh dưới:")
-            : t("Nếu máy khác không gọi tới được, quản trị viên mở tường lửa Windows bằng lệnh PowerShell dưới (app không tự sửa tường lửa):")}
+            : IS_MAC
+              ? t("Nếu máy khác không gọi tới được, hãy cho phép New-muse nhận kết nối đến trong Cài đặt hệ thống › Mạng › Tường lửa (app không tự sửa tường lửa). Kiểm tra cổng bằng lệnh dưới:")
+              : t("Nếu máy khác không gọi tới được, quản trị viên mở tường lửa Windows bằng lệnh PowerShell dưới (app không tự sửa tường lửa):")}
         </p>
-        <CodeLine text={fw} label={t("Chép lệnh mở tường lửa")} />
+        <CodeLine text={fw} label={IS_MAC ? t("Chép lệnh kiểm tra") : t("Chép lệnh mở tường lửa")} />
       </div>
     );
   }
@@ -309,7 +315,7 @@ function NamedTunnelForm({ api }: { api: ApiStatus }) {
           <TextInput id="named-host" value={host} onChange={(e) => setHost(e.target.value)} placeholder={t("muse.tenmiencuaanh.com")} autoComplete="off" spellCheck={false} />
         </Field>
         {needToken ? (
-          <Field label={t("Token đường hầm")} htmlFor="named-token" hint={plainStore ? t("Máy không có kho khoá: lưu không mã hoá, không hiện lại") : IS_LINUX ? t("Lưu mã hoá bằng kho khoá của máy, không hiện lại") : t("Lưu mã hoá bằng Windows, không hiện lại")}>
+          <Field label={t("Token đường hầm")} htmlFor="named-token" hint={plainStore ? t("Máy không có kho khoá: lưu không mã hoá, không hiện lại") : !IS_WIN ? t("Lưu mã hoá bằng kho khoá của máy, không hiện lại") : t("Lưu mã hoá bằng Windows, không hiện lại")}>
             <TextInput id="named-token" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false} />
           </Field>
         ) : (

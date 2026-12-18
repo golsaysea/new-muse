@@ -72,6 +72,12 @@ export async function defaultProcessPath(pid: number): Promise<string | null> {
       );
     });
   }
+  if (process.platform === "darwin") {
+    const { execFile } = await import("node:child_process");
+    return new Promise((resolve) => {
+      execFile("ps", ["-p", String(Math.trunc(pid)), "-o", "comm="], { timeout: 5_000 }, (err, stdout) => resolve(err ? null : stdout.trim() || null));
+    });
+  }
   try {
     process.kill(pid, 0);
     return "";

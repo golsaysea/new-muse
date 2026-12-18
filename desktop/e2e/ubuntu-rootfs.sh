@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds an Ubuntu 24.04 root folder for linux_package_e2e.py: the official ubuntu-base archive (checksum verified)
 # plus exactly the packages README.txt names — nothing else, so a library the app needs and the read-me forgot shows
-# up as a failure. No Node.js and no Python inside: the `muse4ai` command has to run on the app's own program.
+# up as a failure. No Node.js and no Python inside: the `new-muse` command has to run on the app's own program.
 #
 #   sh e2e/ubuntu-rootfs.sh [folder]        default /tmp/ub/rootfs; needs root (mount namespace + chroot) and network
 #   RUN_IN="sh e2e/in-rootfs.sh" python3 e2e/linux_package_e2e.py

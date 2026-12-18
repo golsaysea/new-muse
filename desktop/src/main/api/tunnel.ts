@@ -1,5 +1,4 @@
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { BRAND } from "../../shared/brand";
@@ -15,7 +14,8 @@ import {
   type TunnelBinary,
 } from "../../shared/api/constants";
 import type { TunnelState, TunnelStatus } from "../../shared/types";
-import { childEnv as baseEnv, defaultProcessPath, freePort, samePath, sha256File } from "./childProc";
+import { childEnv as baseEnv, defaultProcessPath, downloadVerified, freePort, HashMismatchError, removeFile, samePath, sha256File } from "./childProc";
+import { extractEntry } from "./archive";
 
 // R30 — cloudflared as a hidden child process of the app: pinned build + SHA-256, no service, no machine config,
 // token only in the child's environment, "online" only after the public URL answers with our instance id.
@@ -255,49 +255,51 @@ export class TunnelManager {
     }
     this.set("downloading", { progress: 0, error: null });
     const part = `${exe}.part`;
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), TUNNEL_DOWNLOAD_TIMEOUT_MS);
+    const archive = b.archiveSha256 && b.entry ? `${exe}.tgz` : null;
     try {
-      const res = await this.d.fetch(b.url, { signal: ac.signal, redirect: "follow" });
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-      const total = Number(res.headers.get("content-length")) || b.bytes;
-      const h = createHash("sha256");
-      const out = fs.createWriteStream(part);
-      let got = 0;
-      let lastReport = 0;
-      const reader = res.body.getReader();
-      for (;;) {
-        if (gen !== this.gen) throw new Error("cancelled");
-        const { done, value } = await reader.read();
-        if (done) break;
-        h.update(value);
-        got += value.length;
-        if (!out.write(value)) await new Promise((r) => out.once("drain", r));
-        const now = Date.now();
-        if (now - lastReport > 250) {
-          lastReport = now;
-          this.set("downloading", { progress: Math.min(1, got / total) });
-        }
-      }
-      await new Promise<void>((resolve, reject) => out.end((e?: Error | null) => (e ? reject(e) : resolve())));
-      const digest = h.digest("hex");
-      if (digest !== b.sha256) {
-        fs.rmSync(part, { force: true });
-        this.d.log("warn", "downloaded tunnel binary hash mismatch", { expected: b.sha256, actual: digest, bytes: got });
-        throw new Error(TUNNEL_MSG.hashMismatch);
+      let bytes: number;
+      if (archive && b.archiveSha256 && b.entry) {
+        bytes = await downloadVerified({
+          url: b.url,
+          dest: archive,
+          sha256: b.archiveSha256,
+          expectedBytes: b.archiveBytes ?? b.bytes,
+          timeoutMs: TUNNEL_DOWNLOAD_TIMEOUT_MS,
+          fetch: this.d.fetch,
+          cancelled: () => gen !== this.gen,
+          onProgress: (p) => this.set("downloading", { progress: p }),
+        });
+        await extractEntry(archive, b.entry, part);
+        const h = await sha256File(part);
+        if (h !== b.sha256) throw new HashMismatchError(b.sha256, h);
+      } else {
+        bytes = await downloadVerified({
+          url: b.url,
+          dest: part,
+          sha256: b.sha256,
+          expectedBytes: b.bytes,
+          timeoutMs: TUNNEL_DOWNLOAD_TIMEOUT_MS,
+          fetch: this.d.fetch,
+          cancelled: () => gen !== this.gen,
+          onProgress: (p) => this.set("downloading", { progress: p }),
+        });
       }
       fs.renameSync(part, exe);
       if (process.platform !== "win32") fs.chmodSync(exe, 0o755);
-      this.d.log("info", "tunnel binary downloaded and verified", { bytes: got });
+      this.d.log("info", "tunnel binary downloaded and verified", { bytes });
       return exe;
     } catch (e) {
-      fs.rmSync(part, { force: true });
+      if (e instanceof HashMismatchError) {
+        this.d.log("warn", "downloaded tunnel binary hash mismatch", { expected: e.expected, actual: e.actual });
+        throw new Error(TUNNEL_MSG.hashMismatch);
+      }
       const msg = (e as Error).message;
       if (msg === TUNNEL_MSG.hashMismatch || msg === "cancelled") throw e;
       this.d.log("warn", "tunnel download failed", { error: msg });
       throw new Error(TUNNEL_MSG.download);
     } finally {
-      clearTimeout(timer);
+      removeFile(part);
+      if (archive) removeFile(archive);
     }
   }
 

@@ -55,14 +55,36 @@ export interface TunnelBinary {
   sha256: string;
   bytes: number;
   file: string;
+  /** Archive SHA-256 and inner entry when distributed as a .tgz/.tar.gz archive (macOS). */
+  archiveSha256?: string;
+  archiveBytes?: number;
+  entry?: string;
 }
-/** Pinned cloudflared builds. Windows is the product; linux-x64 exists only for the developer E2E sandbox. */
+/** Pinned cloudflared builds for Windows, macOS, and Linux. */
 export const TUNNEL_BINARIES: Record<string, TunnelBinary> = {
   "win32-x64": {
     url: `https://github.com/cloudflare/cloudflared/releases/download/${TUNNEL_VERSION}/cloudflared-windows-amd64.exe`,
     sha256: "411b16d40c8d872243efeb52c550053d00af0a8a97fbb32e730fb8aba429eaa8",
     bytes: 55_344_848,
     file: `cloudflared-${TUNNEL_VERSION}.exe`,
+  },
+  "darwin-arm64": {
+    url: `https://github.com/cloudflare/cloudflared/releases/download/${TUNNEL_VERSION}/cloudflared-darwin-arm64.tgz`,
+    archiveSha256: "68b6bc4080ac1330234db2a9002d07f98b000537a1bd531a687b660d4160fa7f",
+    archiveBytes: 19_834_425,
+    entry: "cloudflared",
+    sha256: "49e7963072b2ca83fb44c09f4d4a7cda52d390c0c9c6f55bac83454a5bc43910",
+    bytes: 39_485_008,
+    file: `cloudflared-${TUNNEL_VERSION}`,
+  },
+  "darwin-x64": {
+    url: `https://github.com/cloudflare/cloudflared/releases/download/${TUNNEL_VERSION}/cloudflared-darwin-amd64.tgz`,
+    archiveSha256: "f11fbef4207d715892331917dafd437f032cf4b7137ed64dea3008338c1c613d",
+    archiveBytes: 21_798_275,
+    entry: "cloudflared",
+    sha256: "fdec0f9a1c726f4c10283fc0cd70e602d510c72887b737270433c81a08c883a9",
+    bytes: 42_420_080,
+    file: `cloudflared-${TUNNEL_VERSION}`,
   },
   "linux-x64": {
     url: `https://github.com/cloudflare/cloudflared/releases/download/${TUNNEL_VERSION}/cloudflared-linux-amd64`,
@@ -98,7 +120,7 @@ export interface CaddyBinary {
   sha256: string;
   file: string;
 }
-/** Pinned Caddy builds (Apache-2.0). Windows is the product; linux-x64 exists only for the developer sandbox tests. */
+/** Pinned Caddy builds (Apache-2.0) for Windows, macOS, and Linux. */
 export const CADDY_BINARIES: Record<string, CaddyBinary> = {
   "win32-x64": {
     url: `https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_windows_amd64.zip`,
@@ -107,6 +129,22 @@ export const CADDY_BINARIES: Record<string, CaddyBinary> = {
     entry: "caddy.exe",
     sha256: "5f93a9bd555f3aac9d33af2756ba14b3519d8cca4ffd55256bdaeab444c9db2a",
     file: `caddy-${CADDY_VERSION}.exe`,
+  },
+  "darwin-arm64": {
+    url: `https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_mac_arm64.tar.gz`,
+    archiveSha256: "cda3030e5d5b13eb9f0b6fb541037f633bddd958c070c5f561d7a5cccb581665",
+    archiveBytes: 17_297_953,
+    entry: "caddy",
+    sha256: "0d746e47f39d9706883b3633bf419feb25973e6caaa8eabbf5b44421d59e3973",
+    file: `caddy-${CADDY_VERSION}`,
+  },
+  "darwin-x64": {
+    url: `https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_mac_amd64.tar.gz`,
+    archiveSha256: "110c53e5c093e4cfce6eda787f94f23bef913c309f620fab26b4f678031841ad",
+    archiveBytes: 18_551_994,
+    entry: "caddy",
+    sha256: "8b27d3dc71bddaf49f63e8b5620ea49cb432b0b3b0a9685d5c06e0aac15bd928",
+    file: `caddy-${CADDY_VERSION}`,
   },
   "linux-x64": {
     url: `https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.tar.gz`,

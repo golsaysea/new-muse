@@ -5,7 +5,7 @@ import type { AgentUrl, ApiDomainProxy, ApiStatus, DomainState, DomainStep, Doma
 import { Confirm } from "../components/Overlay";
 import { Button, Field, IconButton, Pill, Segmented, Spinner, TextInput } from "../components/ui";
 import { act, call } from "../lib/api";
-import { IS_LINUX } from "../lib/platform";
+import { IS_LINUX, IS_MAC, IS_WIN } from "../lib/platform";
 import { pushToast } from "../lib/store";
 import { cx } from "../lib/ui";
 import { t } from "@shared/i18n";
@@ -138,7 +138,11 @@ function Guide({ api }: { api: ApiStatus }) {
   const [fwOpen, setFwOpen] = useState(false);
   const [sample, setSample] = useState<"caddy" | "nginx">("caddy");
   const ip = d.publicIp;
-  const fw = IS_LINUX ? "sudo ufw allow 80,443/tcp" : `New-NetFirewallRule -DisplayName "New-muse HTTPS" -Direction Inbound -Program "${d.caddyPath ?? "caddy.exe"}" -Protocol TCP -LocalPort 80,443 -Action Allow`;
+  const fw = IS_LINUX
+    ? "sudo ufw allow 80,443/tcp"
+    : IS_MAC
+      ? "lsof -nP -iTCP:80,443 -sTCP:LISTEN"
+      : `New-NetFirewallRule -DisplayName "New-muse HTTPS" -Direction Inbound -Program "${d.caddyPath ?? "caddy.exe"}" -Protocol TCP -LocalPort 80,443 -Action Allow`;
   // Linux keeps ports below 1024 for programs with the right to bind them; the app's own Caddy gets it once.
   const setcap = `sudo setcap cap_net_bind_service=+ep "${d.caddyPath ?? "caddy"}"`;
   return (
@@ -156,16 +160,18 @@ function Guide({ api }: { api: ApiStatus }) {
           <span className="text-sm text-ink-2">{t("2. Mở cổng TCP 80 và 443 ở tường lửa của nhà cung cấp VPS (hoặc chuyển cổng trên router).")}</span>
           <button type="button" onClick={() => setFwOpen((o) => !o)} aria-expanded={fwOpen} className="inline-flex w-fit items-center gap-1 rounded-md text-sm font-medium text-ink-2 hover:text-ink">
             <ChevronDown className={cx("size-4 transition-transform", fwOpen && "rotate-180")} aria-hidden />
-            {IS_LINUX ? t("Tường lửa của máy (cần quyền quản trị)") : t("Tường lửa Windows (quản trị viên chạy)")}
+            {!IS_WIN ? t("Tường lửa của máy (cần quyền quản trị)") : t("Tường lửa Windows (quản trị viên chạy)")}
           </button>
           {fwOpen && (
             <>
               <p className="text-xs text-ink-3">
                 {IS_LINUX
                   ? t("Chỉ cần khi tường lửa của máy (ví dụ ufw) đang chặn — app không tự sửa tường lửa.")
-                  : t("Chỉ cần khi tường lửa Windows đang chặn. Mở PowerShell bằng quyền quản trị viên rồi chạy — app không tự sửa tường lửa.")}
+                  : IS_MAC
+                    ? t("Chỉ cần khi tường lửa macOS đang chặn — kiểm tra trong Cài đặt hệ thống › Mạng › Tường lửa, hoặc bật pf theo cấu hình máy của anh.")
+                    : t("Chỉ cần khi tường lửa Windows đang chặn. Mở PowerShell bằng quyền quản trị viên rồi chạy — app không tự sửa tường lửa.")}
               </p>
-              <Copyable text={fw} label={t("Chép lệnh mở tường lửa")} />
+              <Copyable text={fw} label={IS_MAC ? t("Chép lệnh kiểm tra") : t("Chép lệnh mở tường lửa")} />
             </>
           )}
           {IS_LINUX && (

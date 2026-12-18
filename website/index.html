@@ -138,15 +138,14 @@
         <p class="section-sub" data-i18n="sec_dl_sub">完全脱离上游作者个人域名：支持从源码本地打包安装包，也支持直接在你的 GitHub 仓库一键发布本站点与版本。</p>
         <div class="release-grid">
           <article class="frost-card">
-            <div class="card-kicker">Source Build (Node.js 24)</div>
-            <h3 data-i18n="dl_src_t">本地一键构建与全量自检</h3>
-            <p data-i18n="dl_src_b">推荐直接由你自己从公开仓库克隆代码并构建桌面安装包，所见即所得，无需信任第三方预编译二进制。</p>
+            <div class="card-kicker">Windows · macOS · Linux</div>
+            <h3 data-i18n="dl_src_t">跨平台构建与全量自检 (Node.js 24)</h3>
+            <p data-i18n="dl_src_b">支持 Windows x64、macOS（Apple Silicon M 系列与 Intel）以及 Linux x64，可直接从 GitHub 仓库源码自检构建，或下载 GitHub Actions / Releases 产物。</p>
             <div class="code-box" style="margin-top: 14px;">
-              <pre><code>cd desktop
-npm ci
-npm run typecheck
-npm test
-npm run package:setup</code></pre>
+              <pre><code>cd desktop && npm ci && npm test
+npm run package:setup  # Windows EXE/ZIP
+npm run package:mac    # macOS .dmg (arm64/x64)
+npm run package:linux  # Linux .tar.gz</code></pre>
             </div>
           </article>
           <article class="frost-card">

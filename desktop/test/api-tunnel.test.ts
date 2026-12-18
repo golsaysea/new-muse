@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import { TUNNEL_BINARIES } from "../src/shared/api/constants";
 import { TUNNEL_MSG, TunnelManager, type TunnelDeps } from "../src/main/api/tunnel";
@@ -56,7 +57,7 @@ afterEach(async () => {
   rigs = [];
 });
 
-function makeRig(o: { downloadBytes?: Buffer; processTable?: Map<number, string>; preinstall?: Buffer | null } = {}): Rig {
+function makeRig(o: { downloadBytes?: Buffer; processTable?: Map<number, string>; preinstall?: Buffer | null; binary?: TunnelDeps["binary"] } = {}): Rig {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "muse-tunnel-"));
   const statuses: TunnelStatus[] = [];
   const spawns: Rig["spawns"] = [];
@@ -64,7 +65,7 @@ function makeRig(o: { downloadBytes?: Buffer; processTable?: Map<number, string>
   const killedPids: number[] = [];
   const probeInstance = { value: "inst-1" };
   const hostname = { value: "quiet-river-abc.trycloudflare.com" as string | null };
-  const binary = { url: "https://example.invalid/cloudflared.exe", sha256: BIN_SHA, bytes: BIN.length, file: "cloudflared-test.exe" };
+  const binary = o.binary ?? { url: "https://example.invalid/cloudflared.exe", sha256: BIN_SHA, bytes: BIN.length, file: "cloudflared-test.exe" };
   if (o.preinstall) fs.writeFileSync(path.join(dir, binary.file), o.preinstall);
   let pid = 4000;
   const fakeFetch = (async (input: string | URL) => {
@@ -113,6 +114,54 @@ describe("pinned binary (R30)", () => {
   it("the product pins cloudflared 2026.10.4 for Windows by SHA-256", () => {
     expect(TUNNEL_BINARIES["win32-x64"]).toMatchObject({ sha256: "411b16d40c8d872243efeb52c550053d00af0a8a97fbb32e730fb8aba429eaa8", bytes: 55_344_848 });
     expect(TUNNEL_BINARIES["win32-x64"].url).toContain("/2026.10.4/cloudflared-windows-amd64.exe");
+  });
+
+  it("pins cloudflared 2026.10.4 macOS .tgz archives and extracted binaries by SHA-256", () => {
+    expect(TUNNEL_BINARIES["darwin-arm64"]).toMatchObject({
+      url: "https://github.com/cloudflare/cloudflared/releases/download/2026.10.4/cloudflared-darwin-arm64.tgz",
+      archiveSha256: "68b6bc4080ac1330234db2a9002d07f98b000537a1bd531a687b660d4160fa7f",
+      entry: "cloudflared",
+      sha256: "49e7963072b2ca83fb44c09f4d4a7cda52d390c0c9c6f55bac83454a5bc43910",
+    });
+    expect(TUNNEL_BINARIES["darwin-x64"]).toMatchObject({
+      url: "https://github.com/cloudflare/cloudflared/releases/download/2026.10.4/cloudflared-darwin-amd64.tgz",
+      archiveSha256: "f11fbef4207d715892331917dafd437f032cf4b7137ed64dea3008338c1c613d",
+      entry: "cloudflared",
+      sha256: "fdec0f9a1c726f4c10283fc0cd70e602d510c72887b737270433c81a08c883a9",
+    });
+  });
+
+  it("downloads and extracts macOS .tgz archives while verifying both archive and extracted SHA-256", async () => {
+    const hdr = Buffer.alloc(512, 0);
+    Buffer.from("cloudflared").copy(hdr, 0);
+    Buffer.from("0000755\0").copy(hdr, 100);
+    Buffer.from("0000000\0").copy(hdr, 108);
+    Buffer.from("0000000\0").copy(hdr, 116);
+    Buffer.from(BIN.length.toString(8).padStart(11, "0") + "\0").copy(hdr, 124);
+    Buffer.from("00000000000\0").copy(hdr, 136);
+    Buffer.from("        ").copy(hdr, 148);
+    hdr[156] = 48; // '0' regular file
+    const sum = hdr.reduce((a, b) => a + b, 0);
+    Buffer.from(sum.toString(8).padStart(6, "0") + "\0 ").copy(hdr, 148);
+    const pad = Buffer.alloc((512 - (BIN.length % 512)) % 512, 0);
+    const tgz = gzipSync(Buffer.concat([hdr, BIN, pad, Buffer.alloc(1024, 0)]));
+    const tgzSha = createHash("sha256").update(tgz).digest("hex");
+
+    const r = makeRig({
+      downloadBytes: tgz,
+      binary: {
+        url: "https://example.invalid/cloudflared-darwin-arm64.tgz",
+        archiveSha256: tgzSha,
+        archiveBytes: tgz.length,
+        entry: "cloudflared",
+        sha256: BIN_SHA,
+        bytes: BIN.length,
+        file: "cloudflared-test",
+      },
+    });
+    r.t.start({ mode: "quick", originPort: 47821 });
+    await until(() => r.t.getStatus().state === "online");
+    expect(fs.readFileSync(r.t.exePath!)).toEqual(BIN);
   });
 
   it("AC-API-18a: an installed binary changed by one byte → error, file deleted, nothing started", async () => {

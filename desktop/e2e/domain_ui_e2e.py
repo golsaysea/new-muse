@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WORK = Path(os.environ.get("WORK", "/tmp/e2e-dom"))
 OUT = Path(os.environ.get("OUT", str(WORK / "img")))
 PORT = 9333
-DOMAIN = "api.muse4ai-e2e.example.com"
+DOMAIN = "api.new-muse-e2e.example.com"
 results = []
 
 
@@ -81,7 +81,7 @@ async def main():
     blocker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     blocker.bind(("0.0.0.0", 443))
     blocker.listen(5)
-    env = dict(os.environ, MUSE4AI_TEST="1", MUSE4AI_DATA=str(WORK / "data"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
+    env = dict(os.environ, NEW_MUSE_TEST="1", NEW_MUSE_DATA=str(WORK / "data"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
     if env.get("NIX_LD_LIBRARY_PATH") and env["NIX_LD_LIBRARY_PATH"] not in env.get("LD_LIBRARY_PATH", ""):  # nix machines keep Chromium's libraries here
         env["LD_LIBRARY_PATH"] = env["NIX_LD_LIBRARY_PATH"] + ":" + env.get("LD_LIBRARY_PATH", "")
     app = subprocess.Popen(

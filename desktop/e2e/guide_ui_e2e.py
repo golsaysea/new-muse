@@ -11,8 +11,8 @@ checks on the Windows VPS — is run by the lab capture run, P4).
   GUIDE-07  "View on the web" asks first; Cancel opens nothing and the window stays in the app
   GUIDE-08  "?" on Queue opens the Queue article
   OSS-01    Open source chapter lists the app credits and opens the MIT license text
-  SKILL-04  "Download skill" saves a ZIP byte-identical to the website's /downloads/muse4ai-skill.zip
-  SKILL-05  "Install for Claude Code" → confirm → 5 files under <home>/.claude/skills/muse4ai
+  SKILL-04  "Download skill" saves a ZIP byte-identical to the website's /downloads/new-muse-skill.zip
+  SKILL-05  "Install for Claude Code" → confirm → 5 files under <home>/.claude/skills/new-muse
   SKILL-06  second install → "Replace?" → Cancel leaves the files untouched
 
 Run from desktop/ after `npm run build`:  python3 e2e/guide_ui_e2e.py
@@ -135,7 +135,7 @@ async def scenario(page, home, save):
         await go(page, f"/guide/{slug}")
     check("GUIDE-02 5 articles opened with 0 http(s) requests", len(net) == 0, f"{len(net)} requests {net[:3]}")
     h2 = await page.locator("#guide-article h2").first.inner_text()
-    check("GUIDE-02 article renders its title", h2.strip() == "Teach your agent with the Muse4AI skill", h2)
+    check("GUIDE-02 article renders its title", h2.strip() == "Teach your agent with the New-muse skill", h2)
     await shot(page, "02_agent_skill_en")
 
     # GUIDE-04
@@ -214,10 +214,10 @@ async def scenario(page, home, save):
     await go(page, "/guide/agent-skill")
     await page.get_by_role("button", name="Download skill (.zip)").click()
     await asyncio.sleep(1.0)
-    zips = list(Path(save).glob("muse4ai-skill-*.zip"))
+    zips = list(Path(save).glob("new-muse-skill-*.zip"))
     web_zip = WORK / "web-skill.zip"
     try:
-        urllib.request.urlretrieve(f"{WEB}/downloads/muse4ai-skill.zip", web_zip)
+        urllib.request.urlretrieve(f"{WEB}/downloads/new-muse-skill.zip", web_zip)
         same = bool(zips) and sha(zips[0]) == sha(web_zip)
         note = f"{zips[0].name if zips else 'none'} {sha(zips[0])[:12] if zips else ''} vs web {sha(web_zip)[:12]}"
     except Exception as e:  # noqa: BLE001
@@ -225,7 +225,7 @@ async def scenario(page, home, save):
     check("SKILL-04 app ZIP is byte-identical to the website ZIP", same, note)
 
     # SKILL-05: install
-    target = Path(home) / ".claude" / "skills" / "muse4ai"
+    target = Path(home) / ".claude" / "skills" / "new-muse"
     await page.get_by_role("button", name="Install for Claude Code").click()
     dlg = page.get_by_role("dialog")
     await dlg.wait_for(timeout=3000)
@@ -234,7 +234,7 @@ async def scenario(page, home, save):
     await dlg.get_by_role("button", name="Install", exact=True).click()
     await asyncio.sleep(1.0)
     files = sorted(str(p.relative_to(target)) for p in target.rglob("*") if p.is_file()) if target.exists() else []
-    src = {f: sha(ROOT.parent / "agent-kit" / "muse4ai" / f) for f in files}
+    src = {f: sha(ROOT.parent / "agent-kit" / "new-muse" / f) for f in files}
     ok = len(files) == 5 and all(sha(target / f) == src[f] for f in files) and str(target) in shown
     check("SKILL-05 install writes 5 files with matching hashes; dialog shows the folder", ok, ", ".join(files))
     await shot(page, "10_installed_toast")
@@ -264,7 +264,7 @@ async def main():
     env = dict(os.environ)
     if env.get("NIX_LD_LIBRARY_PATH"):
         env["LD_LIBRARY_PATH"] = env["NIX_LD_LIBRARY_PATH"] + ":" + env.get("LD_LIBRARY_PATH", "")
-    env = dict(env, MUSE4AI_TEST="1", MUSE4AI_DATA=str(WORK / "data"), MUSE4AI_TEST_SAVE_DIR=str(save), MUSE4AI_TEST_HOME=str(home), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
+    env = dict(env, NEW_MUSE_TEST="1", NEW_MUSE_DATA=str(WORK / "data"), NEW_MUSE_TEST_SAVE_DIR=str(save), NEW_MUSE_TEST_HOME=str(home), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
     app = launch(env)
     try:
         async with async_playwright() as p:

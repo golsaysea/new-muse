@@ -1,4 +1,4 @@
-// AC-MCP-02/03 (V): the official MCP TypeScript SDK talks to a running Muse4AI over Streamable HTTP with a Bearer key.
+// AC-MCP-02/03 (V): the official MCP TypeScript SDK talks to a running New-muse over Streamable HTTP with a Bearer key.
 // Usage (from desktop/): node e2e/mcp_sdk_check.mjs <label> <baseUrl> <keyFile> <skillMdPath>
 // Prints PASS/FAIL lines only; never prints the key.
 import { readFileSync } from "node:fs";
@@ -13,7 +13,7 @@ let fails = 0;
 const check = (id, ok, detail = "") => { if (!ok) fails++; console.log(`${ok ? "PASS" : "FAIL"} ${id} [${label}] ${detail}`); };
 
 async function connect(token) {
-  const client = new Client({ name: "muse4ai-lab-check", version: "1.0.0" });
+  const client = new Client({ name: "new-muse-lab-check", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(new URL("/mcp", base), { requestInit: { headers: { Authorization: `Bearer ${token}` } } });
   await client.connect(transport);
   return client;
@@ -25,8 +25,8 @@ try {
   const tools = await c.listTools();
   const names = tools.tools.map((t) => t.name).sort();
   const res = await c.listResources();
-  const guide = res.resources.find((r) => r.uri === "muse4ai://guide");
-  const read = await c.readResource({ uri: "muse4ai://guide" });
+  const guide = res.resources.find((r) => r.uri === "new-muse://guide");
+  const read = await c.readResource({ uri: "new-muse://guide" });
   const text = read.contents?.[0]?.text ?? "";
   check("AC-MCP-02", !!guide && guide.mimeType === "text/markdown" && text === body && names.length > 0, `tools=${names.length} (${names.slice(0, 6).join(",")}…) guide=${guide?.mimeType} body match=${text === body} (${text.length} chars)`);
   const st = await c.callTool({ name: "muse_status", arguments: {} });

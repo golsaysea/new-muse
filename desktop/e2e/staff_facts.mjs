@@ -18,8 +18,8 @@ import { tl } from "./src/shared/i18n";
 const guide = DOCS_AGENTS_STAFF.find((d) => d.slug === "employee-api");
 // The words of the consent page, in both of its languages (Vietnamese is the source; {client} stays to be filled in).
 const CONSENT = {
-  title: "Kết nối {client} với Muse4AI", done: "Đã kết nối {client}", denied: "Đã hủy kết nối", asked: "Quyền được xin", code: "Mã xác nhận", approve: "Cho phép kết nối", deny: "Hủy kết nối",
-  wrong: "Mã chưa đúng — hãy xem lại cửa sổ Muse4AI rồi nhập lại.",
+  title: "Kết nối {client} với New-muse", done: "Đã kết nối {client}", denied: "Đã hủy kết nối", asked: "Quyền được xin", code: "Mã xác nhận", approve: "Cho phép kết nối", deny: "Hủy kết nối",
+  wrong: "Mã chưa đúng — hãy xem lại cửa sổ New-muse rồi nhập lại.",
   trust: "Chỉ tích khi bạn tin ứng dụng này như chính mình. Không tích thì ứng dụng vẫn kết nối được, với các quyền còn lại.",
 };
 const consent = (locale) => ({

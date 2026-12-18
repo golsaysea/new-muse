@@ -160,7 +160,7 @@ async def main():
     env = dict(os.environ)
     if env.get("NIX_LD_LIBRARY_PATH"):
         env["LD_LIBRARY_PATH"] = env["NIX_LD_LIBRARY_PATH"] + ":" + env.get("LD_LIBRARY_PATH", "")
-    env = dict(env, MUSE4AI_TEST="1", MUSE4AI_TEST_REAL_LOGIN="1", MUSE4AI_DATA=str(WORK / "data"), MUSE4AI_TEST_HOME=str(WORK / "home"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
+    env = dict(env, NEW_MUSE_TEST="1", NEW_MUSE_TEST_REAL_LOGIN="1", NEW_MUSE_DATA=str(WORK / "data"), NEW_MUSE_TEST_HOME=str(WORK / "home"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
     xvfb, app = launch(env)
     try:
         async with async_playwright() as p:

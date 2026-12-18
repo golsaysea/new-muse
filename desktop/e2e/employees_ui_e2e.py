@@ -1,5 +1,5 @@
 """
-Build 4.0 "Nhân viên Muse" UI E2E (Linux build machine): the real Electron app (`MUSE4AI_TEST=1`) with the fake Muse
+Build 4.0 "Nhân viên Muse" UI E2E (Linux build machine): the real Electron app (`NEW_MUSE_TEST=1`) with the fake Muse
 gateway and its fake file system (`__test.gw`, `__test.museFs` — no network to Meta). Covers the "E" part of spec:
 
   AC-UI-01  sidebar item, empty state, the card of an employee
@@ -1231,7 +1231,7 @@ async def main():
     env = dict(os.environ)
     if env.get("NIX_LD_LIBRARY_PATH"):  # nix build machines keep Chromium's shared libraries here
         env["LD_LIBRARY_PATH"] = env["NIX_LD_LIBRARY_PATH"] + ":" + env.get("LD_LIBRARY_PATH", "")
-    env = dict(env, MUSE4AI_TEST="1", MUSE4AI_DATA=str(WORK / "data"), MUSE4AI_TEST_SAVE_DIR=str(WORK / "save"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
+    env = dict(env, NEW_MUSE_TEST="1", NEW_MUSE_DATA=str(WORK / "data"), NEW_MUSE_TEST_SAVE_DIR=str(WORK / "save"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
     phases = [p for p in os.environ.get("PHASES", "main,big,audit").split(",") if p]
     try:
         for phase in phases:

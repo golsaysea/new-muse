@@ -1,8 +1,8 @@
 """
 Build 4.0 P11 — "Nhân viên Muse" end to end through the agent API (Linux build machine): the real Electron app
-(`MUSE4AI_TEST=1`, built by `npm run build`) with the fake Muse gateway and its fake file system — no network to Meta.
+(`NEW_MUSE_TEST=1`, built by `npm run build`) with the fake Muse gateway and its fake file system — no network to Meta.
 Everything is done the way an agent does it: REST over the app's own HTTP server, MCP through the official SDK
-(e2e/staff_mcp_e2e.mjs), the `muse4ai` command line run by the app's own program, and the consent page in a real
+(e2e/staff_mcp_e2e.mjs), the `new-muse` command line run by the app's own program, and the consent page in a real
 Chromium. The test switch is used only to stand in for Muse (answers, home files, a write Muse refuses) and to read
 what ended up in an account's home folder.
 
@@ -13,7 +13,7 @@ what ended up in an account's home folder.
   AC-API-02  a lower permission gets 403 insufficient_scope on every operation above it; tools/list by permission
   AC-API-03  files, ZIP and account names only for “Manage employees”
   AC-API-04  the consent page in a real Chromium: the staff permission is its own, unticked box
-  AC-API-06  the `muse4ai` command line against the real app, exit codes included
+  AC-API-06  the `new-muse` command line against the real app, exit codes included
   AC-TSK-03/04/07/11/12, AC-SWP-11  what a task and a change of account say over the API
   AC-TSK-03/04 (phase `accounts`)   a task whose account is paused, changed or removed from the app: it waits, says so
              in its log, never runs on another account, and goes on once the employee has an account again
@@ -54,7 +54,7 @@ REPO = ROOT.parent
 WORK = Path(os.environ.get("WORK", "/tmp/e2e-staff-api/run"))
 PORT = int(os.environ.get("PORT", "9347"))
 ELECTRON = ROOT / "node_modules/electron/dist/electron"
-SKILL = REPO / "agent-kit/muse4ai/references/employees.md"
+SKILL = REPO / "agent-kit/new-muse/references/employees.md"
 results = []
 SECRETS = []
 
@@ -281,8 +281,8 @@ def base_env():
 
 
 def app_env(data, trash):
-    # MUSE4AI_TEST_TRASH_DIR: the build machine has no desktop trash; this folder stands in for it (absent = the OS refuses).
-    return dict(base_env(), MUSE4AI_TEST="1", MUSE4AI_DATA=str(data), MUSE4AI_TEST_SAVE_DIR=str(WORK / "save"), MUSE4AI_TEST_TRASH_DIR=str(trash), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
+    # NEW_MUSE_TEST_TRASH_DIR: the build machine has no desktop trash; this folder stands in for it (absent = the OS refuses).
+    return dict(base_env(), NEW_MUSE_TEST="1", NEW_MUSE_DATA=str(data), NEW_MUSE_TEST_SAVE_DIR=str(WORK / "save"), NEW_MUSE_TEST_TRASH_DIR=str(trash), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
 
 
 class App:
@@ -489,7 +489,7 @@ RANK = {"read": 0, "generate": 1, "staff": 2}
 P1, T1, F1 = "Viết ba câu mở đầu cho video ra mắt.", "Câu mở đầu video ra mắt", "Rút gọn câu thứ hai."
 P2, F2 = "Đặt ba tiêu đề cho video.", "Thêm một câu kết."
 # AC-TSK-08 — how the app opens the summary it sends when a task goes on in a new conversation (shared/employee/tasks.ts).
-CARRY_HEAD = "[Muse4AI: this task continues in a new conversation because the employee now works on another Muse account."
+CARRY_HEAD = "[New-muse: this task continues in a new conversation because the employee now works on another Muse account."
 
 
 def sha(text):
@@ -602,7 +602,7 @@ async def rest_chain(app, F):
     except Exception as ex:  # noqa: BLE001
         note = repr(ex)
     want_manifest = sorted(({"path": f["path"], "sha256": sha(f["text"]), "size": len(f["text"].encode())} for f in ALL), key=lambda f: f["path"])
-    check(f"{tag} 8: the ZIP is employee.json plus files/<path> — every file byte for byte, hashes listed, and no account name in it", names == sorted(["employee.json"] + ["files/" + f["path"] for f in ALL]) and same and not note and manifest.get("name") == name and manifest.get("handle") == handle and manifest.get("app") == "muse4ai" and manifest.get("format") == 1 and sorted(manifest.get("files", []), key=lambda f: f["path"]) == want_manifest, f"{names} {note} {manifest}")
+    check(f"{tag} 8: the ZIP is employee.json plus files/<path> — every file byte for byte, hashes listed, and no account name in it", names == sorted(["employee.json"] + ["files/" + f["path"] for f in ALL]) and same and not note and manifest.get("name") == name and manifest.get("handle") == handle and manifest.get("app") == "new-muse" and manifest.get("format") == 1 and sorted(manifest.get("files", []), key=lambda f: f["path"]) == want_manifest, f"{names} {note} {manifest}")
     keyed = await acall("GET", f"{U}/v1/employees/{handle}/export", K)
     bare = await acall("GET", f"{U}/v1/employees/{handle}/export")
     forged = await acall("GET", re.sub(r"sig=[^&]+", "sig=" + "0" * 64, link)) if link else R(0, {}, b"")
@@ -944,17 +944,17 @@ class Ran:
 
 
 def cli(app, *args, key=None, stdin=None, url=None, env=None, binary=False, timeout=180):
-    """Runs `muse4ai` the way the installed app does: muse4ai.mjs on the app's own runtime, in a home folder of its own."""
+    """Runs `new-muse` the way the installed app does: new-muse.mjs on the app's own runtime, in a home folder of its own."""
     home_dir = WORK / "cli-home"
-    e = {k: v for k, v in base_env().items() if not k.startswith(("MUSE4AI_", "LC_")) and k != "LANGUAGE"}
+    e = {k: v for k, v in base_env().items() if not k.startswith(("NEW_MUSE_", "LC_")) and k != "LANGUAGE"}
     e.update({"ELECTRON_RUN_AS_NODE": "1", "HOME": str(home_dir), "XDG_CONFIG_HOME": str(home_dir / ".config"), "LANG": "en_US.UTF-8", "NO_COLOR": "1"})
     if url is not False:
-        e["MUSE4AI_URL"] = url or app.url
+        e["NEW_MUSE_URL"] = url or app.url
     if key:
-        e["MUSE4AI_KEY"] = key
+        e["NEW_MUSE_KEY"] = key
     e.update(env or {})
     try:
-        r = subprocess.run([str(ELECTRON), str(ROOT / "cli/muse4ai.mjs"), *args], cwd=str(WORK / "cli"), env=e, input=None if stdin is None else stdin.encode(), capture_output=True, timeout=timeout)
+        r = subprocess.run([str(ELECTRON), str(ROOT / "cli/new-muse.mjs"), *args], cwd=str(WORK / "cli"), env=e, input=None if stdin is None else stdin.encode(), capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return Ran(-1, b"" if binary else "", "timed out")
     err = r.stderr.decode("utf-8", "replace")
@@ -980,7 +980,7 @@ async def cli_phase(app, F, ctx):
     pkg = json.loads((ROOT / "package.json").read_text())["version"]
     v, h = await run("--version"), await run("help")
     missing = [c for c in S["cliCommands"] if not re.search(rf"^\s+{c}\b", h.out, re.M)]
-    check(f"{tag}: run by the app's own program, `muse4ai --version` names this build ({pkg}) and `help` lists all {len(S['cliCommands'])} commands and the five exit codes", v.rc == 0 and pkg in v.out and h.rc == 0 and not missing and all(f"{n} " in h.out for n in "01234") and "Exit codes" in h.out, f"{v} / missing {missing}")
+    check(f"{tag}: run by the app's own program, `new-muse --version` names this build ({pkg}) and `help` lists all {len(S['cliCommands'])} commands and the five exit codes", v.rc == 0 and pkg in v.out and h.rc == 0 and not missing and all(f"{n} " in h.out for n in "01234") and "Exit codes" in h.out, f"{v} / missing {missing}")
 
     st, stj = await run("status", key=K), await run("status", "--json", key=K)
     j = stj.json()
@@ -1064,12 +1064,12 @@ async def cli_phase(app, F, ctx):
     x4, x5 = await run("assign", handle, "Không được phép.", "--json", key=V), await run("employees")
     check(f"{tag}: exit code 1 for an unknown command, a missing argument, an employee that does not exist (the app's own words on stderr, the problem as data with --json), a key without the permission, and no key at all", x1.rc == 1 and x2.rc == 1 and x3.rc == 1 and x3.out == "" and len(x3.err.strip()) > 0 and x3j.rc == 1 and (x3j.json().get("error") or {}).get("code") == "not_found" and x4.rc == 1 and (x4.json().get("error") or {}).get("code") == "insufficient_scope" and x5.rc == 1 and S["cliEnvKey"] in x5.err, f"{x1} / {x2} / {x3} / {x3j} / {x4} / {x5}")
     y1, y2 = await run("employees", key=G, url=f"http://127.0.0.1:{free_port()}"), await run("employees", "--url", f"http://127.0.0.1:{PORT}", key=G)
-    check(f"{tag}: exit code 2 when nothing listens at the address, and when what answers there is not Muse4AI", y1.rc == 2 and y2.rc == 2 and y1.out == "" and y2.out == "", f"{y1} / {y2}")
+    check(f"{tag}: exit code 2 when nothing listens at the address, and when what answers there is not New-muse", y1.rc == 2 and y2.rc == 2 and y1.out == "" and y2.out == "", f"{y1} / {y2}")
 
     hv, hv2, nv = await run("help", "--lang", "vi"), await run("help", env={"LANG": "vi_VN.UTF-8"}), await run("employee", "khong-co", "--lang", "vi", key=G)
     check(f"{tag}: the words follow --lang or the terminal's language — Vietnamese help, and the app's refusal in Vietnamese too", "danh sách nhân viên" in hv.out and "danh sách nhân viên" in hv2.out and "list employees" in h.out and "danh sách nhân viên" not in h.out and "Không còn nhân viên này" in nv.err and "Không còn nhân viên này" not in x3.err, f"{nv} / {x3}")
 
-    cfg = WORK / "cli-home" / ".config" / "muse4ai" / "config.json"
+    cfg = WORK / "cli-home" / ".config" / "new-muse" / "config.json"
     l0 = await run("employees", url=False)
     lb = await run("login", "--url", U, url=False, stdin="khong-phai-khoa\n")
     lw = await run("login", "--url", U, url=False, stdin="msk_" + "A" * 8 + "_" + "B" * 43 + "\n")

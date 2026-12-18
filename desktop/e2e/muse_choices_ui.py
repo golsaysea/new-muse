@@ -13,7 +13,7 @@ async def invoke(page,cmd,data=None):
  return r
 async def main():
  WORK.mkdir(parents=True,exist_ok=True)
- env={**os.environ,'MUSE4AI_TEST':'1','MUSE4AI_DATA':str(WORK/'data'),'MUSE4AI_TEST_CDP':str(PORT),'ELECTRON_DISABLE_SECURITY_WARNINGS':'1'}
+ env={**os.environ,'NEW_MUSE_TEST':'1','NEW_MUSE_DATA':str(WORK/'data'),'NEW_MUSE_TEST_CDP':str(PORT),'ELECTRON_DISABLE_SECURITY_WARNINGS':'1'}
  if env.get('NIX_LD_LIBRARY_PATH'):env['LD_LIBRARY_PATH']=env['NIX_LD_LIBRARY_PATH']+':'+env.get('LD_LIBRARY_PATH','')
  app=subprocess.Popen(['xvfb-run','-a','-s','-screen 0 1280x1800x24',str(ROOT/'node_modules/electron/dist/electron'),'--no-sandbox','--disable-gpu',f'--remote-debugging-port={PORT}','.'],cwd=ROOT,env=env,stdout=open(WORK/'app.log','a'),stderr=subprocess.STDOUT,start_new_session=True)
  page=None

@@ -142,11 +142,14 @@ function main(): void {
     app.exit(0);
     return;
   }
-  app.setAppUserModelId(AUMID);
+  if (process.platform === "win32") app.setAppUserModelId(AUMID);
   if (process.platform === "win32") app.setToastActivatorCLSID(TOAST_ACTIVATOR_CLSID);
   // Linux: the window belongs to the app-menu entry the install script writes (its icon in the dock, one group).
   if (process.platform === "linux") app.setDesktopName(LINUX_DESKTOP_FILE);
-  Menu.setApplicationMenu(null);
+  // Keep macOS standard app/edit/window menus so Cmd+C/V/Q/W work normally inside inputs and dialogs.
+  Menu.setApplicationMenu(
+    process.platform === "darwin" ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]) : null,
+  );
   app.on("window-all-closed", () => {
     /* keep running in tray; quit is explicit */
   });
@@ -678,8 +681,9 @@ async function boot(): Promise<void> {
       title: BRAND.name,
       icon,
       backgroundColor: "#F6F3EC",
-      titleBarStyle: "hidden",
-      titleBarOverlay: { color: "#F6F3EC", symbolColor: "#1C1A17", height: 44 },
+      ...(process.platform === "darwin"
+        ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 16 } }
+        : { titleBarStyle: "hidden" as const, titleBarOverlay: { color: "#F6F3EC", symbolColor: "#1C1A17", height: 44 } }),
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"),
         sandbox: true,
@@ -824,7 +828,9 @@ async function boot(): Promise<void> {
 
   function createTray(): void {
     const img = nativeImage.createFromPath(resourcePath("tray.png"));
-    tray = new Tray(img.isEmpty() ? nativeImage.createFromPath(icon) : img);
+    const base = img.isEmpty() ? nativeImage.createFromPath(icon) : img;
+    const trayImg = process.platform === "darwin" ? base.resize({ width: 18, height: 18 }) : base;
+    tray = new Tray(trayImg);
     tray.setContextMenu(trayMenu());
     tray.on("click", () => showWindow());
     updateTray();
@@ -1045,6 +1051,9 @@ async function boot(): Promise<void> {
     const route = routeFromArgv(argv);
     if (route) logger.log("info", "notice", "clicked", { route, via: "relaunch" });
     showWindow(route ?? undefined);
+  });
+  app.on("activate", () => {
+    if (coreReady) showWindow();
   });
   app.on("before-quit", (e) => {
     if (!quitting) {

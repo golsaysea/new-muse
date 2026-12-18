@@ -16,6 +16,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 ![license MIT](https://img.shields.io/badge/license-MIT-1B6B4B?style=flat-square)
 ![version 1.0.0 · Holiday Edition](https://img.shields.io/badge/version-1.0.0%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
+![macOS arm64 + x64](https://img.shields.io/badge/macOS-arm64%20%2B%20x64-1B6B4B?style=flat-square)
 ![Linux x64 experimental](https://img.shields.io/badge/Linux%20x64-experimental-5F5A52?style=flat-square)
 
 </div>
@@ -30,7 +31,7 @@ You brief an employee by name, in plain words. The work becomes a task with a co
 
 ## Quick start
 
-1. **Install.** Windows 10 / 11: run the installer or build from `desktop/`. Unsigned builds show SmartScreen: **More info → Run anyway** (verify SHA-256). Linux x64 (experimental): extract `.tar.gz` — see [our website guide](https://golsaysea.github.io/new-muse/#guide).
+1. **Install.** Windows 10 / 11: run the installer or build from `desktop/` (unsigned builds show SmartScreen: **More info → Run anyway**). macOS (Apple Silicon & Intel): drag `New-muse.app` from the `.dmg` into **Applications** (unsigned builds: Control-click → **Open**, or `xattr -cr /Applications/New-muse.app`). Linux x64 (experimental): extract `.tar.gz` — see [our website guide](https://golsaysea.github.io/new-muse/#guide). Verify SHA-256 checksums before running.
 2. **Add a Muse account.** Open **Accounts → Add account** and sign in to Muse in its isolated browser partition inside the window.
 3. **Create an employee.** Open **Employees → Create employee**, pick that account and a handle such as `@scriptwriter`.
 4. **Connect your agent.** Open **Settings → API & agent**. Point an MCP agent at the address below and approve it with the 6-digit pairing code shown in New-muse, or create a scoped API key (`msk_…`).
@@ -74,7 +75,7 @@ Ask @scriptwriter for three opening lines for the launch video, wait for the ans
                Muse  (does the thinking, under each account's own limit)
 ```
 
-Nothing is relayed through any author server, there is no cloud account, and auto-update checks default to off. New-muse talks to Muse directly from your PC using per-account isolated browser partitions and proxies, and stores local state in `%APPDATA%\New-muse` (Windows) or `~/.config/New-muse` (Linux).
+Nothing is relayed through any author server, there is no cloud account, and auto-update checks default to off. New-muse talks to Muse directly from your computer using per-account isolated browser partitions and proxies, and stores local state in `%APPDATA%\New-muse` (Windows), `~/Library/Application Support/New-muse` (macOS), or `~/.config/New-muse` (Linux).
 
 ## Build it yourself
 
@@ -84,6 +85,7 @@ npm ci --ignore-scripts
 npm test
 npm run build && npm start
 npm run package:win   # Windows ZIP + installer inputs
+npm run package:mac   # macOS Apple Silicon arm64 + Intel x64 DMGs (on macOS)
 npm run package:linux # Linux x64 tar.gz (experimental)
 ```
 

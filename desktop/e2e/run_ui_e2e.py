@@ -348,7 +348,7 @@ async def main():
     env = dict(os.environ)
     if env.get("NIX_LD_LIBRARY_PATH"):  # nix build machines keep Chromium's shared libraries here
         env["LD_LIBRARY_PATH"] = env["NIX_LD_LIBRARY_PATH"] + ":" + env.get("LD_LIBRARY_PATH", "")
-    env = dict(env, MUSE4AI_TEST="1", MUSE4AI_DATA=str(WORK / "data"), MUSE4AI_FAKE_GEN_MS="1500", ELECTRON_DISABLE_SECURITY_WARNINGS="1")
+    env = dict(env, NEW_MUSE_TEST="1", NEW_MUSE_DATA=str(WORK / "data"), NEW_MUSE_FAKE_GEN_MS="1500", ELECTRON_DISABLE_SECURITY_WARNINGS="1")
     app = launch(env)
     try:
         async with async_playwright() as p:

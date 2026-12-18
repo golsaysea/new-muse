@@ -80,6 +80,19 @@ describe("R35 — pinned Caddy 2.11.7 and generated configuration (AC-DOM-04c)",
     expect(CADDY_BINARIES["win32-x64"].url).toBe("https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_windows_amd64.zip");
   });
 
+  it("pins macOS Caddy tar.gz archives and binaries for arm64 and x64", () => {
+    expect(CADDY_BINARIES["darwin-arm64"]).toMatchObject({
+      archiveSha256: "cda3030e5d5b13eb9f0b6fb541037f633bddd958c070c5f561d7a5cccb581665",
+      sha256: "0d746e47f39d9706883b3633bf419feb25973e6caaa8eabbf5b44421d59e3973",
+      entry: "caddy",
+    });
+    expect(CADDY_BINARIES["darwin-x64"]).toMatchObject({
+      archiveSha256: "110c53e5c093e4cfce6eda787f94f23bef913c309f620fab26b4f678031841ad",
+      sha256: "8b27d3dc71bddaf49f63e8b5620ea49cb432b0b3b0a9685d5c06e0aac15bd928",
+      entry: "caddy",
+    });
+  });
+
   const cfg = buildCaddyfile({ host: "muse.example.com", apiPort: 47822, marker: "a".repeat(32), storageDir: "C:\\Users\\Anh\\AppData\\Local\\New-muse\\caddy\\data", httpBusy: false });
   it("admin off, no persisted config, h1/h2 only, 2 s grace, store inside the app folder", () => {
     expect(cfg).toContain("\tadmin off");

@@ -1,9 +1,9 @@
 // Build 4.0 P11 — the MCP half of AC-API-08 and the agent skill's own MCP examples (AC-DOC-02), through the official
-// MCP TypeScript SDK over Streamable HTTP against a running Muse4AI (driven by e2e/staff_api_e2e.py).
+// MCP TypeScript SDK over Streamable HTTP against a running New-muse (driven by e2e/staff_api_e2e.py).
 //
 // Usage (from desktop/): node e2e/staff_mcp_e2e.mjs <mode> <baseUrl> <keysFile> <paramsFile>
 //   mode = chain   the A–Z chain of AC-API-08 with a “Manage employees” key
-//          docs    the examples of agent-kit/muse4ai/references/employees.md, as written, with a “Create and cancel” key
+//          docs    the examples of agent-kit/new-muse/references/employees.md, as written, with a “Create and cancel” key
 //          scopes  what each of the three permissions lists and may call (AC-API-01/02/03, AC-TSK-11)
 //          extras  the tools the chain does not reach: update, write a file, restore, cancel, rerun, a change of
 //                  account that fails and is tried again, one that is undone, taking the account away
@@ -27,7 +27,7 @@ const check = (name, ok, note = "") => {
 };
 const open = [];
 async function connect(token) {
-  const client = new Client({ name: "muse4ai-e2e", version: "1.0.0" });
+  const client = new Client({ name: "new-muse-e2e", version: "1.0.0" });
   await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", base), { requestInit: { headers: { Authorization: `Bearer ${token}` } } }));
   open.push(client);
   return client;

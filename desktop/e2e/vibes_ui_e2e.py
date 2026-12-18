@@ -132,11 +132,11 @@ async def main():
     OUT.mkdir(parents=True, exist_ok=True)
     env = dict(
         os.environ,
-        MUSE4AI_TEST="1",
-        MUSE4AI_DATA=str(WORK / "data"),
-        MUSE4AI_FIXTURES=FIXTURES,
-        MUSE4AI_FAKE_GEN_MS="1500",
-        MUSE4AI_FAKE_LOGIN_MS="3500",
+        NEW_MUSE_TEST="1",
+        NEW_MUSE_DATA=str(WORK / "data"),
+        NEW_MUSE_FIXTURES=FIXTURES,
+        NEW_MUSE_FAKE_GEN_MS="1500",
+        NEW_MUSE_FAKE_LOGIN_MS="3500",
         ELECTRON_DISABLE_SECURITY_WARNINGS="1",
     )
     app = launch(env, "app.log")
@@ -150,7 +150,7 @@ async def main():
                 stop(app)
                 # ---------------- Crash during a chain step → restart → reconcile, never resend (AC-EXT-09/10)
                 phase = "crash"
-                env2 = dict(env, MUSE4AI_FAKE_GEN_MS="6000", MUSE4AI_TEST_VERIFIED="vibes.video.text,vibes.video.reference,vibes.video.extend")
+                env2 = dict(env, NEW_MUSE_FAKE_GEN_MS="6000", NEW_MUSE_TEST_VERIFIED="vibes.video.text,vibes.video.reference,vibes.video.extend")
                 app = launch(env2, "app-crash-1.log")
                 browser, page = await connect(p)
                 await crash_scenario(p, page, state, env2, app)

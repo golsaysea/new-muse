@@ -1,11 +1,11 @@
 """
 Build 4.0 P11 — the guide about Muse employees, seen where people read it (AC-DOC-01 "E", and the guide part of
-AC-LNX-03): the real Electron app (`MUSE4AI_TEST=1`, built by `npm run build`) and the website, in English and in
+AC-LNX-03): the real Electron app (`NEW_MUSE_TEST=1`, built by `npm run build`) and the website, in English and in
 Vietnamese. What the articles say is checked against the app's source by test/staff-docs.test.ts; this run checks
 that a reader can reach them and that they show.
 
   app   the Guide lists “Muse employees” as its own chapter between Accounts and Connect AI agents, with the four
-        articles; “Employees and tasks: REST and MCP reference” sits in the agents chapter and “Run Muse4AI on Linux
+        articles; “Employees and tasks: REST and MCP reference” sits in the agents chapter and “Run New-muse on Linux
         (experimental)” in the first one; each article opens with its title, its chapter, every picture loaded, its
         table complete, and without one request to the network; search finds them without accents; “?” on the
         Employees screen and on one employee's page opens the first one, “?” on All tasks opens the one about tasks;
@@ -353,7 +353,7 @@ async def main():
             env = dict(os.environ)
             if env.get("NIX_LD_LIBRARY_PATH"):
                 env["LD_LIBRARY_PATH"] = env["NIX_LD_LIBRARY_PATH"] + ":" + env.get("LD_LIBRARY_PATH", "")
-            env = dict(env, MUSE4AI_TEST="1", MUSE4AI_DATA=str(WORK / "data"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
+            env = dict(env, NEW_MUSE_TEST="1", NEW_MUSE_DATA=str(WORK / "data"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
             app = launch(env)
             try:
                 browser, page = await connect(p)

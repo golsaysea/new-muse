@@ -289,7 +289,7 @@ async def scenario(page):
 async def main():
     shutil.rmtree(WORK, ignore_errors=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, MUSE4AI_TEST="1", MUSE4AI_DATA=str(WORK / "data"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
+    env = dict(os.environ, NEW_MUSE_TEST="1", NEW_MUSE_DATA=str(WORK / "data"), ELECTRON_DISABLE_SECURITY_WARNINGS="1")
     app = launch(env)
     try:
         async with async_playwright() as p:

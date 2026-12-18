@@ -2,22 +2,22 @@
 Build 4.0 Linux release E2E (AC-LNX-01, AC-LNX-02, AC-LNX-03 "E"): the archive `npm run package:linux` made, extracted
 to a folder with a space in its name and run as a user would — nothing from the repository's node_modules.
 
-  archive    the name, the .sha256 file (`sha256sum -c`), one top folder, root-owned entries, file modes, bin/muse4ai link
+  archive    the name, the .sha256 file (`sha256sum -c`), one top folder, root-owned entries, file modes, bin/new-muse link
   launcher   plain words instead of a Chromium crash: no screen, root without --no-sandbox; --help and --version
-  install    install.sh / uninstall.sh under a scratch HOME: the menu entry and ~/.local/bin/muse4ai, both gone after
-  real mode  ./muse4ai on a virtual screen with a scratch HOME (no test switch): the window, GET /v1/health 200, a
+  install    install.sh / uninstall.sh under a scratch HOME: the menu entry and ~/.local/bin/new-muse, both gone after
+  real mode  ./new-muse on a virtual screen with a scratch HOME (no test switch): the window, GET /v1/health 200, a
              data folder for this user alone, the vault file 0600 and unencrypted on a machine without a key store,
              Cài đặt › Bảo mật says so, Giới thiệu says "Linux thử nghiệm", start-with-the-session writes and removes
-             the XDG autostart entry, `./muse4ai --quit` ends the running copy
-  staff      the same archive in test mode (`MUSE4AI_TEST=1`, fake Muse gateway and file system — no network to Meta):
-             an employee is created over REST, then the `muse4ai` command line — run by the app's own program, with a
+             the XDG autostart entry, `./new-muse --quit` ends the running copy
+  staff      the same archive in test mode (`NEW_MUSE_TEST=1`, fake Muse gateway and file system — no network to Meta):
+             an employee is created over REST, then the `new-muse` command line — run by the app's own program, with a
              PATH that has no Node.js — backs it up, reads a file byte for byte, gives it a task and waits for the
              answer, moves it to another account, gives it a task there, and exports the ZIP
 
 Run from desktop/:  npm run package:linux && python3 e2e/linux_package_e2e.py
 On Ubuntu itself (AC-LNX-01 names Ubuntu): `sh e2e/ubuntu-rootfs.sh` builds an Ubuntu 24.04 root folder holding only
 the packages README.txt names, then RUN_IN="sh e2e/in-rootfs.sh" runs the launcher, the scripts, the app and the
-`muse4ai` command inside it while this script looks at the files and the window from outside. APP_UID=1000 with
+`new-muse` command inside it while this script looks at the files and the window from outside. APP_UID=1000 with
 UB_USER=1000:1000 runs them as an ordinary user, so Chromium's sandbox stays on (root has to pass --no-sandbox).
 Needs xvfb-run (inside the root folder when RUN_IN is set) and Python Playwright. Work files go to $WORK (default /tmp/e2e-linux/run), screenshots and run.json
 to $OUT (default $WORK/img). PHASES=archive,launcher,install,real,staff picks parts. Exit code 1 when a check fails.
@@ -42,7 +42,7 @@ from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = json.loads((ROOT / "package.json").read_text())["version"]
-NAME = f"Muse4AI-{VERSION}-linux-x64"
+NAME = f"New-muse-{VERSION}-linux-x64"
 ARCHIVE = Path(os.environ.get("ARCHIVE", str(ROOT / "release" / f"{NAME}.tar.gz")))
 WORK = Path(os.environ.get("WORK", "/tmp/e2e-linux/run"))
 OUT = Path(os.environ.get("OUT", str(WORK / "img")))
@@ -105,7 +105,7 @@ def free_port():
 
 def base_env(home):
     """What a session of this user holds, without the repository's own switches."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("MUSE4AI_", "ELECTRON_", "XDG_"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("NEW_MUSE_", "ELECTRON_", "XDG_"))}
     if env.get("NIX_LD_LIBRARY_PATH"):  # nix build machines keep Chromium's shared libraries here
         env["LD_LIBRARY_PATH"] = env["NIX_LD_LIBRARY_PATH"] + ":" + env.get("LD_LIBRARY_PATH", "")
     home.mkdir(parents=True, exist_ok=True)
@@ -164,19 +164,19 @@ def phase_archive():
     tops = {m.name.split("/")[0] for m in members}
     check("LNX-01 archive: one top folder named like the archive", tops == {NAME}, sorted(tops)[:5])
     check("LNX-01 archive: entries belong to root (not the build machine's user)", all(m.uid == 0 and m.gid == 0 for m in members), [m.name for m in members if m.uid or m.gid][:3])
-    link = next((m for m in members if m.name == f"{NAME}/bin/muse4ai"), None)
-    check("LNX-01 archive: bin/muse4ai is a link to ../resources/cli/muse4ai", bool(link and link.issym() and link.linkname == "../resources/cli/muse4ai"), link and link.linkname)
+    link = next((m for m in members if m.name == f"{NAME}/bin/new-muse"), None)
+    check("LNX-01 archive: bin/new-muse is a link to ../resources/cli/new-muse", bool(link and link.issym() and link.linkname == "../resources/cli/new-muse"), link and link.linkname)
     check("LNX-01 archive: no path leaves the top folder", all(not m.name.startswith("/") and ".." not in m.name.split("/") for m in members))
     shutil.rmtree(APP.parent, ignore_errors=True)
     APP.parent.mkdir(parents=True)
     own(APP.parent)
     rc, out, err = run(["tar", "-xzf", str(DL / ARCHIVE.name), "-C", str(APP.parent)])
     check("LNX-01 archive: tar -xzf extracts it", rc == 0 and APP.is_dir(), err)
-    need_exec = ["muse4ai", "muse4ai-app", "install.sh", "uninstall.sh", "chrome-sandbox", "resources/cli/muse4ai"]
+    need_exec = ["new-muse", "new-muse-app", "install.sh", "uninstall.sh", "chrome-sandbox", "resources/cli/new-muse"]
     bad = [f for f in need_exec if not (APP / f).is_file() or not mode(APP / f) & 0o100]
     check("LNX-01 archive: launcher, app, scripts and the command line are executable", not bad, bad)
-    docs = [f for f in ["README.txt", "HUONG-DAN.txt", "resources/app.asar", "resources/icon.png", "resources/cli/muse4ai.mjs"] if not (APP / f).is_file()]
-    check("LNX-01 archive: README.txt, HUONG-DAN.txt, app.asar, icon and muse4ai.mjs are inside", not docs, docs)
+    docs = [f for f in ["README.txt", "HUONG-DAN.txt", "resources/app.asar", "resources/icon.png", "resources/cli/new-muse.mjs"] if not (APP / f).is_file()]
+    check("LNX-01 archive: README.txt, HUONG-DAN.txt, app.asar, icon and new-muse.mjs are inside", not docs, docs)
     readme = ((APP / "README.txt").read_text() + (APP / "HUONG-DAN.txt").read_text()).lower()
     check("LNX-03 archive: both read-me files say the Linux build is experimental, sign-in needs a screen, and what happens without a key store",
           "experimental" in readme and "thử nghiệm" in readme and "vnc" in readme and ("key store" in readme or "keyring" in readme) and "kho khoá" in readme)
@@ -189,10 +189,10 @@ def phase_launcher():
     env = base_env(WORK / "home-launcher")
     env["PATH"] = no_node_path()
     bare = {k: v for k, v in env.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-    rc, out, err = run([str(APP / "muse4ai")], env=bare)
+    rc, out, err = run([str(APP / "new-muse")], env=bare)
     check("LNX-01 launcher: without a screen it ends with exit 1 and names xvfb-run and VNC", rc == 1 and "xvfb-run" in err and "VNC" in err, f"rc={rc} {err[:300]}")
     if APP_UID == 0:
-        rc, out, err = run([str(APP / "muse4ai")], env=dict(bare, DISPLAY=":987"))
+        rc, out, err = run([str(APP / "new-muse")], env=dict(bare, DISPLAY=":987"))
         check("LNX-01 launcher: as root without --no-sandbox it ends with exit 1 and says why", rc == 1 and "root" in err and "--no-sandbox" in err, f"rc={rc} {err[:300]}")
     else:
         # An ordinary user. Where the system refuses user namespaces (Ubuntu 24.04+, most containers) and the helper
@@ -207,7 +207,7 @@ def phase_launcher():
         elif APP == APP_SPACED and not setuid:
             # The copy sits in a folder with a space: Chromium splits the helper's path there, so fixing the helper
             # in place would not help. Every message has to say “move it first”.
-            rc, out, err = run([str(APP / "muse4ai")], env=screen)
+            rc, out, err = run([str(APP / "new-muse")], env=screen)
             check("LNX-01 launcher: user namespaces refused, helper not set up, path with a space → exit 1, plain words: move to a path without spaces, then install.sh --sandbox, or --no-sandbox (no Chromium crash)",
                   rc == 1 and "without spaces" in err and "install.sh --sandbox" in err and "--no-sandbox" in err and "Trace" not in err, f"rc={rc} {err[:500]}")
             rc, out, err = run([str(APP / "install.sh"), "--sandbox"], env=env)
@@ -215,7 +215,7 @@ def phase_launcher():
                   rc == 1 and "without spaces" in err and not (Path(env["HOME"]) / ".local").exists(), f"rc={rc} {err[:400]}")
             os.chown(helper, 0, 0)
             os.chmod(helper, 0o4755)
-            rc, out, err = run([str(APP / "muse4ai")], env=screen)
+            rc, out, err = run([str(APP / "new-muse")], env=screen)
             check("LNX-01 launcher: helper set up but path with a space → exit 1 and “move the folder”, not a Chromium crash",
                   rc == 1 and "helper is set up" in err and "without spaces" in err and "Trace" not in err, f"rc={rc} {err[:500]}")
             os.chown(helper, APP_UID, APP_UID)
@@ -228,7 +228,7 @@ def phase_launcher():
             check("LNX-01 launcher: the folder moves to a path without spaces as the user", rc == 0 and APP.is_dir() and not APP_SPACED.exists(), err[:300])
             helper = APP / "chrome-sandbox"
         if not userns and not setuid:
-            rc, out, err = run([str(APP / "muse4ai")], env=screen)
+            rc, out, err = run([str(APP / "new-muse")], env=screen)
             check("LNX-01 launcher: user namespaces refused and helper not set up → exit 1, plain words naming install.sh --sandbox, the two commands it runs and --no-sandbox (no Chromium crash)",
                   rc == 1 and 'install.sh" --sandbox' in err and "chown root:root" in err and "chmod 4755" in err and "--no-sandbox" in err and "Trace" not in err, f"rc={rc} {err[:500]}")
             has_sudo = run(["sh", "-c", "command -v sudo"], env=bare)[0] == 0
@@ -242,13 +242,13 @@ def phase_launcher():
             check("LNX-01 install.sh --sandbox: once the helper is root's and setuid it says “already set up”", rc == 0 and "already set up" in out, f"rc={rc} {out[-200:]} {err[:200]}")
         elif not userns:
             check("LNX-01 launcher: user namespaces refused; this copy's sandbox helper is already set up", True)
-    rc, out, err = run([str(APP / "muse4ai"), "--help"], env=bare)
+    rc, out, err = run([str(APP / "new-muse"), "--help"], env=bare)
     check("LNX-03 launcher: --help says experimental and that signing in to Muse needs a real screen", rc == 0 and "experimental" in out and "real screen" in out, out[:200] + err[:200])
-    for label, exe in (("./muse4ai --version", APP / "muse4ai"), ("bin/muse4ai --version", APP / "bin" / "muse4ai")):
+    for label, exe in (("./new-muse --version", APP / "new-muse"), ("bin/new-muse --version", APP / "bin" / "new-muse")):
         rc, out, err = run([str(exe), "--version"], env=bare)
         check(f"LNX-02 launcher: {label} prints {VERSION} with no Node.js on the PATH", rc == 0 and VERSION in out, f"rc={rc} {out[:200]} {err[:300]}")
-    rc, out, err = run([str(APP / "bin" / "muse4ai"), "--help"], env=bare)
-    check("LNX-02 launcher: bin/muse4ai --help lists the commands (assign, swap, sync)", rc == 0 and all(w in out for w in ("assign", "swap", "sync")), err[:300])
+    rc, out, err = run([str(APP / "bin" / "new-muse"), "--help"], env=bare)
+    check("LNX-02 launcher: bin/new-muse --help lists the commands (assign, swap, sync)", rc == 0 and all(w in out for w in ("assign", "swap", "sync")), err[:300])
 
 
 # ------------------------------------------------------------------------------------------------ install / uninstall
@@ -258,25 +258,25 @@ def phase_install():
     env = base_env(home)
     env["PATH"] = no_node_path()
     rc, out, err = run([str(APP / "install.sh")], env=env)
-    entry = home / ".local" / "share" / "applications" / "muse4ai.desktop"
-    link = home / ".local" / "bin" / "muse4ai"
+    entry = home / ".local" / "share" / "applications" / "new-muse.desktop"
+    link = home / ".local" / "bin" / "new-muse"
     check("LNX-01 install.sh: exit 0", rc == 0, out[-300:] + err[-300:])
     text = entry.read_text() if entry.is_file() else ""
-    check("LNX-01 install.sh: the menu entry starts this copy's launcher" + (" (path with a space quoted)" if " " in str(APP) else ""), f'Exec={exec_of(APP / "muse4ai")}\n' in text and f"Icon={APP}/resources/icon.png" in text and "Type=Application" in text, text[:400])
-    check("LNX-01 install.sh: ~/.local/bin/muse4ai points at this copy's command line", link.is_symlink() and os.readlink(link) == str(APP / "bin" / "muse4ai"), os.readlink(link) if link.is_symlink() else "no link")
+    check("LNX-01 install.sh: the menu entry starts this copy's launcher" + (" (path with a space quoted)" if " " in str(APP) else ""), f'Exec={exec_of(APP / "new-muse")}\n' in text and f"Icon={APP}/resources/icon.png" in text and "Type=Application" in text, text[:400])
+    check("LNX-01 install.sh: ~/.local/bin/new-muse points at this copy's command line", link.is_symlink() and os.readlink(link) == str(APP / "bin" / "new-muse"), os.readlink(link) if link.is_symlink() else "no link")
     rc, out, err = run([str(link), "--version"], env=env)
-    check("LNX-02 install.sh: the installed `muse4ai` command runs (no Node.js on the PATH)", rc == 0 and VERSION in out, f"rc={rc} {err[:300]}")
+    check("LNX-02 install.sh: the installed `new-muse` command runs (no Node.js on the PATH)", rc == 0 and VERSION in out, f"rc={rc} {err[:300]}")
     rc, out, err = run([str(APP / "install.sh")], env=env)
     check("LNX-01 install.sh: running it again changes nothing and still succeeds", rc == 0 and entry.read_text() == text and link.is_symlink(), err[-300:])
     # Another copy's entries and the user's own file are not this copy's to remove.
     (home / ".config" / "autostart").mkdir(parents=True, exist_ok=True)
-    auto = home / ".config" / "autostart" / "muse4ai.desktop"
-    auto.write_text(f'[Desktop Entry]\nType=Application\nName=Muse4AI\nExec={exec_of(APP / "muse4ai")} --hidden\n')
+    auto = home / ".config" / "autostart" / "new-muse.desktop"
+    auto.write_text(f'[Desktop Entry]\nType=Application\nName=New-muse\nExec={exec_of(APP / "new-muse")} --hidden\n')
     own(home)
     rc, out, err = run([str(APP / "uninstall.sh")], env=env)
     check("LNX-01 uninstall.sh: exit 0; the menu entry, the command and the autostart entry of this copy are gone", rc == 0 and not entry.exists() and not link.is_symlink() and not auto.exists(), out[-300:] + err[-300:])
-    check("LNX-01 uninstall.sh: the app folder itself is left for the user to delete", (APP / "muse4ai-app").is_file())
-    other = "[Desktop Entry]\nType=Application\nName=Muse4AI\nExec=/opt/another/muse4ai\n"
+    check("LNX-01 uninstall.sh: the app folder itself is left for the user to delete", (APP / "new-muse-app").is_file())
+    other = "[Desktop Entry]\nType=Application\nName=New-muse\nExec=/opt/another/new-muse\n"
     entry.parent.mkdir(parents=True, exist_ok=True)
     entry.write_text(other)
     link.parent.mkdir(parents=True, exist_ok=True)
@@ -296,7 +296,7 @@ def cdp_open():
 
 
 def launch(env, log):
-    args = ["xvfb-run", "-a", "-s", "-screen 0 1440x900x24", str(APP / "muse4ai"), f"--remote-debugging-port={CDP}"]
+    args = ["xvfb-run", "-a", "-s", "-screen 0 1440x900x24", str(APP / "new-muse"), f"--remote-debugging-port={CDP}"]
     if APP_UID == 0:
         args.append("--no-sandbox")  # what the launcher tells a root user to do; a normal user runs with the sandbox
     proc = subprocess.Popen(wrap(args), cwd=str(WORK), env=env, stdout=open(log, "a"), stderr=subprocess.STDOUT, start_new_session=True)
@@ -320,7 +320,7 @@ def main_pid(pgid):
     for pid in pids:
         try:
             cmd = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
-            if cmd and cmd[0].endswith(b"muse4ai-app") and not any(a.startswith(b"--type=") for a in cmd):
+            if cmd and cmd[0].endswith(b"new-muse-app") and not any(a.startswith(b"--type=") for a in cmd):
                 return pid
         except Exception:
             pass
@@ -462,7 +462,7 @@ async def phase_real():
     try:
         async with async_playwright() as p:
             browser, page = await connect(p)
-            check("LNX-01 real: ./muse4ai on a virtual screen opens the app's window", True)
+            check("LNX-01 real: ./new-muse on a virtual screen opens the app's window", True)
             check("LNX-01 real: the window knows it runs on Linux", await page.evaluate("() => window.muse.platform") == "linux")
             mode_ = renderer_seccomp()
             if APP_UID == 0:
@@ -514,25 +514,25 @@ async def phase_real():
             await page.screenshot(path=str(OUT / "l02_about_linux.png"), full_page=True)
 
             await open_route(page, "/settings/general")
-            label = page.get_by_text("Mở Muse4AI khi đăng nhập máy")
+            label = page.get_by_text("Mở New-muse khi đăng nhập máy")
             try:
                 await label.first.wait_for(state="visible", timeout=15000)
                 seen = True
             except Exception:  # noqa: BLE001
                 seen = False
             check("LNX-03 real: Chung names the machine, not Windows, for start-with-the-session", seen and "đăng nhập Windows" not in await page.locator("body").inner_text())
-            auto = home / ".config" / "autostart" / "muse4ai.desktop"
+            auto = home / ".config" / "autostart" / "new-muse.desktop"
             await invoke(page, "settings.set", {"key": "launchAtLogin", "value": True})
             await wait_until(lambda: auto.is_file(), 10)
             text = auto.read_text() if auto.is_file() else ""
-            check("LNX-01 real: start-with-the-session writes ~/.config/autostart/muse4ai.desktop for this copy's launcher, hidden", f'Exec={exec_of(APP / "muse4ai")} --hidden' in text and "Type=Application" in text, text[:400])
+            check("LNX-01 real: start-with-the-session writes ~/.config/autostart/new-muse.desktop for this copy's launcher, hidden", f'Exec={exec_of(APP / "new-muse")} --hidden' in text and "Type=Application" in text, text[:400])
             await invoke(page, "settings.set", {"key": "launchAtLogin", "value": False})
             await wait_until(lambda: not auto.exists(), 10)
             check("LNX-01 real: turning it off removes the entry", not auto.exists())
             await page.screenshot(path=str(OUT / "l03_general_linux.png"))
             await browser.close()
 
-        # `./muse4ai --quit` in the same session asks the running copy to quit.
+        # `./new-muse --quit` in the same session asks the running copy to quit.
         pid = main_pid(proc.pid)
         sess = {}
         if pid:
@@ -540,9 +540,9 @@ async def phase_real():
                 k, _, v = kv.partition(b"=")
                 if k in (b"DISPLAY", b"XAUTHORITY"):
                     sess[k.decode()] = v.decode()
-        rc, out, err = run([str(APP / "muse4ai"), "--quit"] + (["--no-sandbox"] if APP_UID == 0 else []), env=dict(env, **sess), timeout=60)
+        rc, out, err = run([str(APP / "new-muse"), "--quit"] + (["--no-sandbox"] if APP_UID == 0 else []), env=dict(env, **sess), timeout=60)
         gone = await wait_until(lambda: proc.poll() is not None or main_pid(proc.pid) is None, 30)
-        check("LNX-01 real: ./muse4ai --quit ends the running copy", rc == 0 and bool(gone), f"rc={rc} {err[-300:]}")
+        check("LNX-01 real: ./new-muse --quit ends the running copy", rc == 0 and bool(gone), f"rc={rc} {err[-300:]}")
         logs = "\n".join(f.read_text(errors="replace") for f in (data / "logs").rglob("*") if f.is_file()) if (data / "logs").is_dir() else ""
         check("LNX-01 real: the app's own log has the start line and no error-level line", '"start"' in logs and '"level":"error"' not in logs, logs[-400:])
     finally:
@@ -557,7 +557,7 @@ async def phase_staff():
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
         own(d)
-    env = dict(base_env(home), MUSE4AI_TEST="1", MUSE4AI_DATA=str(WORK / "data"), MUSE4AI_TEST_SAVE_DIR=str(WORK / "save"))
+    env = dict(base_env(home), NEW_MUSE_TEST="1", NEW_MUSE_DATA=str(WORK / "data"), NEW_MUSE_TEST_SAVE_DIR=str(WORK / "save"))
     log = WORK / "app-staff.log"
     proc = launch(env, log)
     try:
@@ -589,8 +589,8 @@ async def phase_staff():
             emp = (body or {}).get("employee", {}) if isinstance(body, dict) else {}
             check("LNX-02 staff: an employee is created over REST from account An (201)", code == 201 and emp.get("handle") == "bien-kich", f"{code} {str(body)[:300]}")
 
-            cli_env = dict(base_env(home), PATH=no_node_path(), MUSE4AI_KEY=key, MUSE4AI_URL=url, MUSE4AI_CONFIG=str(WORK / "save" / "cli-config.json"))
-            cli = str(APP / "bin" / "muse4ai")
+            cli_env = dict(base_env(home), PATH=no_node_path(), NEW_MUSE_KEY=key, NEW_MUSE_URL=url, NEW_MUSE_CONFIG=str(WORK / "save" / "cli-config.json"))
+            cli = str(APP / "bin" / "new-muse")
 
             def m(*args, timeout=120):
                 return run([cli, *args], env=cli_env, timeout=timeout)
@@ -602,7 +602,7 @@ async def phase_staff():
                     return None
 
             rc, out, err = await asyncio.to_thread(m, "status", "--json")
-            check("LNX-02 cli: `muse4ai status` reaches the app — run by the app's own program, no Node.js on the PATH", rc == 0 and j(out) is not None, f"rc={rc} {out[:200]} {err[:300]}")
+            check("LNX-02 cli: `new-muse status` reaches the app — run by the app's own program, no Node.js on the PATH", rc == 0 and j(out) is not None, f"rc={rc} {out[:200]} {err[:300]}")
             check("LNX-02 cli: the key never appears in what the command prints", key not in out and key not in err)
             rc, out, err = await asyncio.to_thread(m, "employees", "--json")
             check("LNX-02 cli: `employees` lists Biên kịch", rc == 0 and "bien-kich" in out, f"rc={rc} {out[:300]} {err[:300]}")

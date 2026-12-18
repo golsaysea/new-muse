@@ -15,7 +15,8 @@
     "start": "electron .",
     "package:win": "npm run build && node scripts/package-win.mjs",
     "package:setup": "npm run package:win && node scripts/package-setup.mjs",
-    "package:linux": "npm run build && node scripts/package-linux.mjs"
+    "package:linux": "npm run build && node scripts/package-linux.mjs",
+    "package:mac": "npm run build && node scripts/package-mac.mjs"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

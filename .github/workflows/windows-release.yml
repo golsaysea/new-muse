@@ -212,9 +212,65 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  macos:
+    name: macOS DMG (arm64 + x64)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Check release version
+        run: |
+          node --input-type=module -e "import { assertReleaseTag } from './scripts/release-policy.mjs'; import fs from 'node:fs'; assertReleaseTag(process.env.GITHUB_REF, JSON.parse(fs.readFileSync('package.json')).version);"
+      - name: Install desktop dependencies
+        run: npm ci
+      - name: Type check and test
+        run: |
+          npm run typecheck
+          npm test
+      - name: Build macOS DMGs (Apple Silicon and Intel)
+        run: npm run package:mac
+      - name: Verify macOS DMGs, SHA-256, and bundled CLI
+        run: |
+          set -euo pipefail
+          cd release
+          for f in New-muse-*-mac-*.dmg.sha256; do
+            shasum -a 256 -c "$f"
+          done
+          arch=$(uname -m)
+          dmg_arch=$([ "$arch" = "arm64" ] && echo "arm64" || echo "x64")
+          dmg=$(ls New-muse-*-mac-${dmg_arch}.dmg | head -n 1)
+          mnt=$(mktemp -d)
+          hdiutil attach "$dmg" -mountpoint "$mnt" -nobrowse -quiet
+          trap 'hdiutil detach "$mnt" -quiet || true' EXIT
+          test -d "$mnt/New-muse.app"
+          test -L "$mnt/Applications"
+          ver=$(node -p "JSON.parse(require('fs').readFileSync('../package.json','utf8')).version")
+          out=$(PATH=/usr/bin:/bin "$mnt/New-muse.app/Contents/Resources/cli/new-muse" --version)
+          test "$out" = "$ver"
+          PATH=/usr/bin:/bin "$mnt/New-muse.app/Contents/Resources/cli/new-muse" --help | grep -q "assign"
+      - name: Upload macOS disk images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: New-muse-macOS-${{ github.run_number }}
+          path: |
+            desktop/release/*-mac-*.dmg
+            desktop/release/*-mac-*.dmg.sha256
+          if-no-files-found: error
+          retention-days: 30
+
   release:
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
-    needs: [package, linux]
+    needs: [package, macos, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -222,6 +278,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: New-muse-Windows-${{ github.run_number }}
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: New-muse-macOS-${{ github.run_number }}
           path: release
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -233,4 +293,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" release/* --verify-tag --draft --title "New-muse $RELEASE_TAG" --notes "New-muse Holiday Edition — Windows x64: EXE installer, fallback ZIP and SHA-256 checksums. Unsigned; preserves local data. Linux x64 (experimental): tar.gz with its .sha256."
+          gh release create "$RELEASE_TAG" release/* --verify-tag --draft --title "New-muse $RELEASE_TAG" --notes "New-muse Holiday Edition — Windows x64 (EXE installer & ZIP), macOS (Apple Silicon arm64 & Intel x64 DMG), and Linux x64 (tar.gz experimental) with SHA-256 checksums. Unsigned builds; preserves local data."

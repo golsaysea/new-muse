@@ -479,8 +479,8 @@ async def phase_real():
             code, body = http("GET", url + "/v1/status")
             check("LNX-01 real: a call without a key is refused (401)", code == 401, f"{code} {body}")
 
-            data = home / ".config" / "MuseStudio"
-            check("LNX-01 real: data lives in ~/.config/MuseStudio, outside the app folder", data.is_dir() and not any(APP.rglob("*.sqlite*")), str(data))
+            data = home / ".config" / "New-muse"
+            check("LNX-01 real: data lives in ~/.config/New-muse, outside the app folder", data.is_dir() and not any(APP.rglob("*.sqlite*")), str(data))
             check("LNX-03 real: the data folder is for this user alone (0700)", data.is_dir() and mode(data) == 0o700, oct(mode(data)) if data.is_dir() else "missing")
             store = snap["engine"].get("secretStore") or {}
             check("LNX-03 real: on a machine without a key store the app says its secrets are not encrypted", store.get("level") == "plain" and store.get("backend") in ("basic_text", "unknown"), store)

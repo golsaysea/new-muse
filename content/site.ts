@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.2",
+    date: "2026-12-19",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Support Simplified Chinese Muse Usage panel labels and additional quota units (\"使用情况\", \"免费版\", \"周限额重置时间\", \"额外的使用额度\", \"从不过期\", \"剩余 X 万/亿个词元\"), keeping accounts active when weekly free quota hits 100% while additional credits remain.",
+        vi: "Hỗ trợ nhận diện đầy đủ giao diện hạn mức tiếng Trung Giản thể của Muse (\"使用情况\", \"免费版\", \"额外的使用额度\", \"从不过期\", \"剩余 X 万/亿个词元\") để tài khoản tiếp tục chạy khi hết hạn mức tuần nhưng vẫn còn token bổ sung.",
+        zh: "修复并完整适配新版简体中文 Muse「设置 → 通用 → 使用情况」及额外积分识别（免费版、周限额重置时间、额外的使用额度、从不过期、万/亿词元单位），免费周额度用满后有额外积分时不再误判停工。",
+        ja: "簡体字中国語版 Muse の使用量パネル（「使用情况」「免费版」「额外的使用额度」「从不过期」「万/億」単位）の解析に対応し、週間無料枠の上限後も追加トークンが残っている場合は稼働を継続するようにしました。",
+      },
+    ],
+  },
+  {
     version: "1.0.1",
     date: "2026-12-19",
     bytes: null,

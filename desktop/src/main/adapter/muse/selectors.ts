@@ -62,17 +62,17 @@ export const TEXT = {
   /** Words that only a content/policy refusal uses — they win over technical words in the same reply. */
   policyRefusal: /\bpolic(?:y|ies)\b|guideline|\bviolat|inappropriate|harmful|sexually|explicit content|against (?:the|our|meta)|not (?:able|allowed|permitted) to (?:create|generate|make|depict)|can(?:'|’)?t (?:create|generate|make|depict) (?:that|this|images? of|videos? of|content)|违反|不当内容|政策/i,
   settingsLabels: ["Settings", "設定", "设置"],
-  usageHeaders: ["usage", "用量", "使用量"],
+  usageHeaders: ["usage", "用量", "使用量", "使用情况", "使用狀況"],
   languageHeaders: ["language", "语言", "語言"],
-  quotaPlan: /^.{1,60}?(?:\s+plan|計劃|计划|方案)$/i,
+  quotaPlan: /^(?:.{1,60}?(?:\s+plan|計劃|计划|方案)|(?:免费|免費|付费|付費|专业|專業|进阶|進階|团队|團隊|企业|企業|个人|個人|基础|基礎|标准|標準|高级|高級|体验|體驗)版)$/i,
   quotaReset: /Weekly limit resets? on ([^\n·•|]+)/i,
-  quotaResetZh: /(?:每(?:週|周|星期)|週|周)(?:上限|限額|限额|額度|额度)(?:會|会|將|将)?(?:於|于|在)\s*([^\n]+?)\s*(?:重設|重置)/,
-  quotaExtra: /^(?:(?:Additional|Extra)\s+tokens|(?:額外|额外)(?:的)?(?:符元|符記|代幣|代币|令牌|憑證|凭证|tokens))/i,
+  quotaResetZh: /(?:每(?:週|周|星期)|週|周)(?:上限|限額|限额|額度|额度)(?:重置(?:時間|时间)\s*[:：]\s*([^\n]+)|(?:會|会|將|将)?(?:於|于|在)\s*([^\n]+?)\s*(?:重設|重置))/,
+  quotaExtra: /^(?:(?:Additional|Extra)\s+(?:tokens?|credits?|usage)|(?:額外|额外)(?:的)?(?:使用)?(?:額度|额度|詞元|词元|符元|符記|代幣|代币|令牌|憑證|凭证|積分|积分|點數|点数|tokens?))/i,
   quotaPercent: /(\d+(?:\.\d+)?)\s*%\s*(?:used\b|已(?:使)?用)/i,
   quotaPercentZh: /已(?:使)?用\s*(\d+(?:\.\d+)?)\s*%/,
-  /** Additional tokens (seen 28/10/2026: “0% used (5B tokens left)”, “Never expires”) — spec rev 8 R69. */
-  quotaTokensLeft: /(\d[\d.,]*\s*[KMBT]?\s+tokens?\s+left)/i,
-  quotaExpiry: /(never\s+expires?|expires?\s+on\s+[^\n·•|()]+|永不(?:過|过)期|(?:於|于)\s*[^\n]+?(?:到期|過期|过期))/i,
+  /** Additional tokens (EN “5B tokens left” and ZH “剩余 8.5 亿个词元”) — spec rev 8 R69. */
+  quotaTokensLeft: /((?:\d[\d.,]*\s*[KMBT]?\s+tokens?\s+left)|(?:(?:剩餘|剩余)\s*\d[\d.,]*\s*[KMBT万萬亿億]?\s*(?:个|個)?\s*(?:詞元|词元|符元|符記|代幣|代币|積分|积分|tokens?)))/i,
+  quotaExpiry: /(never\s+expires?|expires?\s+on\s+[^\n·•|()]+|(?:從|从|永)?不(?:過|过)期|(?:於|于)\s*[^\n]+?(?:到期|過期|过期))/i,
   /** Lines after the additional part that are buttons/links, not data. */
   quotaStop: /^(?:upgrade|manage subscription|buy (?:more|additional) tokens?|升級|升级|購買|购买)\b/i,
 } as const;

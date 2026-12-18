@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.2 — 2026-12-19
+
+- Support Simplified Chinese Muse Usage panel labels and additional quota units ("使用情况", "免费版", "周限额重置时间", "额外的使用额度", "从不过期", "剩余 X 万/亿个词元"), keeping accounts active when weekly free quota hits 100% while additional credits remain.
+
 ## 1.0.1 — 2026-12-19
 
 - Add opt-in System Network / VPN mode (allowSystemNetwork) for multi-account workflows behind system-wide VPNs like Surfshark, and enable automatic GitHub Releases update checks with SHA-256 verification.

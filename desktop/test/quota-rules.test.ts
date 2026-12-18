@@ -58,6 +58,32 @@ describe("AC-QTA-01: Usage panel → weekly + additional parts", () => {
     const zh = parseQuota("用量\n免费计划\n每周额度将于 11月2日 重置\n已用 51%\n语言", NOW);
     expect(zh.usedPercent).toBe(51);
     expect(zh.resetAt).toBe(local(2026, 11, 2));
+
+    const decNow = local(2026, 12, 18, 22, 0);
+    const zhNew = parseQuota(
+      "通用\n使用情况\n免费版\n周限额重置时间：12月19日\n已使用 100%\n额外的使用额度\n从不过期\n已使用 15% (剩余 8.5 亿个词元)\n升级\n语言",
+      decNow,
+    );
+    expect(zhNew.plan).toBe("免费版");
+    expect(zhNew.usedPercent).toBe(100);
+    expect(zhNew.resetsOn).toBe("12月19日");
+    expect(zhNew.resetAt).toBe(local(2026, 12, 19));
+    expect(zhNew.additional).toEqual({
+      usedPercent: 15,
+      remainingLabel: "剩余 8.5 亿个词元",
+      remainingApprox: 850_000_000,
+      expiryLabel: "从不过期",
+    });
+    expect(quotaView(zhNew, decNow).tier).toBe("additional");
+    expect(quotaBlock(zhNew, decNow)).toBeNull();
+    expect(quotaPanelText(zhNew, decNow).additional).toBe("8.5亿 token còn lại · không hết hạn · đã dùng 15 %");
+
+    const zhOut = parseQuota(
+      "使用情况\n免费版\n周限额重置时间：12月19日\n已使用 100%\n额外的使用额度\n从不过期\n已使用 100% (剩余 0 个词元)\n升级",
+      decNow,
+    );
+    expect(additionalState(zhOut)).toBe("exhausted");
+    expect(quotaBlock(zhOut, decNow)).not.toBeNull();
   });
   it("no additional part → additional = none; “100% used (0 tokens left)” → 0 left; “1.2M tokens left” → 1.2e6", () => {
     expect(parseQuota("Free plan\nWeekly limit resets on Nov 2\n100% used\nUpgrade", NOW).additional).toBeNull();
@@ -79,6 +105,8 @@ describe("AC-QTA-01: Usage panel → weekly + additional parts", () => {
     expect(parseTokenAmount("5B tokens left")).toBe(5e9);
     expect(parseTokenAmount("800K tokens left")).toBe(8e5);
     expect(parseTokenAmount("12,345 tokens left")).toBe(12345);
+    expect(parseTokenAmount("剩余 8.5 亿个词元")).toBe(850_000_000);
+    expect(parseTokenAmount("剩余 500 万个词元")).toBe(5_000_000);
     expect(parseTokenAmount("0 tokens left")).toBe(0);
     expect(parseTokenAmount(null)).toBeNull();
   });

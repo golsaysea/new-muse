@@ -947,7 +947,8 @@ export function parseQuota(text: string, now: number): Quota {
   const extraAt = parts.findIndex((l) => TEXT.quotaExtra.test(l));
   const weekly = extraAt >= 0 ? parts.slice(0, extraAt) : parts;
   const weeklyText = weekly.join("\n");
-  const resetsOn = (TEXT.quotaReset.exec(weeklyText) ?? TEXT.quotaResetZh.exec(weeklyText))?.[1]?.trim();
+  const resetMatch = TEXT.quotaReset.exec(weeklyText) ?? TEXT.quotaResetZh.exec(weeklyText);
+  const resetsOn = (resetMatch?.[1] ?? resetMatch?.[2])?.trim();
   const percentIn = (ls: string[]): number | undefined => {
     for (const l of ls) {
       const m = TEXT.quotaPercent.exec(l) ?? TEXT.quotaPercentZh.exec(l);

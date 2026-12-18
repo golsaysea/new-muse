@@ -59,17 +59,30 @@ export function resetLabelToTime(label: string | null | undefined, now: number):
   return null;
 }
 
-/** “5B tokens left” → 5e9, “1.2M” → 1.2e6, “800K” → 8e5, “12,345 tokens left” → 12345, “0 tokens left” → 0. Approximate by design. */
+/** “5B tokens left” → 5e9, “1.2M” → 1.2e6, “800K” → 8e5, “剩余 8.5 亿个词元” → 8.5e8, “500 万” → 5e6. Approximate by design. */
 export function parseTokenAmount(label: string | null | undefined): number | null {
   if (typeof label !== "string") return null;
-  const m = /(\d+(?:[.,]\d+)*)\s*([kmbt])?\b/i.exec(label.normalize("NFKC"));
+  const m = /(\d+(?:[.,]\d+)*)\s*([kmbt]\b|[万萬亿億])?/i.exec(label.normalize("NFKC"));
   if (!m) return null;
   const raw = m[1];
   const unit = (m[2] ?? "").toLowerCase();
   // “1,234,567” (thousands) vs “1.2” / “1,2” (decimal): commas followed by exactly three digits are separators.
   const num = /^\d{1,3}(?:,\d{3})+$/.test(raw) ? Number(raw.replace(/,/g, "")) : Number(raw.replace(",", "."));
   if (!Number.isFinite(num) || num < 0) return null;
-  const mult = unit === "k" ? 1e3 : unit === "m" ? 1e6 : unit === "b" ? 1e9 : unit === "t" ? 1e12 : 1;
+  const mult =
+    unit === "k"
+      ? 1e3
+      : unit === "m"
+        ? 1e6
+        : unit === "b"
+          ? 1e9
+          : unit === "t"
+            ? 1e12
+            : unit === "万" || unit === "萬"
+              ? 1e4
+              : unit === "亿" || unit === "億"
+                ? 1e8
+                : 1;
   return Math.round(num * mult);
 }
 
@@ -214,17 +227,20 @@ export function failQuotaRead(prev: Quota | null | undefined, error: string, now
 
 // ------------------------------------------------------------------ display (R75)
 
-/** “5B tokens left” → “5B token còn lại”; unknown labels are kept verbatim. */
+/** “5B tokens left” / “剩余 8.5 亿个词元” → “<n> token còn lại”; unknown labels are kept verbatim. */
 export function additionalLeftText(label: string | null): string | null {
   if (!label) return null;
-  const m = /^\s*([\d.,]+\s*[KMBT]?)\s+tokens?\s+left\s*$/i.exec(label.normalize("NFKC"));
-  return m ? `${m[1].replace(/\s+/g, "")} token còn lại` : label;
+  const norm = label.normalize("NFKC");
+  const en = /^\s*([\d.,]+\s*[KMBT]?)\s+tokens?\s+left\s*$/i.exec(norm);
+  if (en) return `${en[1].replace(/\s+/g, "")} token còn lại`;
+  const zh = /^\s*(?:剩餘|剩余)\s*([\d.,]+\s*[KMBT万萬亿億]?)\s*(?:个|個)?\s*(?:詞元|词元|符元|符記|代幣|代币|積分|积分|tokens?)?\s*$/i.exec(norm);
+  return zh ? `${zh[1].replace(/\s+/g, "")} token còn lại` : label;
 }
 
-/** “Never expires” → “không hết hạn”; other labels verbatim. */
+/** “Never expires” / “从不过期” → “không hết hạn”; other labels verbatim. */
 export function additionalExpiryText(label: string | null): string | null {
   if (!label) return null;
-  return /^\s*never\s+expires?\s*$/i.test(label) ? "không hết hạn" : label;
+  return /^\s*(?:never\s+expires?|(?:從|从|永)?不(?:過|过)期)\s*$/i.test(label) ? "không hết hạn" : label;
 }
 
 export const QUOTA_TIER_CHIP: Partial<Record<QuotaTier, string>> = {

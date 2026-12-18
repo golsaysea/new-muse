@@ -745,9 +745,11 @@ describe("the wrappers start the same file (AC-API-06: Windows and Linux)", () =
     const link = path.join(dir, "new-muse");
     fs.symlinkSync(wrapper, link);
     expect((await start(link, ["--version"], env)).out).toBe(`${PKG.version}\n`);
-    fs.mkdirSync(path.join(dir, "bin"));
-    fs.symlinkSync(path.relative(path.join(dir, "bin"), wrapper), path.join(dir, "bin", "m4"));
-    expect((await start(path.join(dir, "bin", "m4"), ["--version"], env)).out).toBe(`${PKG.version}\n`);
+    const binDir = path.join(dir, "bin");
+    fs.mkdirSync(binDir);
+    // Resolve /var -> /private/var symlink on macOS so relative symlink traversal matches real filesystem depth.
+    fs.symlinkSync(path.relative(fs.realpathSync(binDir), fs.realpathSync(wrapper)), path.join(binDir, "m4"));
+    expect((await start(path.join(binDir, "m4"), ["--version"], env)).out).toBe(`${PKG.version}\n`);
     const bare = await start("/bin/sh", [wrapper, "--version"], { ...env, PATH: "" });
     expect(bare).toMatchObject({ code: 1, out: "" });
     expect(bare.err).toContain("Node.js 20 or newer is needed");

@@ -58,7 +58,7 @@ export default {
   "Kiểm tra ngay": "Check now",
   "Đã cập nhật từ {from} lên {version}": "Updated from {from} to {version}",
   "Tự kiểm tra bản mới": "Check for updates automatically",
-  "Lúc mở app và mỗi 12 giờ, app chỉ đọc một tệp nhỏ trên website New-muse — không gửi dữ liệu nào của bạn.": "When the app opens and every 12 hours it only reads one small file on the New-muse website — none of your data is sent.",
+  "Lúc mở app và mỗi 12 giờ, app tự kiểm tra bản phát hành mới trên GitHub Releases — không gửi dữ liệu nào của bạn.": "Checks GitHub Releases automatically when opening the app and every 12 hours — none of your data is sent.",
   "Còn {running} lượt đang chạy": "{running} {running|job is|jobs are} still running",
   "Cài ngay sẽ đóng New-muse. Lượt đã gửi sẽ được đối soát khi mở lại app; lượt chưa gửi vẫn nằm trong hàng chờ. Hoặc để sau, khi các lượt xong.":
     "Installing now closes New-muse. Jobs already sent are reconciled when the app reopens; jobs not yet sent stay in the queue. Or install later, when they finish.",
@@ -72,4 +72,5 @@ export default {
   "Bản {version} đã có sẵn trên máy — bấm “Chuyển sang bản này” bên dưới, không cần tải lại.": "Version {version} is already on this computer — press “Switch to this version” below, no need to download it again.",
   "New-muse sẽ đóng rồi mở bản {version}. Dữ liệu, tài khoản và thư viện giữ nguyên; bản {current} vẫn nằm trên máy. Lượt đang chạy (nếu có) sẽ được đối soát khi mở lại.":
     "New-muse will close and open version {version}. Your data, accounts and library are kept; version {current} stays on this computer. Running jobs (if any) are reconciled when it reopens.",
+  "Liên kết tải về không an toàn": "Insecure download link",
 } satisfies Catalog;

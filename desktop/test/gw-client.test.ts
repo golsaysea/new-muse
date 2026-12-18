@@ -301,6 +301,10 @@ describe("Build 2.0 AC-GW-09 — every page reply is schema-checked", () => {
     const direct = new ElectronHttpChannel({ openPage: async () => page({ connect: { ok: true, vmState: null } }, "DIRECT"), script: () => "" });
     await expect(direct.connect()).rejects.toBeInstanceOf(ChannelError);
     await expect(direct.connect()).rejects.toMatchObject({ reason: "proxy" });
+    const deniedDirect = new ElectronHttpChannel({ openPage: async () => page({ connect: { ok: true, vmState: null } }, "DIRECT"), script: () => "", allowDirect: () => false });
+    await expect(deniedDirect.connect()).rejects.toMatchObject({ reason: "proxy" });
+    const systemDirect = new ElectronHttpChannel({ openPage: async () => page({ connect: { ok: true, vmState: null } }, "DIRECT"), script: () => "", allowDirect: () => true });
+    await expect(systemDirect.connect()).resolves.toBeUndefined();
   });
 
   it("a channel page that is Chromium's error page (its first load failed on the network) is thrown away; the next attempt loads a fresh one and connects (Thử B 06/12: dead until the app was restarted)", async () => {

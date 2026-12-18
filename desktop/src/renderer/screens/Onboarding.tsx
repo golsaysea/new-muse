@@ -99,7 +99,13 @@ export function Onboarding() {
           {step === 2 && (
             <div className="flex flex-col gap-4">
               <h2 className="text-lg font-semibold text-ink">{t("Thêm proxy")}</h2>
-              <p className="text-base text-ink-2">{t("Mỗi tài khoản Muse đi qua một proxy (nên dùng proxy riêng). {value}", { value: healthy ? t("Đang có {healthy} proxy khoẻ.", { healthy }) : "" })}</p>
+              <p className="text-base text-ink-2">
+                {s.allowSystemNetwork
+                  ? t("Đang dùng mạng hệ thống (VPN) hoặc có {healthy} proxy khoẻ.", { healthy })
+                  : t("Mỗi tài khoản Muse đi qua một proxy (nên dùng proxy riêng). {value}", {
+                      value: healthy ? t("Đang có {healthy} proxy khoẻ.", { healthy }) : t("Bản cài này cho phép bạn tự bật chế độ mạng hệ thống (VPN) để không bắt buộc nhập proxy riêng."),
+                    })}
+              </p>
               <ProxySettings compact />
               <div className="flex justify-between">
                 <Button variant="ghost" onClick={() => void go(1)}>
@@ -109,7 +115,7 @@ export function Onboarding() {
                   <Button variant="ghost" onClick={() => void go(3)}>
                     {t("Bỏ qua")}
                   </Button>
-                  <Button variant="primary" disabled={!healthy} onClick={() => void go(3)}>
+                  <Button variant="primary" disabled={!healthy && !s.allowSystemNetwork} onClick={() => void go(3)}>
                     {t("Tiếp tục")}
                   </Button>
                 </div>

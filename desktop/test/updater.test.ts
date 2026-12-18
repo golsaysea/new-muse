@@ -270,3 +270,80 @@ describe("installed-folder detection (AC-UPD-08)", () => {
     expect(detectInstall(path.join("/u", "Programs", "New-muse", "app-2.0.0-beta.34", "New-muse.exe"), "2.0.0-beta.34", () => false)).toBeNull();
   });
 });
+
+describe("GitHub Releases auto-update integration", () => {
+  it("checks the GitHub Releases API, downloads the matching asset, and verifies SHA-256", async () => {
+    const ghUrl = "https://api.github.com/repos/golsaysea/new-muse/releases/latest";
+    const assetName = "New-muse-1.0.1-Setup-win-x64.exe";
+    const assetUrl = `https://github.com/golsaysea/new-muse/releases/download/v1.0.1/${assetName}`;
+    const releaseJson = JSON.stringify({
+      tag_name: "v1.0.1",
+      draft: false,
+      prerelease: false,
+      published_at: "2026-12-19T12:00:00Z",
+      html_url: "https://github.com/golsaysea/new-muse/releases/tag/v1.0.1",
+      body: "System/VPN mode and GitHub auto-updates",
+      assets: [{ name: assetName, size: EXE.length, digest: `sha256:${SHA}`, browser_download_url: assetUrl }],
+    });
+    const headersSeen: Record<string, string>[] = [];
+    const u = new Updater(
+      deps({
+        version: "1.0.0",
+        manifestUrl: ghUrl,
+        loopbackHttp: false,
+        fetch: async (url, init) => {
+          headersSeen.push((init?.headers ?? {}) as Record<string, string>);
+          if (url === ghUrl) return respond(releaseJson, {}, ghUrl);
+          if (url === assetUrl) return respond(EXE, {}, "https://release-assets.githubusercontent.com/redirected");
+          return respond("not found", { status: 404 });
+        },
+      }),
+    );
+    u.init(7);
+    const st = await u.check();
+    expect(st.available).toBe(true);
+    expect(st.latest?.version).toBe("1.0.1");
+    expect(headersSeen[0]?.Accept).toBe("application/vnd.github+json");
+    const dl = await u.download();
+    expect(dl.download.state).toBe("ready");
+    expect(dl.download.received).toBe(EXE.length);
+  });
+
+  it("refuses GitHub manifest redirects off api.github.com and HTTP downgrade redirects on download", async () => {
+    const ghUrl = "https://api.github.com/repos/golsaysea/new-muse/releases/latest";
+    const assetName = "New-muse-1.0.1-Setup-win-x64.exe";
+    const assetUrl = `https://github.com/golsaysea/new-muse/releases/download/v1.0.1/${assetName}`;
+    const releaseJson = JSON.stringify({
+      tag_name: "v1.0.1",
+      draft: false,
+      prerelease: false,
+      published_at: "2026-12-19T12:00:00Z",
+      html_url: "https://github.com/golsaysea/new-muse/releases/tag/v1.0.1",
+      assets: [{ name: assetName, size: EXE.length, digest: `sha256:${SHA}`, browser_download_url: assetUrl }],
+    });
+
+    const redirected = new Updater(
+      deps({
+        version: "1.0.0",
+        manifestUrl: ghUrl,
+        loopbackHttp: false,
+        fetch: async () => respond(releaseJson, {}, "https://evil.example/latest"),
+      }),
+    );
+    redirected.init(7);
+    expect((await redirected.check()).error).toBe("Thông tin bản mới không hợp lệ");
+
+    const downgraded = new Updater(
+      deps({
+        version: "1.0.0",
+        manifestUrl: ghUrl,
+        loopbackHttp: false,
+        fetch: async (url) => (url === ghUrl ? respond(releaseJson, {}, ghUrl) : respond(EXE, {}, "http://insecure.example/a.exe")),
+      }),
+    );
+    downgraded.init(7);
+    await downgraded.check();
+    const res = await downgraded.download();
+    expect(res.download.state).toBe("error");
+  });
+});

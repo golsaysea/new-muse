@@ -417,6 +417,7 @@ function About() {
 // ------------------------------------------------------------------------------------------------ S08
 export function ProxySettings({ compact }: { compact?: boolean }) {
   const plainStore = useUi((x) => x.snap?.engine?.secretStore?.level === "plain");
+  const allowSystemNetwork = useUi((x) => !!x.snap?.settings?.allowSystemNetwork);
   const proxies = useUi((x) => x.snap?.proxies ?? []);
   const accounts = useUi((x) => x.snap?.accounts ?? []);
   const [text, setText] = useState("");
@@ -452,6 +453,21 @@ export function ProxySettings({ compact }: { compact?: boolean }) {
   };
   return (
     <div className="flex flex-col gap-4">
+      <section className="glass-card rounded-lg p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-md font-semibold text-ink">{t("Chế độ mạng hệ thống (VPN)")}</h2>
+            <p className="mt-1 text-sm text-ink-2">
+              {t("Khi bật, tài khoản chưa gắn proxy riêng sẽ đi qua kết nối mạng hoặc VPN hiện tại của máy (như Surfshark). Cookie và phiên đăng nhập vẫn tách riêng từng tài khoản, nhưng mọi tài khoản dùng chế độ này sẽ dùng chung một địa chỉ IP ra.")}
+            </p>
+          </div>
+          <Switch
+            label={t("Cho phép dùng mạng hệ thống (VPN máy tính)")}
+            checked={allowSystemNetwork}
+            onChange={(v) => void act("settings.set", { key: "allowSystemNetwork", value: v })}
+          />
+        </div>
+      </section>
       <section className="glass-card rounded-lg p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

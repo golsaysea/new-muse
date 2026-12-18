@@ -100,7 +100,7 @@ export const COMMANDS = {
   "account.remove": z.object({ id, force: z.boolean().optional() }),
   "account.pause": z.object({ id }),
   "account.resume": z.object({ id }),
-  "account.setProxy": z.object({ id, proxyId: id, force: z.boolean().optional() }),
+  "account.setProxy": z.object({ id, proxyId: id.nullable(), force: z.boolean().optional() }),
   "account.cancelProxyChange": z.object({ id }),
   "account.openLogin": z.object({ id, site: site.optional() }),
   "account.cancelLogin": z.object({ id }),
@@ -177,7 +177,7 @@ export const COMMANDS = {
   "library.get": z.object({ assetId: id }),
 
   "settings.set": z.object({
-    key: z.enum(["perAccountConcurrency", "globalConcurrency", "preSubmitRetries", "notifications", "launchAtLogin", "displayMode", "onboardingStep", "riskAccepted", "lastRoute", "closeToTrayExplained", "extendMaxSteps", "bridgeHttpEnabled", "concurrencyUiPages", "language", "updateCheck"]),
+    key: z.enum(["perAccountConcurrency", "globalConcurrency", "preSubmitRetries", "notifications", "launchAtLogin", "displayMode", "onboardingStep", "riskAccepted", "lastRoute", "closeToTrayExplained", "extendMaxSteps", "bridgeHttpEnabled", "concurrencyUiPages", "language", "updateCheck", "allowSystemNetwork"]),
     value: z.union([z.number(), z.boolean(), z.string().max(300)]),
   }),
   "settings.pickLibraryDir": z.object({}),
@@ -321,6 +321,7 @@ export const SETTINGS_VALIDATORS: Record<string, z.ZodTypeAny> = {
   extendMaxSteps: z.number().int().min(1).max(60),
   language: z.enum(["vi", "en", "zh", "ja"]),
   updateCheck: z.boolean(),
+  allowSystemNetwork: z.boolean(),
 };
 
 export type CommandResult = { ok: true; data: unknown } | { ok: false; error: string; code?: string };

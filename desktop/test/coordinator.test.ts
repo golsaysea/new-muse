@@ -427,4 +427,42 @@ describe("accounts and proxies", () => {
     expect(JSON.stringify(h.events)).not.toContain("CANARY-PX-7731");
     expect(h.coord.proxyCreds(p.id).password).toBe("CANARY-PX-7731");
   });
+
+  it("System/VPN mode (allowSystemNetwork) is off by default and safely enables proxy-free batch accounts when toggled on", async () => {
+    h = makeHarness();
+    expect(h.coord.settings().allowSystemNetwork).toBe(false);
+    expect(h.coord.settings().updateCheck).toBe(true);
+    expect(() => h.coord.addAccount({ alias: "NoVpn", avatar: 0 })).toThrow(/proxy/i);
+
+    await h.coord.setSetting("allowSystemNetwork", true);
+    expect(h.coord.settings().allowSystemNetwork).toBe(true);
+
+    const acc = h.coord.addAccount({ alias: "Surfshark1", avatar: 1, proxyId: null });
+    expect(acc.proxyId).toBeNull();
+    expect(h.coord.usesSystemNetwork(acc.id)).toBe(true);
+
+    h.coord.openLogin(acc.id);
+    await settle(h, 3);
+    expect(h.repo.getAccount(acc.id)!.state).toBe("ready");
+
+    const [jobId] = h.coord.createJobs(textJob("vpn mode job"));
+    await settle(h);
+    expect(job(h, jobId).state).toBe("completed");
+
+    h.coord.importProxies("10.0.0.5:8080:u:p");
+    await h.coord.testAllProxies();
+    const p = h.repo.listProxies()[0]!;
+    await h.coord.setAccountProxy(acc.id, p.id);
+    expect(h.coord.usesSystemNetwork(acc.id)).toBe(false);
+    // Switching proxy kicks off a background session check; let that check finish before switching back.
+    await settle(h, 5);
+
+    await h.coord.setAccountProxy(acc.id, null);
+    expect(h.coord.usesSystemNetwork(acc.id)).toBe(true);
+    await settle(h, 5);
+
+    await h.coord.setSetting("allowSystemNetwork", false);
+    expect(h.coord.usesSystemNetwork(acc.id)).toBe(false);
+    expect(() => h.coord.addAccount({ alias: "BlockedAgain", avatar: 2, proxyId: null })).toThrow(/VPN|proxy/i);
+  });
 });

@@ -7,6 +7,7 @@ import {
   installerFileName,
   isNewer,
   mergeVersionsRecord,
+  parseGitHubRelease,
   parseManifest,
   previousVersion,
   readVersionsRecord,
@@ -228,7 +229,14 @@ export class Updater {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), UPDATE_LIMITS.timeoutMs);
     try {
-      const res = await this.d.fetch(this.d.manifestUrl, { signal: ctl.signal, headers: { Accept: "application/json", "User-Agent": `New-muse/${this.d.version}` } });
+      const isGh = this.d.manifestUrl.startsWith("https://api.github.com/");
+      const res = await this.d.fetch(this.d.manifestUrl, {
+        signal: ctl.signal,
+        headers: {
+          Accept: isGh ? "application/vnd.github+json" : "application/json",
+          "User-Agent": `New-muse/${this.d.version}`,
+        },
+      });
       if (!res.ok) throw new UpdateError(`Website trả mã ${res.status}`, "http");
       const body = await readCapped(res, UPDATE_LIMITS.manifestMaxBytes);
       if (body === null) throw new UpdateError("Thông tin bản mới không hợp lệ", "invalid");
@@ -238,7 +246,10 @@ export class Updater {
       } catch {
         throw new UpdateError("Thông tin bản mới không hợp lệ", "invalid");
       }
-      const parsed = parseManifest(json, res.url || this.d.manifestUrl, { loopbackHttp: this.d.loopbackHttp });
+      const finalUrl = res.url || this.d.manifestUrl;
+      const parsed = isGh
+        ? parseGitHubRelease(json, finalUrl)
+        : parseManifest(json, finalUrl, { loopbackHttp: this.d.loopbackHttp });
       if (!parsed.ok) {
         this.d.log("warn", "manifest refused", { reason: parsed.reason });
         throw new UpdateError("Thông tin bản mới không hợp lệ", "invalid");
@@ -323,6 +334,9 @@ export class Updater {
       fs.mkdirSync(this.d.updatesDir, { recursive: true });
       fd = fs.openSync(part, "w");
       const res = await this.d.fetch(m.url, { signal: ctl.signal, headers: { "User-Agent": `New-muse/${this.d.version}` } });
+      if (res.url && !res.url.startsWith("https://") && !this.d.loopbackHttp) {
+        throw new UpdateError("Liên kết tải về không an toàn", "invalid");
+      }
       if (!res.ok || !res.body) throw new UpdateError(`Máy chủ trả mã ${res.status}`, "http");
       const reader = res.body.getReader();
       for (;;) {

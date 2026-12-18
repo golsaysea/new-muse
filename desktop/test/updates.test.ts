@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   compareVersions,
   consoleLaunchArgs,
+  GITHUB_RELEASES_API,
   installerArgs,
   installerFileName,
   isNewer,
   KNOWN_SCHEMAS,
   latestIsKept,
   mergeVersionsRecord,
+  parseGitHubRelease,
   parseManifest,
   previousVersion,
   readVersionsRecord,
@@ -184,6 +186,68 @@ describe("the newest version already kept on disk (AC-RBK-03)", () => {
   });
   it("a kept version that cannot read the data is not offered as a switch", () => {
     expect(latestIsKept({ current: "2.0.0-beta.34", available: true, latest: m("2.0.0-beta.35"), rollback: { ok: false, version: "2.0.0-beta.35", reason: "unknown" } })).toBe(false);
+  });
+});
+
+describe("GitHub Releases API parser", () => {
+  const digest = "b".repeat(64);
+  const exeName = installerFileName("1.0.1");
+  const validRelease = {
+    tag_name: "v1.0.1",
+    draft: false,
+    prerelease: false,
+    published_at: "2026-12-19T08:30:00Z",
+    html_url: "https://github.com/golsaysea/new-muse/releases/tag/v1.0.1",
+    body: "Add System/VPN mode and automatic GitHub release checks.",
+    assets: [
+      {
+        name: exeName,
+        size: 171_737_324,
+        digest: `sha256:${digest}`,
+        browser_download_url: `https://github.com/golsaysea/new-muse/releases/download/v1.0.1/${exeName}`,
+      },
+    ],
+  };
+
+  it("parses a signed GitHub latest release matching the Windows installer", () => {
+    const res = parseGitHubRelease(validRelease, GITHUB_RELEASES_API);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.manifest).toMatchObject({
+      version: "1.0.1",
+      date: "2026-12-19",
+      url: `https://github.com/golsaysea/new-muse/releases/download/v1.0.1/${exeName}`,
+      sha256: digest.toUpperCase(),
+      bytes: 171_737_324,
+      page: "https://github.com/golsaysea/new-muse/releases/tag/v1.0.1",
+    });
+  });
+
+  it("announces the release without direct download when digest or origin fails verification", () => {
+    const noDigest = parseGitHubRelease(
+      { ...validRelease, assets: [{ name: exeName, size: 171_737_324, browser_download_url: validRelease.assets[0]!.browser_download_url }] },
+      GITHUB_RELEASES_API,
+    );
+    expect(noDigest.ok).toBe(true);
+    if (noDigest.ok) expect(noDigest.manifest).toMatchObject({ url: null, sha256: null, bytes: null });
+
+    const badAssetHost = parseGitHubRelease(
+      {
+        ...validRelease,
+        assets: [{ name: exeName, size: 171_737_324, digest: `sha256:${digest}`, browser_download_url: `https://evil.example/${exeName}` }],
+      },
+      GITHUB_RELEASES_API,
+    );
+    expect(badAssetHost.ok).toBe(true);
+    if (badAssetHost.ok) expect(badAssetHost.manifest).toMatchObject({ url: null, sha256: null, bytes: null });
+  });
+
+  it("rejects drafts, prereleases, non-GitHub API origins, and off-repo release pages", () => {
+    expect(parseGitHubRelease({ ...validRelease, draft: true }, GITHUB_RELEASES_API).ok).toBe(false);
+    expect(parseGitHubRelease({ ...validRelease, prerelease: true }, GITHUB_RELEASES_API).ok).toBe(false);
+    expect(parseGitHubRelease(validRelease, "https://evil.example/repos/golsaysea/new-muse/releases/latest").ok).toBe(false);
+    expect(parseGitHubRelease(validRelease, GITHUB_RELEASES_API.replace("https://", "http://")).ok).toBe(false);
+    expect(parseGitHubRelease({ ...validRelease, html_url: "https://evil.example/tag/v1.0.1" }, GITHUB_RELEASES_API).ok).toBe(false);
   });
 });
 

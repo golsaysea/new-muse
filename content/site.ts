@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.1",
+    date: "2026-12-19",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add opt-in System Network / VPN mode (allowSystemNetwork) for multi-account workflows behind system-wide VPNs like Surfshark, and enable automatic GitHub Releases update checks with SHA-256 verification.",
+        vi: "Bổ sung Chế độ mạng hệ thống / VPN (allowSystemNetwork) cho người dùng dùng VPN toàn máy như Surfshark và bật tự động kiểm tra cập nhật qua GitHub Releases có xác thực SHA-256.",
+        zh: "新增可选“系统网络 / VPN 模式”（allowSystemNetwork），支持在 Surfshark 等系统级 VPN 下多账号隔离运行；默认开启 GitHub Releases 自动更新检查与 SHA-256 校验。",
+        ja: "Surfshark などのシステム VPN 環境で複数アカウントを利用できる「システムネットワーク / VPN モード」（allowSystemNetwork）を追加し、SHA-256 検証付きの GitHub Releases 自動更新確認を有効化しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.0",
     date: "2026-12-18",
     bytes: null,

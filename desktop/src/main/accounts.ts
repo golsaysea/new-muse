@@ -27,6 +27,7 @@ import { acceptLanguageFor, getLocale, onLocaleChange } from "../shared/i18n";
 
 export interface AccountHost {
   proxyFor(accountId: string): Proxy | null;
+  allowSystemNetwork?(accountId: string): boolean;
   creds(proxyId: string): ProxyCreds;
   getProxy(proxyId: string): Proxy | null;
   alias(accountId: string): string;
@@ -203,9 +204,14 @@ export class AccountManager implements AccountUi {
 
   private async applyProxyToSession(accountId: string, s: Session): Promise<void> {
     const p = this.host.proxyFor(accountId);
-    // No proxy → route everything to an unroutable proxy so nothing ever leaves directly (R1).
-    const rules = p ? proxyRules(p) : "127.0.0.1:9";
-    await s.setProxy({ mode: "fixed_servers", proxyRules: rules, proxyBypassRules: "<-loopback>" });
+    if (p) {
+      await s.setProxy({ mode: "fixed_servers", proxyRules: proxyRules(p), proxyBypassRules: "<-loopback>" });
+    } else if (this.host.allowSystemNetwork?.(accountId)) {
+      await s.setProxy({ mode: "system" });
+    } else {
+      // No proxy and system network disabled → route everything to an unroutable proxy so nothing ever leaves directly (R1).
+      await s.setProxy({ mode: "fixed_servers", proxyRules: "127.0.0.1:9", proxyBypassRules: "<-loopback>" });
+    }
     await s.closeAllConnections().catch(() => undefined);
   }
 
@@ -701,12 +707,15 @@ export class AccountManager implements AccountUi {
     const s = this.sessionFor(accountId);
     await this.proxyInForce(accountId);
     const proxy = this.host.proxyFor(accountId);
-    if (!proxy) return { status: 0, body: null };
-    let creds: ProxyCreds;
-    try {
-      creds = this.host.creds(proxy.id);
-    } catch {
-      return { status: 0, body: null };
+    const sysNet = !proxy && !!this.host.allowSystemNetwork?.(accountId);
+    if (!proxy && !sysNet) return { status: 0, body: null };
+    let creds: ProxyCreds = { username: null, password: null };
+    if (proxy) {
+      try {
+        creds = this.host.creds(proxy.id);
+      } catch {
+        return { status: 0, body: null };
+      }
     }
     return new Promise((resolve) => {
       const req = net.request({ url, session: s, useSessionCookies: true, redirect: "manual" });
@@ -750,8 +759,9 @@ export class AccountManager implements AccountUi {
     const s = this.sessionFor(accountId);
     await this.proxyInForce(accountId);
     const proxy = this.host.proxyFor(accountId);
-    if (!proxy) throw new Error("Tài khoản chưa có proxy");
-    const creds = this.host.creds(proxy.id);
+    const sysNet = !proxy && !!this.host.allowSystemNetwork?.(accountId);
+    if (!proxy && !sysNet) throw new Error("Tài khoản chưa có proxy");
+    const creds: ProxyCreds = proxy ? this.host.creds(proxy.id) : { username: null, password: null };
     return new Promise((resolve, reject) => {
       const req = net.request({ url: MUSE.ipCheck, session: s, useSessionCookies: false });
       const t = setTimeout(() => {

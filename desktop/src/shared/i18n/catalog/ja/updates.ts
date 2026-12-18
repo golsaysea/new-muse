@@ -53,7 +53,7 @@ export default {
   "Kiểm tra ngay": "今すぐ確認",
   "Đã cập nhật từ {from} lên {version}": "{from}から{version}に更新しました",
   "Tự kiểm tra bản mới": "アップデートを自動確認",
-  "Lúc mở app và mỗi 12 giờ, app chỉ đọc một tệp nhỏ trên website New-muse — không gửi dữ liệu nào của bạn.": "アプリ起動時と12時間ごとに、New-museのウェブサイト上の小さなファイルを読み取るだけです。ユーザーのデータは送信しません。",
+  "Lúc mở app và mỗi 12 giờ, app tự kiểm tra bản phát hành mới trên GitHub Releases — không gửi dữ liệu nào của bạn.": "アプリ起動時と12時間ごとに GitHub Releases の新バージョンを自動確認します — ユーザーのデータは送信しません。",
   "Còn {running} lượt đang chạy": "{running}件のジョブが実行中です",
   "Cài ngay sẽ đóng New-muse. Lượt đã gửi sẽ được đối soát khi mở lại app; lượt chưa gửi vẫn nằm trong hàng chờ. Hoặc để sau, khi các lượt xong.": "今すぐインストールするとNew-museが終了します。送信済みのジョブは再起動時に照合され、未送信のジョブはキューに残ります。ジョブの完了後にインストールすることもできます。",
   "Cài ngay": "今すぐインストール",
@@ -65,4 +65,5 @@ export default {
   "Chuyển": "切り替え",
   "Bản {version} đã có sẵn trên máy — bấm “Chuyển sang bản này” bên dưới, không cần tải lại.": "バージョン{version}はすでにこのコンピューターにあります。下の「このバージョンに切り替え」をクリックしてください。再ダウンロードは不要です。",
   "New-muse sẽ đóng rồi mở bản {version}. Dữ liệu, tài khoản và thư viện giữ nguyên; bản {current} vẫn nằm trên máy. Lượt đang chạy (nếu có) sẽ được đối soát khi mở lại.": "New-museを終了し、バージョン{version}を起動します。データ、アカウント、ライブラリは保持され、バージョン{current}もこのコンピューターに残ります。実行中のジョブがある場合は、再起動時に照合されます。",
+  "Liên kết tải về không an toàn": "安全でないダウンロードリンク",
 } satisfies Catalog;

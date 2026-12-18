@@ -433,8 +433,10 @@ export interface Settings {
   concurrencyUiPages: number;
   /** Build 2.0 R120 — UI language; Vietnamese by default. */
   language: Locale;
-  /** Build 3.3 AC-UPD-02 — check the website for a newer version at start and every 12 hours (on by default). */
+  /** Build 3.3 AC-UPD-02 — check the website for a newer version at start and every 12 hours. */
   updateCheck: boolean;
+  /** Optional direct system/VPN routing for accounts without an explicit proxy (off by default). */
+  allowSystemNetwork: boolean;
 }
 
 export interface EngineStatus {

@@ -14,15 +14,15 @@ New-muse là ứng dụng máy tính mã nguồn mở, tăng cường bảo mậ
 [English](../README.md)
 
 ![giấy phép MIT](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-1B6B4B?style=flat-square)
-![phiên bản 1.0.0 · Giáng Sinh](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.0.0%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![phiên bản 1.0.1 · Giáng Sinh](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.0.1%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![Linux x64 thử nghiệm](https://img.shields.io/badge/Linux%20x64-th%E1%BB%AD%20nghi%E1%BB%87m-5F5A52?style=flat-square)
 
 </div>
 
-> New-muse phát triển độc lập từ dự án mã nguồn mở [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), không liên kết với Meta hay Muse. Không có telemetry hay máy chủ trung gian; kiểm tra cập nhật tự động mặc định tắt. Bạn tự chịu trách nhiệm tuân thủ điều khoản của Muse.
+> New-muse phát triển độc lập từ dự án mã nguồn mở [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), không liên kết với Meta hay Muse. Không có telemetry hay máy chủ trung gian; tự động kiểm tra bản phát hành mới từ GitHub Releases kèm xác thực SHA-256. Bạn tự chịu trách nhiệm tuân thủ điều khoản của Muse.
 
-**1.0.0 (Holiday Edition):** Tự build trong `desktop/` hoặc xem tại [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.1 (Holiday Edition):** Hỗ trợ Chế độ mạng hệ thống / VPN (`allowSystemNetwork`) cho VPN toàn máy như Surfshark và tự động kiểm tra cập nhật GitHub Releases. Tự build trong `desktop/` hoặc tải bản cài tại [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## Bắt đầu nhanh
 

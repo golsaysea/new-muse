@@ -4,6 +4,12 @@
 /** Where the website publishes the newest release (built from content/site.ts LATEST_RELEASE). */
 export const UPDATE_MANIFEST_PATH = "/releases/latest.json";
 
+/** Upstream GitHub owner/repo checked by the desktop auto-updater. */
+export const GITHUB_OWNER_REPO = "golsaysea/new-muse";
+
+/** Official GitHub Releases latest API endpoint for desktop auto-updates. */
+export const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_OWNER_REPO}/releases/latest`;
+
 export const UPDATE_LIMITS = {
   /** AC-UPD-02 — the manifest is a few hundred bytes; anything bigger is not ours. */
   manifestMaxBytes: 64 * 1024,
@@ -129,6 +135,123 @@ export function parseManifest(raw: unknown, from: string, opts: { loopbackHttp?:
   if (typeof r.sha256 !== "string" || !/^[0-9A-Fa-f]{64}$/.test(r.sha256)) return { ok: false, reason: "sha256" };
   if (typeof r.bytes !== "number" || !Number.isInteger(r.bytes) || r.bytes < UPDATE_LIMITS.minBytes || r.bytes > UPDATE_LIMITS.maxBytes) return { ok: false, reason: "bytes" };
   return { ok: true, manifest: { version: r.version, date: r.date, url: r.url, sha256: r.sha256.toUpperCase(), bytes: r.bytes, notes, page: r.page } };
+}
+
+/**
+ * Parse and validate an unauthenticated GitHub `/releases/latest` response.
+ * Only accepts HTTPS `api.github.com` origins, stable non-draft releases,
+ * `github.com` release/download URLs under `ownerRepo`, and valid `sha256:` digests.
+ */
+export function parseGitHubRelease(raw: unknown, from: string, ownerRepo = GITHUB_OWNER_REPO): ManifestCheck {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(ownerRepo)) {
+    return { ok: false, reason: "invalid repo" };
+  }
+  let originUrl: URL;
+  try {
+    originUrl = new URL(from);
+  } catch {
+    return { ok: false, reason: "invalid url" };
+  }
+  if (
+    originUrl.protocol !== "https:" ||
+    originUrl.hostname !== "api.github.com" ||
+    originUrl.username ||
+    originUrl.password ||
+    originUrl.pathname !== `/repos/${ownerRepo}/releases/latest`
+  ) {
+    return { ok: false, reason: "untrusted origin" };
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, reason: "invalid payload" };
+  }
+  const r = raw as Record<string, unknown>;
+  if (r.draft === true || r.prerelease === true) {
+    return { ok: false, reason: "prerelease" };
+  }
+  const version = typeof r.tag_name === "string" ? r.tag_name.trim().replace(/^v/i, "") : "";
+  if (!isVersion(version)) {
+    return { ok: false, reason: "invalid version" };
+  }
+  const rawDate =
+    typeof r.published_at === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.published_at)
+      ? r.published_at.slice(0, 10)
+      : typeof r.created_at === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.created_at)
+        ? r.created_at.slice(0, 10)
+        : "";
+  const page = typeof r.html_url === "string" ? r.html_url.trim() : "";
+  const pagePrefix = `https://github.com/${ownerRepo}/releases/tag/`;
+  let pageOk = false;
+  if (page.startsWith(pagePrefix)) {
+    try {
+      const pu = new URL(page);
+      pageOk = pu.protocol === "https:" && pu.hostname === "github.com" && !pu.username && !pu.password;
+    } catch {
+      pageOk = false;
+    }
+  }
+  if (!pageOk) {
+    return { ok: false, reason: "invalid release page" };
+  }
+
+  const rawBody = typeof r.body === "string" ? r.body.replace(/\r\n/g, "\n").trim() : "";
+  const collapsed = rawBody ? rawBody.replace(/\s+/g, " ").trim() : `New-muse ${version}`;
+  const note =
+    collapsed.length > UPDATE_LIMITS.noteMaxChars
+      ? `${collapsed.slice(0, Math.max(0, UPDATE_LIMITS.noteMaxChars - 1))}…`
+      : collapsed;
+
+  const targetName = installerFileName(version);
+  const assets = Array.isArray(r.assets) ? r.assets : [];
+  const matched = targetName
+    ? assets.find(
+        (item): item is Record<string, unknown> =>
+          !!item && typeof item === "object" && !Array.isArray(item) && (item as Record<string, unknown>).name === targetName,
+      )
+    : undefined;
+
+  let url: string | null = null;
+  let sha256: string | null = null;
+  let bytes: number | null = null;
+
+  if (matched) {
+    const dl = typeof matched.browser_download_url === "string" ? matched.browser_download_url.trim() : "";
+    const dlPrefix = `https://github.com/${ownerRepo}/releases/download/`;
+    let dlOk = false;
+    if (dl.startsWith(dlPrefix)) {
+      try {
+        const du = new URL(dl);
+        dlOk = du.protocol === "https:" && du.hostname === "github.com" && !du.username && !du.password;
+      } catch {
+        dlOk = false;
+      }
+    }
+    const digest = typeof matched.digest === "string" ? matched.digest.trim() : "";
+    const shaMatch = /^sha256:([0-9a-fA-F]{64})$/.exec(digest);
+    const size = matched.size;
+    const sizeOk =
+      typeof size === "number" &&
+      Number.isInteger(size) &&
+      size >= UPDATE_LIMITS.minBytes &&
+      size <= UPDATE_LIMITS.maxBytes;
+    if (dlOk && shaMatch && sizeOk) {
+      url = dl;
+      sha256 = shaMatch[1].toUpperCase();
+      bytes = size as number;
+    }
+  }
+
+  return {
+    ok: true,
+    manifest: {
+      version,
+      date: rawDate,
+      url,
+      sha256,
+      bytes,
+      notes: [{ en: note, vi: note }],
+      page,
+    },
+  };
 }
 
 /** File name of a downloaded installer: only a validated version goes into it, never anything from the URL. */

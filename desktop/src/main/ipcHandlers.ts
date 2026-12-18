@@ -307,7 +307,7 @@ export class IpcDispatcher {
       case "account.resume":
         return c.resumeAccount(a.id);
       case "account.setProxy":
-        return c.setAccountProxy(a.id, String(a.proxyId), !!a.force);
+        return c.setAccountProxy(a.id, a.proxyId == null ? null : String(a.proxyId), !!a.force);
       case "account.cancelProxyChange":
         c.cancelProxyChange(a.id);
         return null;

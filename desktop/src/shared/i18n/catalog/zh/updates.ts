@@ -58,7 +58,7 @@ export default {
   "Kiểm tra ngay": "立即检查",
   "Đã cập nhật từ {from} lên {version}": "已从 {from} 更新到 {version}",
   "Tự kiểm tra bản mới": "自动检查更新",
-  "Lúc mở app và mỗi 12 giờ, app chỉ đọc một tệp nhỏ trên website New-muse — không gửi dữ liệu nào của bạn.": "应用打开时及每 12 小时，它只读取 New-muse 网站上的一个小文件 — 不会发送你的任何数据。",
+  "Lúc mở app và mỗi 12 giờ, app tự kiểm tra bản phát hành mới trên GitHub Releases — không gửi dữ liệu nào của bạn.": "应用打开时及每 12 小时自动检查 GitHub Releases 新版本 — 不会发送你的任何数据。",
   "Còn {running} lượt đang chạy": "还有 {running} 项任务正在运行",
   "Cài ngay sẽ đóng New-muse. Lượt đã gửi sẽ được đối soát khi mở lại app; lượt chưa gửi vẫn nằm trong hàng chờ. Hoặc để sau, khi các lượt xong.":
     "立即安装将关闭 New-muse。已发送的任务会在应用重新打开时核对；尚未发送的任务仍留在队列中。或者等任务完成后再安装。",
@@ -72,4 +72,5 @@ export default {
   "Bản {version} đã có sẵn trên máy — bấm “Chuyển sang bản này” bên dưới, không cần tải lại.": "版本 {version} 已在本机上 — 点击下方的“切换到此版本”，无需重新下载。",
   "New-muse sẽ đóng rồi mở bản {version}. Dữ liệu, tài khoản và thư viện giữ nguyên; bản {current} vẫn nằm trên máy. Lượt đang chạy (nếu có) sẽ được đối soát khi mở lại.":
     "New-muse 将关闭并打开版本 {version}。你的数据、账号和素材库会被保留；版本 {current} 仍留在此计算机上。正在运行的任务（如有）会在重新打开时核对。",
+  "Liên kết tải về không an toàn": "下载链接不安全",
 } satisfies Catalog;

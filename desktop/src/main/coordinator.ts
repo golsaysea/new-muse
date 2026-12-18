@@ -318,6 +318,15 @@ export class Coordinator {
   supportsVibes(): boolean {
     return !!this.d.vibesFor;
   }
+  usesSystemNetwork(accountId: string): boolean {
+    return !!this.settings().allowSystemNetwork && !this.repo.getAccount(accountId)?.proxyId;
+  }
+
+  private hasActiveRoute(a: Pick<Account, "proxyId">, proxies?: Map<string, Proxy>): boolean {
+    if (a.proxyId) return proxies ? proxies.get(a.proxyId)?.health === "healthy" : !!this.repo.getProxy(a.proxyId);
+    return !!this.settings().allowSystemNetwork;
+  }
+
   /** Re-validate sessions of accounts that were active before restart; Vibes only where it was ever ready (R42). Once per run. */
   revalidateSessions(): void {
     if (this.sessionsRevalidated || this.stopped) return;
@@ -325,7 +334,7 @@ export class Coordinator {
     this.firstFrameAt ??= this.now();
     void this.recoverHttpSources().catch(() => undefined);
     for (const a of this.repo.listAccounts()) {
-      if (!a.proxyId) continue;
+      if (!this.hasActiveRoute(a)) continue;
       const museCheck = a.state === "ready" || a.state === "busy" ? this.checkSession(a.id, true).then((r) => (this.afterStartupCheck(r), r)) : Promise.resolve(null);
       if (this.d.vibesFor && a.vibes.enabled && a.vibes.hasIdentity) void museCheck.then(() => this.checkVibes(a.id, true)).catch(() => undefined);
       else void museCheck;
@@ -700,10 +709,11 @@ export class Coordinator {
     const acc = this.repo.getAccount(id);
     if (!acc || !still()) return;
     const adapter = this.d.adapterFor(id);
-    if (!adapter.resumeLogin || !acc.proxyId || this.leases.has(id) || this.pageRunsOn(id) > 0) return this.notifyNeedsLogin(acc);
+    const wasSys = !!this.settings().allowSystemNetwork;
+    if (!adapter.resumeLogin || !this.hasActiveRoute(acc) || this.leases.has(id) || this.pageRunsOn(id) > 0) return this.notifyNeedsLogin(acc);
     const lease: Lease = { kind: "check", abort };
     this.leases.set(id, lease);
-    const owns = () => still() && this.leases.get(id) === lease && this.repo.getAccount(id)?.proxyId === acc.proxyId;
+    const owns = () => still() && this.leases.get(id) === lease && this.repo.getAccount(id)?.proxyId === acc.proxyId && (!!acc.proxyId || !!this.settings().allowSystemNetwork === wasSys);
     let result = "error";
     try {
       result = await adapter.resumeLogin(abort.signal);
@@ -875,7 +885,7 @@ export class Coordinator {
       return {
         id: a.id,
         state: a.state,
-        proxyHealthy: !!p && p.health === "healthy",
+        proxyHealthy: !!(p && p.health === "healthy") || (!a.proxyId && !!this.settings().allowSystemNetwork),
         running: runs.length,
         runningUi: runs.filter((r) => r.path === "ui" && r.site === "muse").length,
         runningVibes: runs.filter((r) => r.site === "vibes").length,
@@ -962,7 +972,7 @@ export class Coordinator {
     if (this.stopped) return;
     for (const a of accounts) {
       if (this.quotaReading.size >= QUOTA_AUTO_READS_MAX) return;
-      if (this.leases.has(a.id) || this.pageRunsOn(a.id) > 0 || !a.proxyId || proxies.get(a.proxyId)?.health !== "healthy") continue;
+      if (this.leases.has(a.id) || this.pageRunsOn(a.id) > 0 || !this.hasActiveRoute(a, proxies)) continue;
       const pending = this.quotaPending.has(a.id);
       // R103: live HTTP turns keep the account "busy" but leave the main page free — the read may go ahead.
       if (!(a.state === "ready" || a.state === "busy" || (pending && a.state === "limit_reached"))) continue;
@@ -2300,12 +2310,13 @@ export class Coordinator {
     const v = validateAlias(input.alias, accounts.map((a) => a.alias));
     if (!v.ok) throw new CommandError(v.reason);
     const proxies = this.repo.listProxies();
-    // Build 3.2 R143: a proxy another account uses may be chosen on purpose; the automatic pick is only ever an unused one.
-    const proxy = input.proxyId ? proxies.find((p) => p.id === input.proxyId) : suggestProxy(proxies, accounts);
+    const allowSystem = !!this.settings().allowSystemNetwork;
+    // Build 3.2 R143: a proxy another account uses may be chosen on purpose; system/VPN mode (proxyId: null) is used when opted in.
+    const proxy = input.proxyId ? proxies.find((p) => p.id === input.proxyId) : input.proxyId === null ? null : suggestProxy(proxies, accounts);
     if (!proxy && input.proxyId) throw new CommandError("Không còn proxy này", "not_found");
-    if (!proxy) throw new CommandError("Chưa có proxy khoẻ nào trống — nhập proxy trước", "no_proxy");
-    if (proxy.health !== "healthy") throw new CommandError("Proxy chưa được kiểm hoặc đang lỗi", "no_proxy");
-    const acc = this.repo.insertAccount({ alias: v.value, avatar: input.avatar, proxyId: proxy.id, now: this.now() });
+    if (proxy && proxy.health !== "healthy") throw new CommandError("Proxy chưa được kiểm hoặc đang lỗi", "no_proxy");
+    if (!proxy && !allowSystem) throw new CommandError("Chưa có proxy khoẻ nào trống — nhập proxy trước", "no_proxy");
+    const acc = this.repo.insertAccount({ alias: v.value, avatar: input.avatar, proxyId: proxy?.id ?? null, now: this.now() });
     if (input.mediaWhenStaffed) this.repo.updateAccount(acc.id, { mediaWhenStaffed: true });
     this.emitAccount(acc.id);
     return this.accountView(acc.id)!;
@@ -2379,10 +2390,14 @@ export class Coordinator {
    * “Dừng chờ” and calls again with `force`: those turns → needs_review, then the change goes through. The direct
    * channel (and its page) is dropped so the next connect goes out through the new proxy.
    */
-  async setAccountProxy(id: string, proxyId: string, force = false, waitMs = LEASE_RELEASE_WAIT_MS): Promise<{ changed: boolean; needsForce?: boolean; account: Account }> {
+  async setAccountProxy(id: string, proxyId: string | null, force = false, waitMs = LEASE_RELEASE_WAIT_MS): Promise<{ changed: boolean; needsForce?: boolean; account: Account }> {
     this.mustAccount(id);
-    const p = this.repo.getProxy(proxyId);
-    if (!p) throw new CommandError("Không còn proxy này", "not_found");
+    if (proxyId === null) {
+      if (!this.settings().allowSystemNetwork) throw new CommandError("Hãy bật chế độ mạng hệ thống (VPN) trong Cài đặt › Proxy trước", "no_proxy");
+    } else {
+      const p = this.repo.getProxy(proxyId);
+      if (!p) throw new CommandError("Không còn proxy này", "not_found");
+    }
     // Build 3.2 R143: a proxy other accounts use is accepted (shared on purpose); AC-PRX-02 of Build 1.0 no longer applies.
     const held = this.leases.get(id);
     // A change already asked “Dừng chờ” keeps its lock until the answer (this call) or the hold lapses.
@@ -2436,7 +2451,7 @@ export class Coordinator {
     this.requestSchedule();
   }
 
-  private applyProxyChange(id: string, proxyId: string): void {
+  private applyProxyChange(id: string, proxyId: string | null): void {
     const acc = this.mustAccount(id);
     this.repo.updateAccount(id, { proxyId });
     this.d.ui.applyProxy(id);
@@ -2450,7 +2465,7 @@ export class Coordinator {
   async checkSession(id: string, quiet = false): Promise<Account> {
     const acc = this.mustAccount(id);
     if (this.leases.has(id) || this.pageRunsOn(id) > 0) return this.accountView(id)!;
-    if (!acc.proxyId) {
+    if (!this.hasActiveRoute(acc)) {
       if (!quiet) throw new CommandError("Tài khoản chưa có proxy", "no_proxy");
       return this.accountView(id)!;
     }
@@ -2478,7 +2493,7 @@ export class Coordinator {
       if (st) this.setAccount(id, { state: st, stateNote: note });
       else this.applyGenericFailure(id);
       // The proxy itself is what failed: show it in Settings → Proxy too (one truth for proxy health).
-      if (cls === "PROXY_FAILED") this.d.emit("proxy", this.repo.updateProxy(acc.proxyId, { health: "failed", lastError: note }));
+      if (cls === "PROXY_FAILED" && acc.proxyId) this.d.emit("proxy", this.repo.updateProxy(acc.proxyId, { health: "failed", lastError: note }));
       // Background checks are logged too (as info), with the redacted reason: three silent failures pause an account,
       // and a pause nobody can explain cost a release test its accounts (06/12).
       this.d.log(quiet ? "info" : "warn", "account", "session check failed", { id, cls, quiet, reason: note });
@@ -2499,7 +2514,7 @@ export class Coordinator {
       return this.accountView(id)!;
     }
     if (!this.d.vibesFor) return this.accountView(id)!;
-    if (!acc.proxyId) {
+    if (!this.hasActiveRoute(acc)) {
       if (!quiet) throw new CommandError("Tài khoản chưa có proxy", "no_proxy");
       return this.accountView(id)!;
     }
@@ -2556,7 +2571,7 @@ export class Coordinator {
    */
   openLogin(id: string, only?: Site): Account {
     const acc = this.mustAccount(id);
-    if (!acc.proxyId) throw new CommandError("Tài khoản chưa có proxy", "no_proxy");
+    if (!this.hasActiveRoute(acc)) throw new CommandError("Tài khoản chưa có proxy", "no_proxy");
     const l = this.leases.get(id);
     if ((l && l.kind !== "check") || this.pageRunsOn(id) > 0) throw new CommandError("Tài khoản đang làm việc", "busy");
     if (only === "vibes" && !acc.vibes.enabled) throw new CommandError("Vibes đang tắt cho tài khoản này — bật lại trong ⋯", "vibes_off");
@@ -2887,7 +2902,7 @@ export class Coordinator {
 
   async exitIp(id: string): Promise<{ ip: string | null; country: string | null }> {
     const acc = this.mustAccount(id);
-    if (!acc.proxyId) throw new CommandError("Tài khoản chưa có proxy", "no_proxy");
+    if (!this.hasActiveRoute(acc)) throw new CommandError("Tài khoản chưa có proxy", "no_proxy");
     try {
       const r = await this.d.adapterFor(id).exitIp();
       return { ip: maskIp(r.ip), country: r.country };
@@ -3093,6 +3108,19 @@ export class Coordinator {
       this.d.log("info", "path", "bridge.switch", { on: !!value });
       for (const a of this.repo.listAccounts()) this.emitAccount(a.id);
       this.emitEngine();
+      this.requestSchedule();
+    }
+    if (key === "allowSystemNetwork") {
+      this.d.log("info", "account", "system_network.switch", { on: !!value });
+      for (const a of this.repo.listAccounts()) {
+        if (a.proxyId) continue;
+        this.d.ui.applyProxy(a.id);
+        this.exec.forget(a.id);
+        const wasErr = a.state === "proxy_error";
+        if (value && wasErr) this.setAccount(a.id, { state: "ready", stateNote: null });
+        else this.emitAccount(a.id);
+        if (value && (a.state === "ready" || wasErr)) void this.checkSession(a.id, true);
+      }
       this.requestSchedule();
     }
     if (key === "libraryDir") void this.refreshDisk();

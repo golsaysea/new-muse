@@ -9,7 +9,7 @@ import { validateAlias } from "@shared/validate";
 import { namesSummary, proxyUsers, suggestProxy } from "@shared/proxyShare";
 import { Avatar } from "../components/Avatar";
 import { Band } from "../components/EmployeeBits";
-import { ProxyPicker } from "../components/ProxyPicker";
+import { ProxyPicker, SYSTEM_PROXY_SENTINEL } from "../components/ProxyPicker";
 import { Confirm, Dialog, Menu } from "../components/Overlay";
 import { Button, Empty, Field, IconButton, Pill, SectionTitle, Spinner, Switch, TextInput } from "../components/ui";
 import { act, call } from "../lib/api";
@@ -138,6 +138,8 @@ export function Accounts() {
 
 function AccountCard({ account: a, proxy, sharedWith, highlight, onRename, onProxy, onRemove, onTakeover }: { account: Account; proxy: Proxy | null; sharedWith: string[]; highlight: boolean; onRename: () => void; onProxy: () => void; onRemove: () => void; onTakeover: () => void }) {
   const st = accountStatus(a);
+  const sysNet = useUi((s) => !!s.snap?.settings?.allowSystemNetwork);
+  const hasRoute = !!a.proxyId || sysNet;
   const [checking, setChecking] = useState(false);
   const [ip, setIp] = useState<string | null>(null);
   const needsLogin = a.state === "new" || a.state === "needs_login";
@@ -207,6 +209,11 @@ function AccountCard({ account: a, proxy, sharedWith, highlight, onRename, onPro
                 {proxy.label} · {proxy.country ?? "?"}
                 {proxy.latencyMs ? <span className="font-mono text-xs text-ink-2"> {formatLatency(proxy.latencyMs)}</span> : null}
               </>
+            ) : sysNet ? (
+              <>
+                <span className="size-2 shrink-0 rounded-full bg-ok" aria-hidden />
+                {t("Mạng hệ thống (VPN)")}
+              </>
             ) : (
               <span className="text-danger-ink">{t("Chưa có proxy")}</span>
             )}
@@ -237,7 +244,7 @@ function AccountCard({ account: a, proxy, sharedWith, highlight, onRename, onPro
       )}
       <footer className="flex flex-wrap gap-2">
         {needsLogin ? (
-          <Button variant="primary" size="sm" icon={<LogIn className="size-4" />} onClick={() => void act("account.openLogin", { id: a.id }).then((r) => r && navigate(`/accounts/${a.id}/takeover?login=1`))} disabled={!a.proxyId} title={!a.proxyId ? t("Gán proxy trước") : undefined}>
+          <Button variant="primary" size="sm" icon={<LogIn className="size-4" />} onClick={() => void act("account.openLogin", { id: a.id }).then((r) => r && navigate(`/accounts/${a.id}/takeover?login=1`))} disabled={!hasRoute} title={!hasRoute ? t("Gán proxy trước") : undefined}>
             {t("Đăng nhập")}
           </Button>
         ) : a.state === "proxy_error" ? (
@@ -257,7 +264,7 @@ function AccountCard({ account: a, proxy, sharedWith, highlight, onRename, onPro
           {t("Xem màn hình")}
         </Button>
         {a.state !== "takeover" && a.state !== "logging_in" && (
-          <Button size="sm" icon={<MonitorPlay className="size-4" />} onClick={onTakeover} disabled={!a.proxyId}>
+          <Button size="sm" icon={<MonitorPlay className="size-4" />} onClick={onTakeover} disabled={!hasRoute}>
             {t("Điều khiển")}
           </Button>
         )}
@@ -311,6 +318,7 @@ function ExtraPagesHint() {
 
 function TakeoverOverlay({ id, site, loginMode }: { id: string; site: "muse" | "vibes"; loginMode: boolean }) {
   const account = useUi((s) => s.snap?.accounts.find((a) => a.id === id) ?? null);
+  const sysNet = useUi((s) => !!s.snap?.settings?.allowSystemNetwork);
   const progress = useUi((s) => s.logins[id] ?? null);
   const [busy, setBusy] = useState(false);
   const [mountedAt] = useState(() => Date.now());
@@ -402,7 +410,7 @@ function TakeoverOverlay({ id, site, loginMode }: { id: string; site: "muse" | "
                 {t("Mở điều khiển")}
               </Button>
             ) : (
-              <Button variant="primary" onClick={() => void act("account.openLogin", { id }).then((r) => r && navigate(`/accounts/${id}/takeover?login=1`, { replace: true }))} disabled={!account.proxyId}>
+              <Button variant="primary" onClick={() => void act("account.openLogin", { id }).then((r) => r && navigate(`/accounts/${id}/takeover?login=1`, { replace: true }))} disabled={!account.proxyId && !sysNet}>
                 {t("Đăng nhập")}
               </Button>
             )}
@@ -599,6 +607,7 @@ function StaffBlock({ account: a }: { account: Account }) {
 export function AddAccountDialog({ open, onClose, inline }: { open: boolean; onClose: () => void; inline?: boolean }) {
   const accounts = useUi((s) => s.snap?.accounts ?? []);
   const proxies = useUi((s) => s.snap?.proxies ?? []);
+  const sysNet = useUi((s) => !!s.snap?.settings?.allowSystemNetwork);
   const healthy = useMemo(() => proxies.filter((p) => p.health === "healthy"), [proxies]);
   const freeCount = useMemo(() => healthy.filter((p) => !accounts.some((a) => a.proxyId === p.id)).length, [healthy, accounts]);
   const [avatar, setAvatar] = useState(accounts.length % 8);
@@ -619,14 +628,14 @@ export function AddAccountDialog({ open, onClose, inline }: { open: boolean; onC
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const v = validateAlias(alias, accounts.map((a) => a.alias));
-  // R144: an unused healthy proxy is chosen for the user; sharing one is always an explicit click.
-  const chosen = proxyId ?? suggestProxy(proxies, accounts)?.id ?? null;
+  // R144: an unused healthy proxy is chosen by default; when System/VPN mode is enabled and none is free, fall back to it.
+  const chosen = proxyId ?? suggestProxy(proxies, accounts)?.id ?? (sysNet ? SYSTEM_PROXY_SENTINEL : null);
   const submit = async () => {
     setTouched(true);
     if (!v.ok || !chosen) return;
     setBusy(true);
     try {
-      const a = await call<Account>("account.add", { alias, avatar, proxyId: chosen, mediaWhenStaffed: media });
+      const a = await call<Account>("account.add", { alias, avatar, proxyId: chosen === SYSTEM_PROXY_SENTINEL ? null : chosen, mediaWhenStaffed: media });
       onClose();
       if (inline) await call("settings.set", { key: "onboardingStep", value: 4 });
       await call("account.openLogin", { id: a.id });
@@ -653,7 +662,7 @@ export function AddAccountDialog({ open, onClose, inline }: { open: boolean; onC
               : t("Mọi proxy khoẻ đều đang dùng — chọn một proxy để dùng chung, hoặc nhập thêm proxy.")
         }
       >
-        {healthy.length === 0 ? (
+        {healthy.length === 0 && !sysNet ? (
           <div className="flex items-center justify-between gap-3 rounded-[12px] bg-attention-soft px-3 py-2.5 text-sm text-ink">
             {t("Chưa có proxy khoẻ nào.")}
             <Button
@@ -668,7 +677,7 @@ export function AddAccountDialog({ open, onClose, inline }: { open: boolean; onC
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <ProxyPicker proxies={proxies} accounts={accounts} value={chosen} onChange={setProxyId} healthyOnly label={t("Chọn proxy")} />
+            <ProxyPicker proxies={proxies} accounts={accounts} value={chosen} onChange={setProxyId} healthyOnly allowSystem={sysNet} label={t("Chọn proxy")} />
             {freeCount === 0 && (
               <div>
                 <Button
@@ -776,7 +785,9 @@ function RenameDialog({ account, onClose }: { account: Account; onClose: () => v
 function ProxyDialog({ account, onClose }: { account: Account; onClose: () => void }) {
   const proxies = useUi((s) => s.snap?.proxies ?? []);
   const accounts = useUi((s) => s.snap?.accounts ?? []);
-  const [sel, setSel] = useState(account.proxyId);
+  const sysNet = useUi((s) => !!s.snap?.settings?.allowSystemNetwork);
+  const currentVal = account.proxyId ?? SYSTEM_PROXY_SENTINEL;
+  const [sel, setSel] = useState<string>(currentVal);
   // R102: the change waits up to 60 s for turns Muse already has, then asks “Dừng chờ”.
   const [phase, setPhase] = useState<"pick" | "waiting" | "force">("pick");
   const [left, setLeft] = useState(60);
@@ -785,11 +796,13 @@ function ProxyDialog({ account, onClose }: { account: Account; onClose: () => vo
     const timer = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(timer);
   }, [phase]);
+  const targetProxyId = sel === SYSTEM_PROXY_SENTINEL ? null : sel;
+  const canApply = (sel !== SYSTEM_PROXY_SENTINEL || sysNet) && targetProxyId !== account.proxyId;
   const run = async (force: boolean) => {
-    if (!sel) return;
+    if (!canApply) return;
     setPhase("waiting");
     setLeft(60);
-    const r = await call<{ changed: boolean; needsForce?: boolean }>("account.setProxy", { id: account.id, proxyId: sel, force }).catch((e: unknown) => {
+    const r = await call<{ changed: boolean; needsForce?: boolean }>("account.setProxy", { id: account.id, proxyId: targetProxyId, force }).catch((e: unknown) => {
       pushToast({ tone: "danger", title: t("Chưa đổi được proxy"), body: e instanceof Error ? e.message : String(e) }, 6000);
       return null;
     });
@@ -811,14 +824,14 @@ function ProxyDialog({ account, onClose }: { account: Account; onClose: () => vo
             <Button variant="ghost" onClick={onClose}>
               {t("Huỷ")}
             </Button>
-            <Button variant="primary" disabled={!sel || sel === account.proxyId} onClick={() => void run(false)}>
+            <Button variant="primary" disabled={!canApply} onClick={() => void run(false)}>
               {t("Đổi proxy")}
             </Button>
           </>
         }
       >
         <p className="mb-3">{t("Proxy đang dùng cho tài khoản khác vẫn chọn được (dùng chung). Nếu tài khoản đang làm việc, app ngừng gửi việc mới và chờ lượt đang chạy xong (tối đa 60 giây) rồi mới đổi.")}</p>
-        {proxies.length === 0 ? <p className="text-sm">{t("Chưa có proxy nào.")}</p> : <ProxyPicker proxies={proxies} accounts={accounts} value={sel} onChange={setSel} forAccountId={account.id} label={t("Proxy")} />}
+        {proxies.length === 0 && !sysNet ? <p className="text-sm">{t("Chưa có proxy nào.")}</p> : <ProxyPicker proxies={proxies} accounts={accounts} value={sel} onChange={setSel} forAccountId={account.id} allowSystem={sysNet} label={t("Proxy")} />}
       </Dialog>
       <Dialog open={phase === "waiting"} onClose={() => undefined} dismissable={false} title={t("Đang chờ {alias} xong lượt đang chạy", { alias: account.alias })}>
         <p className="flex items-center gap-2">

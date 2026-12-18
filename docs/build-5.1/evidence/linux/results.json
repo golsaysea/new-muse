@@ -1,0 +1,47 @@
+[
+ {
+  "check": "AC-HP-E01 Add account dialog creates the account",
+  "ok": true,
+  "note": "[{\"id\": \"b5e8c66a-5a10-4215-9b85-f20de6fda52b\", \"alias\": \"Mây\", \"avatar\": 0, \"state\": \"proxy_error\", \"stateUntil\": null, \"stateNote\": \"Không kết nối được qua proxy. Kiểm tra hoặc chọn proxy khác rồi thử lại.\", \"proxyId\": \"a0dd31c2-1789-4f26-bbcc-80cdc11266d3\", \"capabilities\": {}, \"todayCount\": 0, \"todayDate\": \"\", \"quota\": null, \"lastActiveAt\": null, \"failTimes\": [], \"currentJobId\": null, \"currentSite\": null, \"execMode\": \"auto\", \"maxConcurrent\": 10, \"uiMaxConcurrent\": 2, \"mediaWhenStaffed\": false, \"vibes\": {\"enabled\": true, \"status\": \"logged_out\", \"statusUntil\": null, \"note\": null, \"identityMasked\": null, \"hasIdentity\": false, \"pendingIdentityMasked\": null, \"checkedAt\": null}, \"createdAt\": 1796713507362, \"rev\": 19, \"quotaReading\": false, \"profileLoading\": false, \"execution\": {\"mode\": \"auto\", \"activePath\": \"http\", \"httpState\": \"unknown\", \"reason\": null, \"since\": null, \"nextProbeAt\": null, \"runningHttp\": 0, \"runningUi\": 0, \"maxConcurrent\": 10, \"uiMaxConcurrent\": 2, \"probing\": false, \"failCount\": 0}}]"
+ },
+ {
+  "check": "AC-HP-E02 production login flow marks the account and proxy as failed",
+  "ok": true,
+  "note": "{\"account\": \"proxy_error\", \"proxy\": \"failed\"}"
+ },
+ {
+  "check": "AC-HP-E03 a visible explanatory page replaces the white window",
+  "ok": true,
+  "note": "Không mở được Muse\n\nTrang đăng nhập chưa tải được.\n\nKhông kết nối được qua proxy\n\nKiểm tra hoặc đổi proxy trong Muse4AI, rồi bấm Đăng nhập lại. App không tự bỏ proxy để đi mạng trực tiếp.\n\nThử mở lại Muse\n\nNếu trang vẫn lỗi, quay lại Muse4AI để kiểm tra kho proxy."
+ },
+ {
+  "check": "AC-HP-E04 selection count and bulk actions are visible",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "check": "AC-HP-E05 only selected proxies were rechecked",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "check": "AC-HP-E06 two selected failed proxies are deleted together",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "check": "AC-HP-E07 bulk confirmation explains account unassignment",
+  "ok": true,
+  "note": "Xoá 2 proxy đã chọn?\nMật khẩu đã lưu của các proxy này cũng bị xoá khỏi máy. 1 tài khoản đang dùng các proxy này sẽ được gỡ proxy.\nKhông\nXoá 2 proxy"
+ },
+ {
+  "check": "AC-HP-E08 select all deletes every remaining proxy and safely unassigns the idle account",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "check": "renderer had no page errors",
+  "ok": true,
+  "note": ""
+ }
+]

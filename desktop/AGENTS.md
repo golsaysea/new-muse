@@ -1,0 +1,24 @@
+# Desktop app (Electron) — architecture rules
+
+More specific rules live next to the code: `src/main/adapter/muse/AGENTS.md` (direct channel), `src/main/AGENTS.md` (Muse continuation, quota, Windows UI), `src/main/api/AGENTS.md` (agent API and remote access), `src/AGENTS.md` (store and start-up, language and renderer), `src/main/employee/AGENTS.md` (Nhân viên Muse: profile files, backups, change of account).
+
+## Core
+- The product's own name lives only in `src/shared/brand.ts` (`BRAND.id` on the wire, `BRAND.name` in UI/installer, `BRAND.tagline` as the sub-title), but `BRAND.dataDir` stays "MuseStudio" — the %APPDATA%/%LOCALAPPDATA% folder that already holds a live store, vault and logins — because renaming it would make an installed app look empty.
+- Muse video editing reuses MIME-validated MP4 references with video/reference generation, not continuation; the coordinator rejects video inputs for image/Vibes jobs, because uploaded files need no source-conversation ownership or second queue.
+- Muse automation runs inside Electron: one persistent session partition per account with its own proxy (no DIRECT fallback), driven through that account's webContents; no Playwright or extra Chromium, because Muse needs only DOM + in-page fetch and takeover/preview stay native.
+- Concurrent Muse UI runs lease distinct pages from an account-scoped pool through their last download; secondary pages close after the configured idle delay and share only that account's partition/proxy, because a shared page can navigate away from another job.
+- Production wires only the Muse provider; Vibes adapters and stored site fields remain legacy compatibility code, never enabled by the production main process, so old records load without new Vibes traffic.
+- All Muse selectors, URLs and prompt templates live in one adapter module, so a site UI change is fixed in one place.
+- Domain rules (state machines, scheduler, parsers, validators) are pure TypeScript in `src/shared` with no Electron imports, so they are unit-tested in plain Node.
+- An account's `proxy_id` is the only record of which proxy it uses (no reverse pointer, no uniqueness): several accounts may share a proxy and every "who uses it" label is derived from the accounts, because two ownership fields drifted and blocked legitimate sharing.
+- Pages a Muse window opens go through `main/extraPages.ts` only while that window is visible: a sized `window.open` is an Electron child popup (keeps `window.opener` for OAuth), anything else is adopted via `createWindow` into one per-account extra-pages window of `WebContentsView` tabs under a local CSP-locked strip; all share the account's session/proxy, and hidden automation, pool and channel pages keep refusing, because background pages must never open windows and OAuth needs the real opener.
+- Test-only IPC commands are named `__test.*`, refused unless `MUSE4AI_TEST=1`, and call the same functions as the real trigger, so E2E exercises production paths without a backdoor.
+- The renderer only shows main-process data: after a reconnect it re-reads the snapshot and merges per record by the store's monotonic `rev` (newer wins, deletions during the read stick), so no stale copy overwrites a newer event.
+- The Guide, the Agent Skill install/ZIP and the MCP `muse4ai://guide` resource read the repository's `content/` and `agent-kit/` through the `@content` alias (Vite, Vitest, tsconfig, and esbuild with a `?raw` text loader), never a copy, so the app, the website and agents always show the same words and bytes.
+
+## Packaging
+- Packaging always rebuilds before packing (`npm run package:win`), so a release ZIP never contains stale `dist` output.
+- Updates are checked, downloaded and SHA-256/size-verified only in main (`main/updater.ts`, rules in `shared/updates.ts`) from an HTTPS manifest on `SITE_URL`, then installed by running the same Inno setup silently with `/INSTALLROOT` + `/RELAUNCH`; never a second installer path or an auto-install without the user's click, because ZIP, EXE and in-app updates must share one data-preserving install.
+- Rollback is offered only when `versions.json` (roaming dir, written after the store opens) records that the kept previous version reads the current store schema; unknown means no offer, because an older build refuses a newer store.
+- The app starts PowerShell only through cmd's `start` (`consoleLaunchArgs`, verbatim), never as a detached child, because a detached powershell.exe has no console and exits before its first line, and a non-detached child dies with the app.
+- Every install copies its verified `install.ps1`/`uninstall.ps1` to `<install root>\tools` and registers a per-user (HKCU) Apps entry keyed by the install root; uninstall removes only shortcuts, Run values, activator keys and helpers that point into that root, and data only for the standard root, because several copies (and lab installs) can live on one machine.

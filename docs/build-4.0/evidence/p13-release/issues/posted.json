@@ -1,0 +1,41 @@
+{
+ "13": {
+  "comment": "https://github.com/andrew-babo/muse4ai/issues/13#issuecomment-7469800475",
+  "comment_at": "2026-12-07T02:24:58Z",
+  "state": "closed",
+  "state_reason": "completed",
+  "closed_at": "2026-12-07T02:24:59Z",
+  "body_equal": true
+ },
+ "14": {
+  "comment": "https://github.com/andrew-babo/muse4ai/issues/14#issuecomment-7469801448",
+  "comment_at": "2026-12-07T02:25:02Z",
+  "state": "closed",
+  "state_reason": "completed",
+  "closed_at": "2026-12-07T02:25:02Z",
+  "body_equal": true
+ },
+ "17": {
+  "comment": "https://github.com/andrew-babo/muse4ai/issues/17#issuecomment-7469802443",
+  "comment_at": "2026-12-07T02:25:05Z",
+  "state": "closed",
+  "state_reason": "completed",
+  "closed_at": "2026-12-07T02:25:06Z",
+  "body_equal": true
+ },
+ "12": {
+  "comment": "https://github.com/andrew-babo/muse4ai/issues/12#issuecomment-7469803413",
+  "comment_at": "2026-12-07T02:25:09Z",
+  "state": "closed",
+  "state_reason": "completed",
+  "closed_at": "2026-12-07T02:25:09Z",
+  "body_equal": true
+ },
+ "19": {
+  "issue": 19,
+  "comment_url": "https://github.com/andrew-babo/muse4ai/issues/19#issuecomment-7470417219",
+  "posted_at": "2026-12-07T03:03:57Z",
+  "closed": false,
+  "note": "owner chose: acknowledge, keep open, no promise (07/12 03:03 UTC)"
+ }
+}

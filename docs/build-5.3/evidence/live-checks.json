@@ -1,0 +1,88 @@
+{
+  "version": "2.1.1-beta.1",
+  "source": "2c514525bb418aba8c24f162479376fb6ab2a325",
+  "media": [
+    {
+      "case": "photo",
+      "state": "failed",
+      "path": "http",
+      "outputs": 0,
+      "error": {
+        "code": "UNKNOWN",
+        "message": "Muse không trả về tệp nào"
+      },
+      "input_bytes": 7081364
+    },
+    {
+      "case": "noise",
+      "state": "completed",
+      "path": "http",
+      "outputs": 1,
+      "error": null,
+      "input_bytes": 5025712
+    },
+    {
+      "case": "mascot",
+      "state": "completed",
+      "path": "http",
+      "outputs": 1,
+      "error": null,
+      "input_bytes": 7489184
+    }
+  ],
+  "release": {
+    "release_id": 485884774,
+    "source": "2c514525bb418aba8c24f162479376fb6ab2a325",
+    "files": [
+      {
+        "name": "Muse4AI-2.1.1-beta.1-linux-x64.tar.gz",
+        "bytes": 139559669,
+        "sha256": "4fdfecf01f0ac2fc67e140f8a1b6863e31d3185bc60af119d732e266ee82a438",
+        "asset_id": 894188470
+      },
+      {
+        "name": "Muse4AI-2.1.1-beta.1-Setup-win-x64.exe",
+        "bytes": 176250743,
+        "sha256": "fbbed1c8cd6f0f356a170763c73641e680b3fa07c7ddfeb69fa24bb38d244338",
+        "asset_id": 894188482
+      },
+      {
+        "name": "Muse4AI-2.1.1-beta.1-win-x64.zip",
+        "bytes": 173805961,
+        "sha256": "4aa9794aa2d91d428f1eae9410bc8c66f25e1975a8158dafd4cc68c7b2e04b3a",
+        "asset_id": 894188457
+      }
+    ],
+    "published": true
+  },
+  "login": {
+    "installed_app": "Gió and Nắng ordinary session checks invoked through Windows UI; automatic re-login result no_offer, no readiness claim",
+    "isolated_profile": "Own snapshot DACL was empty after icacls; repaired for same user and SYSTEM only. Cookie-only cloned profile opened successfully.",
+    "driver": {
+      "kind": "real Muse driver, isolated cloned profiles",
+      "results": [
+        {
+          "alias": "Gió",
+          "initial": {
+            "ready": false,
+            "form": false,
+            "offer": false
+          },
+          "resume": "in",
+          "verified": true,
+          "dispatchAttempts": 1,
+          "error": null
+        },
+        {
+          "alias": "Nắng",
+          "initial": null,
+          "resume": "error",
+          "verified": false,
+          "dispatchAttempts": 0,
+          "error": "native failure"
+        }
+      ]
+    }
+  },
+  "web": "Playwright public download + latest.json beta.1 verified 2026-12-17; correct EXE URL/bytes/SHA"
+}

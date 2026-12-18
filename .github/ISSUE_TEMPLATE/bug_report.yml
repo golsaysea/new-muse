@@ -1,0 +1,80 @@
+name: Bug report / Báo lỗi
+description: Something in New-muse does not work as the guide says. / Có chỗ không chạy như hướng dẫn.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste API keys (`msk_…`), tokens, cookies, proxy passwords, e-mails or phone numbers.**
+        Security problems go to a [private report](https://github.com/golsaysea/new-muse/security/advisories/new), not here.
+        Không dán khoá API, token, cookie, mật khẩu proxy, email hay số điện thoại. Lỗi bảo mật hãy báo riêng theo link trên.
+  - type: input
+    id: version
+    attributes:
+      label: New-muse version / Phiên bản
+      description: Settings › About (e.g. 1.0.0)
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Nền tảng
+      options:
+        - Windows 10 / 11
+        - Linux x64 (experimental build / bản thử nghiệm)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: System version / Phiên bản hệ điều hành
+      description: On Linux, add the distribution and the desktop. / Trên Linux, ghi thêm bản phân phối và môi trường desktop.
+      placeholder: Windows 11 24H2 · Ubuntu 24.04 GNOME
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / Khu vực
+      options:
+        - Install, update or uninstall / Cài, cập nhật, gỡ
+        - Accounts, sign-in or proxies / Tài khoản, đăng nhập, proxy
+        - Employees, tasks or files / Nhân viên, việc, tệp
+        - Switching an employee's account or backups / Đổi tài khoản của nhân viên, sao lưu
+        - Queue or jobs / Hàng chờ, công việc
+        - Library / Thư viện
+        - API, MCP, OAuth or the new-muse command line / API, MCP, OAuth, dòng lệnh new-muse
+        - Guide or website / Hướng dẫn, website
+        - Other / Khác
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / Chuyện gì xảy ra
+      description: Include the exact message the app showed. / Kèm nguyên văn thông báo app hiện.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Các bước làm lại
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected / Bạn mong đợi gì
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks / Kiểm tra
+      options:
+        - label: I removed keys, tokens, cookies and personal data from this report and its attachments. / Tôi đã xoá khoá, token, cookie và dữ liệu cá nhân.
+          required: true
+        - label: If I attach the diagnostics ZIP (Settings › Diagnostics), I read it first. / Nếu đính kèm ZIP chẩn đoán, tôi đã đọc lại.

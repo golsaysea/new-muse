@@ -1,0 +1,62 @@
+{
+  "tag": "v2.1.1-beta.2",
+  "release_id": 485973612,
+  "draft": false,
+  "source": "e988f6c3c3d203529cdf6ac4349196b633679ac0",
+  "ci": 49998321784,
+  "files": [
+    {
+      "file": "Muse4AI-2.1.1-beta.2-Setup-win-x64.exe",
+      "bytes": 176261851,
+      "sha256": "160539a1541e085710b98d81b7b192974beab0971422771da8cde04cdf08a117",
+      "source": "e988f6c3c3d203529cdf6ac4349196b633679ac0",
+      "ci": 49998321784
+    },
+    {
+      "file": "Muse4AI-2.1.1-beta.2-win-x64.zip",
+      "bytes": 173818174,
+      "sha256": "f4c1bfe0f2e36a4059fdbb642f718d8b2319651d87c5a0137a31c54f632911fc",
+      "source": "e988f6c3c3d203529cdf6ac4349196b633679ac0",
+      "ci": 49998321784
+    },
+    {
+      "file": "Muse4AI-2.1.1-beta.2-linux-x64.tar.gz",
+      "bytes": 139572809,
+      "sha256": "8545bb3c5a8f065fb09a075dc20e1c893f5898ee74fa76243e2aa364bc729e3d",
+      "source": "e988f6c3c3d203529cdf6ac4349196b633679ac0",
+      "ci": 49998321784
+    }
+  ],
+  "github": "https://github.com/andrew-babo/muse4ai/releases/tag/v2.1.1-beta.2",
+  "windows_lab": {
+    "installed": true,
+    "backup_bytes": 48961806,
+    "backup_files": 228,
+    "store_backup_hash_matches": true,
+    "schema": 9,
+    "employees": 4,
+    "health": true
+  },
+  "web_local": {
+    "tests": 76,
+    "download_locales": [
+      "en",
+      "vi",
+      "zh",
+      "ja"
+    ],
+    "updater": "PASS"
+  },
+  "live_web": {
+    "locales": [
+      "en",
+      "vi",
+      "zh",
+      "ja"
+    ],
+    "updater": "PASS",
+    "cdn_full_sha": "PASS",
+    "audit": 50000056963,
+    "audit_result": "success"
+  }
+}

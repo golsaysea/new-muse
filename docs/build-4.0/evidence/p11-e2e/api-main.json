@@ -1,0 +1,910 @@
+{
+ "phases": [
+  "main"
+ ],
+ "passed": 180,
+ "failed": 0,
+ "rate_waits": 0,
+ "checks": [
+  {
+   "check": "setup [main]: 12 accounts of the fake Muse are ready, the agent API answers, three keys exist",
+   "ok": true,
+   "note": "accounts=True api=True"
+  },
+  {
+   "check": "API-08 REST 0: GET /v1/accounts lists the 12 accounts; An Nhiên and Bình Minh are loose and ready to take an employee",
+   "ok": true,
+   "note": "HTTP 200 {\"accounts\":[{\"id\":\"cc212cfe-e9a1-4ae8-aa06-7932a895e1b4\",\"alias\":\"An Nhiên\",\"group\":\"ready\",\"state\":\"ready\",\"employee\":null,\"available\":true,\"media_rotation\":true,\"media_when_staffed\":false,\"max_concurrent\":10},{\"id\":\"0ec5e462-f82b-4544-8425-39725b7b8272\",\"alias\":\"Bình Minh\",\"group\":\"ready\",\"state\":\"ready\",\"employee\":null,\"available\":true,\"media_rotation\":true,\"media_when_staffed\":false,\"max_co"
+  },
+  {
+   "check": "API-08 REST 1: POST /v1/employees makes “Biên kịch” from account An Nhiên — 201, Location, handle bien-kich",
+   "ok": true,
+   "note": "HTTP 201 {\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\",\"description\":\"Viết kịch bản video ngắn\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:14:27.791Z\",\"created_at\":\"2026-12-07T00:14:27.786Z\",\"updated_at\":\"2026-12-07T00:14:27.791Z\",\"version"
+  },
+  {
+   "check": "API-08 REST 1: read back — GET by handle and by id give the same employee: on An Nhiên, idle, with the account's 5 profile files",
+   "ok": true,
+   "note": "HTTP 200 {\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\",\"description\":\"Viết kịch bản video ngắn\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:14:27.791Z\",\"created_at\":\"2026-12-07T00:14:27.786Z\",\"updated_at\":\"2026-12-07T00:14:27.791Z\",\"version"
+  },
+  {
+   "check": "API-08 REST 2: POST …/sync backs the profile up — 5 files, nothing changed since it was created",
+   "ok": true,
+   "note": "HTTP 200 {\"changed\":false,\"changed_files\":0,\"files\":5,\"files_read\":3,\"snapshot_id\":null,\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\",\"description\":\"Viết kịch bản video ngắn\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:14:27.805Z\",\"created_a"
+  },
+  {
+   "check": "API-08 REST 2: a note Muse wrote meanwhile is picked up by the next backup — changed, 1 file, 6 in all",
+   "ok": true,
+   "note": "HTTP 200 {\"changed\":true,\"changed_files\":1,\"files\":6,\"files_read\":4,\"snapshot_id\":\"sn_f029f7c8-cb84-4cdc-93d4-174339890a7b\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\",\"description\":\"Viết kịch bản video ngắn\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\""
+  },
+  {
+   "check": "API-08 REST 2: read back — GET …/files lists exactly the 6 files with their sizes and hashes",
+   "ok": true,
+   "note": "HTTP 200 {\"files\":[{\"path\":\"IDENTITY.md\",\"bytes\":101,\"sha256\":\"440bcfb366ef004613761df792c28e2416881befe992fbfc1b2a68a02227c4d4\",\"group\":\"home\",\"editable\":true},{\"path\":\"MEMORY.md\",\"bytes\":57,\"sha256\":\"930cd61b58f4a894cc9e27a47c4ad2f13fb643d74f5d14e0856267656052516f\",\"group\":\"home\",\"editable\":true},{\"path\":\"SOUL.md\",\"bytes\":57,\"sha256\":\"23b4649ae76c8b281554e7370349c91965cb943618ab4fbf705540194b4a488a\",\"gro"
+  },
+  {
+   "check": "API-08 REST 2: read back — GET …/snapshots has the new backup first, taken from An Nhiên, with 6 files",
+   "ok": true,
+   "note": "HTTP 200 {\"snapshots\":[{\"id\":\"sn_f029f7c8-cb84-4cdc-93d4-174339890a7b\",\"reason\":\"Sao lưu\",\"account\":\"An Nhiên\",\"files\":6,\"bytes\":396,\"created_at\":\"2026-12-07T00:14:27.815Z\"},{\"id\":\"sn_f7b82779-83f1-42a6-b24a-dc741ebc00fe\",\"reason\":\"Nhận từ tài khoản\",\"account\":\"An Nhiên\",\"files\":5,\"bytes\":352,\"created_at\":\"2026-12-07T00:14:27.791Z\"}]}"
+  },
+  {
+   "check": "API-08 REST 3: GET …/files/IDENTITY.md returns the file's exact bytes, its hash as ETag, as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 \"440bcfb366ef004613761df792c28e2416881befe992fbfc1b2a68a02227c4d4\""
+  },
+  {
+   "check": "API-08 REST 3: a file in a skill's folder reads the same way; a path the profile does not hold is 404",
+   "ok": true,
+   "note": "200 / HTTP 404 {\"type\":\"https://musestudio.local/errors/not_found\",\"title\":\"Not found\",\"status\":404,\"detail\":\"Không có tệp này trong hồ sơ\",\"code\":\"not_found\",\"request_id\":\"4467bdd30149\"}"
+  },
+  {
+   "check": "API-08 REST 4: POST /v1/tasks gives the task — 201, Location and its code",
+   "ok": true,
+   "note": "HTTP 201 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Câu mở đầu video ra mắt\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:14:27.836Z\",\"updated_at\":\"2026-12-07T00:14:27.836Z\",\"started_at\":null,\"ended"
+  },
+  {
+   "check": "TSK-07 REST: the same Idempotency-Key again answers the same task (200, Idempotent-Replayed); with other content it is 409 idempotency_conflict",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Câu mở đầu video ra mắt\",\"status\":\"running\",\"label\":\"Đang làm\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:14:27.836Z\",\"updated_at\":\"2026-12-07T00:14:27.842Z\",\"started_at\":\"2026-12-07T0 / HTTP 409 {\"type\":\"https://musestudio.local/errors/idempotency_conflict\",\"title\":\"Idempotency key reused with a different request\",\"status\":409,\"detail\":\"Idempotency-Key này đã dùng cho một yêu cầu khác\",\"code\":\"idempotency_conflict\",\"request_id\":\"005a8140d11f\"}"
+  },
+  {
+   "check": "API-08 REST 5: GET …/wait returns when the task is done (200, timed_out false)",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Câu mở đầu video ra mắt\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:14:27.836Z\",\"updated_at\":\"2026-12-07T00:14:31.380Z\",\"started_at\":\"2026-12-07T00:14:27.84"
+  },
+  {
+   "check": "API-08 REST 6: the result is Muse's answer to exactly this prompt",
+   "ok": true,
+   "note": "{'text': 'Trả lời: Viết ba câu mở đầu cho video ra mắt.', 'truncated': False, 'files': []}"
+  },
+  {
+   "check": "TSK-03 REST: the task ran on the employee's own account — the task and its turn name An Nhiên",
+   "ok": true,
+   "note": "[{'no': 1, 'message': 'Viết ba câu mở đầu cho video ra mắt.', 'status': 'done', 'new_conversation': False, 'error': None, 'created_at': '2026-12-07T00:14:27.836Z', 'started_at': '2026-12-07T00:14:27.840Z', 'ended_at': '2026-12-07T00:14:31.380Z', 'answer': {'text': 'Trả lời: Viết ba câu mở đầu cho video ra mắt.', 'truncated': False}, 'files': [], 'account': 'An Nhiên'}]"
+  },
+  {
+   "check": "TSK-04 REST: the task's log reads assigned (by “E2E manager”) → started (on An Nhiên) → sent → answered, in that order, given once",
+   "ok": true,
+   "note": "['assigned: Giao việc · E2E manager', 'started: Đã bắt đầu trên tài khoản An Nhiên', 'sent: Đã gửi cho Muse', 'answered: Muse đã trả lời']"
+  },
+  {
+   "check": "API-08 REST 6: read back — GET /v1/tasks holds this one task (the repeated request made no second)",
+   "ok": true,
+   "note": "HTTP 200 {\"tasks\":[{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Câu mở đầu video ra mắt\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:14:27.836Z\",\"updated_at\":\"2026-12-07T00:14:31.380Z\",\"started_at\":\"2026-12-07T00:14:27."
+  },
+  {
+   "check": "API-08 REST 7: POST …/messages continues the same task; the wait returns the new answer as turn 2",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Câu mở đầu video ra mắt\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":2,\"given_by\":\"E2E manager\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:14:27.836Z\",\"updated_at\":\"2026-12-07T00:14:31.399Z\",\"started_at\":\"2026-12-07 / HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Câu mở đầu video ra mắt\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":2,\"given_by\":\"E2E manager\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-"
+  },
+  {
+   "check": "API-08 REST 7: read back — two turns, the second in the same conversation, the first answer still there",
+   "ok": true,
+   "note": "[{'no': 1, 'message': 'Viết ba câu mở đầu cho video ra mắt.', 'status': 'done', 'new_conversation': False, 'error': None, 'created_at': '2026-12-07T00:14:27.836Z', 'started_at': '2026-12-07T00:14:27.840Z', 'ended_at': '2026-12-07T00:14:31.380Z', 'answer': {'text': 'Trả lời: Viết ba câu mở đầu cho video ra mắt.', 'truncated': False}, 'files': [], 'account': 'An Nhiên'}, {'no': 2, 'message': 'Rút gọn câu thứ hai.', 'status': 'done', 'new_conversation': False, 'error': None, 'created_at': '2026-12-07T00:14:31.399Z', 'started_at': '2026-12-07T00:14:31.403Z', 'ended_at': '2026-12-07T00:14:35.380Z', 'answer': {'text': 'Trả lời: Rút gọn câu thứ hai.', 'truncated': False}, 'files': [], 'account': 'A"
+  },
+  {
+   "check": "API-08 REST 8: POST …/export-link gives a signed link good for 10 minutes; the ZIP downloads without the key",
+   "ok": true,
+   "note": "HTTP 200 {\"download_url\":\"http://127.0.0.1:40079/v1/employees/em_6ed88491-4a36-4449-a4b6-84418ae0189d/export?exp=1796603075&kid=1T9Ovs4Y&sig=aQ2i0rhxJVNa1xnmNpfsEuuLKtgP87iTWAUL8D-zM1k\",\"download_expires_at\":\"2026-12-07T00:24:35.000Z\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"files\":6} / 200 / 10.0 min"
+  },
+  {
+   "check": "API-08 REST 8: the ZIP is employee.json plus files/<path> — every file byte for byte, hashes listed, and no account name in it",
+   "ok": true,
+   "note": "['employee.json', 'files/IDENTITY.md', 'files/MEMORY.md', 'files/SOUL.md', 'files/memory/2026-12-01.md', 'files/memory/2026-12-02.md', 'files/workspace/custom-skills/viet-kich-ban/SKILL.md']  {'format': 1, 'app': 'muse4ai', 'name': 'Biên kịch', 'handle': 'bien-kich', 'description': 'Viết kịch bản video ngắn', 'exportedAt': '2026-12-07T00:14:35.404Z', 'files': [{'path': 'IDENTITY.md', 'sha256': '440bcfb366ef004613761df792c28e2416881befe992fbfc1b2a68a02227c4d4', 'size': 101}, {'path': 'SOUL.md', 'sha256': '23b4649ae76c8b281554e7370349c91965cb943618ab4fbf705540194b4a488a', 'size': 57}, {'path': 'MEMORY.md', 'sha256': '930cd61b58f4a894cc9e27a47c4ad2f13fb643d74f5d14e0856267656052516f', 'size': 57"
+  },
+  {
+   "check": "API-08 REST 8: the same ZIP comes with the key; without key or signature it is 401, with a forged signature it is refused",
+   "ok": true,
+   "note": "200 / 401 / 403"
+  },
+  {
+   "check": "API-08 REST 9: POST …/account moves the employee to loose account Bình Minh (merge) — done",
+   "ok": true,
+   "note": "HTTP 200 {\"swap\":{\"id\":\"sw_0034204b-a4a7-4ee7-a724-bb3407822e7b\",\"from_account\":\"An Nhiên\",\"to_account\":\"Bình Minh\",\"mode\":\"merge\",\"reason\":\"manual\",\"reason_label\":\"Tự tay\",\"status\":\"done\",\"label\":\"Xong\",\"step\":7,\"step_label\":\"Ghi lịch sử\",\"files_written\":6,\"files_deleted\":0,\"files_matched\":0,\"files_kept\":1,\"error\":null,\"started_at\":\"2026-12-07T00:14:35.735Z\",\"ended_at\":\"2026-12-07T00:14:35.743Z\",\""
+  },
+  {
+   "check": "API-08 REST 9: 6 files written and read back on Bình Minh (none was there already), none of the account's own files deleted, its old note kept",
+   "ok": true,
+   "note": "{'id': 'sw_0034204b-a4a7-4ee7-a724-bb3407822e7b', 'from_account': 'An Nhiên', 'to_account': 'Bình Minh', 'mode': 'merge', 'reason': 'manual', 'reason_label': 'Tự tay', 'status': 'done', 'label': 'Xong', 'step': 7, 'step_label': 'Ghi lịch sử', 'files_written': 6, 'files_deleted': 0, 'files_matched': 0, 'files_kept': 1, 'error': None, 'started_at': '2026-12-07T00:14:35.735Z', 'ended_at': '2026-12-07T00:14:35.743Z', 'undone_at': None}"
+  },
+  {
+   "check": "API-08 REST 9: read back from Bình Minh's home folder — every profile file is there as written; the old note and the file outside the profile are untouched",
+   "ok": true,
+   "note": "{'IDENTITY.md': '---\\nname: Biên kịch\\n---\\n# Biên kịch\\n\\nTôi', 'SOUL.md': '# Soul\\n\\nThẳng thắn, ấm áp, **không** dài', 'MEMORY.md': '# Memory\\n\\n- Khách thích mở đầu bằng câu ', 'workspace/custom-skills/viet-kich-ban/SKILL.md': '---\\nname: viet-kich-ban\\ndescription: Viế', 'memory/2026-12-01.md': 'Ghi chú ngày 1/12: khách duyệt bản 2.\\n', 'memory/2026-12-02.md': 'Ghi chú ngày 2/12: khách chốt bản 3.\\n', 'memory/cu.md': 'Ghi nhớ cũ của tài khoản đích.\\n', 'ghi-chu/ngoai-ho-so.txt': 'Tệp này không thuộc hồ sơ nhân viên.\\n'}"
+  },
+  {
+   "check": "API-08 REST 9: read back — Bình Minh now works for the employee; An Nhiên is loose again",
+   "ok": true,
+   "note": "HTTP 200 {\"accounts\":[{\"id\":\"cc212cfe-e9a1-4ae8-aa06-7932a895e1b4\",\"alias\":\"An Nhiên\",\"group\":\"ready\",\"state\":\"ready\",\"employee\":null,\"available\":true,\"media_rotation\":true,\"media_when_staffed\":false,\"max_concurrent\":10},{\"id\":\"0ec5e462-f82b-4544-8425-39725b7b8272\",\"alias\":\"Bình Minh\",\"group\":\"ready\",\"state\":\"ready\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"B"
+  },
+  {
+   "check": "API-08 REST 10: a new task after the change is done on Bình Minh",
+   "ok": true,
+   "note": "HTTP 201 {\"task\":{\"id\":\"V-0002\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Đặt ba tiêu đề cho video.\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:14:35.758Z\",\"updated_at\":\"2026-12-07T00:14:35.758Z\",\"started_at\":null,\"ende / HTTP 200 {\"task\":{\"id\":\"V-0002\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Đặt ba tiêu đề cho video.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"reply\"],\"created_at\":\"2026-"
+  },
+  {
+   "check": "TSK-08 REST: following up the first task after the change opens a new conversation on Bình Minh, sends the app's summary of the earlier request with the new message, and says so in its log",
+   "ok": true,
+   "note": "[('An Nhiên', False), ('An Nhiên', False), ('Bình Minh', True)] ['assigned', 'started', 'sent', 'answered', 'replied', 'started', 'sent', 'synced', 'answered', 'synced', 'replied', 'new_conversation', 'started', 'sent', 'answered'] / 'Trả lời: [Muse4AI: this task continues in a new conversation because the employee now works on another Muse account. Context from the earlier conversation:]\\n\\nOriginal request:\\nViết ba câu mở đầu cho video ra m'"
+  },
+  {
+   "check": "SWP-11 REST: GET …/swaps tells the change — when, An Nhiên → Bình Minh, merge, by hand, 6 written / 0 deleted / 0 already there, done",
+   "ok": true,
+   "note": "HTTP 200 {\"swaps\":[{\"id\":\"sw_0034204b-a4a7-4ee7-a724-bb3407822e7b\",\"from_account\":\"An Nhiên\",\"to_account\":\"Bình Minh\",\"mode\":\"merge\",\"reason\":\"manual\",\"reason_label\":\"Tự tay\",\"status\":\"done\",\"label\":\"Xong\",\"step\":7,\"step_label\":\"Ghi lịch sử\",\"files_written\":6,\"files_deleted\":0,\"files_matched\":0,\"files_kept\":1,\"error\":null,\"started_at\":\"2026-12-07T00:14:35.735Z\",\"ended_at\":\"2026-12-07T00:14:35.743Z\""
+  },
+  {
+   "check": "API-08 REST 11: GET /v1/tasks?employee= holds both tasks of the employee",
+   "ok": true,
+   "note": "HTTP 200 {\"tasks\":[{\"id\":\"V-0002\",\"employee\":{\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Đặt ba tiêu đề cho video.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:14:35.758Z\",\"updated_at\":\"2026-12-07T00:14:39.279Z\",\"started_at\":\"2026-12-07T00:14:35"
+  },
+  {
+   "check": "API-08 REST 12: DELETE with the wrong name is refused (400 confirmation_required) and deletes nothing",
+   "ok": true,
+   "note": "HTTP 400 {\"type\":\"https://musestudio.local/errors/confirmation_required\",\"title\":\"Confirmation required\",\"status\":400,\"detail\":\"Gõ đúng tên nhân viên để xoá\",\"code\":\"confirmation_required\",\"request_id\":\"9d58fd90c2d5\"} / 200"
+  },
+  {
+   "check": "API-08 REST 12: DELETE with the exact name deletes the employee — then it is 404, while its finished task stays readable in the history under the name it was done with",
+   "ok": true,
+   "note": "HTTP 200 {\"deleted\":true,\"id\":\"em_6ed88491-4a36-4449-a4b6-84418ae0189d\"} / HTTP 404 {\"type\":\"https://musestudio.local/errors/not_found\",\"title\":\"Not found\",\"status\":404,\"detail\":\"Không còn nhân viên này\",\"code\":\"not_found\",\"request_id\":\"618f567d4c02\"} / 200 done {'id': 'em_6ed88491-4a36-4449-a4b6-84418ae0189d', 'handle': 'bien-kich', 'name': 'Biên kịch'}"
+  },
+  {
+   "check": "API-08 REST 12: read back — Bình Minh is loose again, and the files the employee wrote there stay (deleting an employee wipes no account)",
+   "ok": true,
+   "note": "HTTP 200 {\"accounts\":[{\"id\":\"cc212cfe-e9a1-4ae8-aa06-7932a895e1b4\",\"alias\":\"An Nhiên\",\"group\":\"ready\",\"state\":\"ready\",\"employee\":null,\"available\":true,\"media_rotation\":true,\"media_when_staffed\":false,\"max_concurrent\":10},{\"id\":\"0ec5e462-f82b-4544-8425-39725b7b8272\",\"alias\":\"Bình Minh\",\"group\":\"ready\",\"state\":\"ready\",\"employee\":null,\"available\":true,\"media_rotation\":true,\"media_when_staffed\":false,\"max_co"
+  },
+  {
+   "check": "API-08 MCP 0: account_list shows Chi Lan and Dung Hạnh loose and ready to take an employee",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 1: employee_create makes “Thiết kế” from account Chi Lan",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 1: read back",
+   "ok": true,
+   "note": "employee_get by handle shows the account, idle, and the profile's files"
+  },
+  {
+   "check": "API-08 MCP 2: employee_sync backs the profile up (5 files, nothing changed since it was created)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 2: read back",
+   "ok": true,
+   "note": "employee_files lists exactly the profile's files"
+  },
+  {
+   "check": "API-08 MCP 2: read back",
+   "ok": true,
+   "note": "employee_snapshots holds a backup with the 5 files"
+  },
+  {
+   "check": "API-08 MCP 3: employee_file_read IDENTITY.md returns the file's exact text",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 4: task_create gives the task and answers its code",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 4: the same request_id again answers the same task (replayed), not a second one",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 5: task_wait returns when the task is done",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 6: the result is Muse's answer to exactly this prompt",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 6: the task names the account it ran on (staff permission)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 6: read back",
+   "ok": true,
+   "note": "task_get shows one turn and the log assigned → started → sent → answered"
+  },
+  {
+   "check": "API-08 MCP 7: task_reply continues the same task and waits for the new answer",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 7: read back",
+   "ok": true,
+   "note": "the task has two turns, the second in the same conversation"
+  },
+  {
+   "check": "API-08 MCP 8: employee_export gives a signed link; the ZIP downloads without the key",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 9: employee_set_account moves the employee to loose account Dung Hạnh (merge)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 9: every file was written and read back on Dung Hạnh (none was there already); none of the account's own files was deleted",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 9: read back",
+   "ok": true,
+   "note": "Dung Hạnh now works for the employee and Chi Lan is loose again"
+  },
+  {
+   "check": "API-08 MCP 10: a new task after the change is done on Dung Hạnh",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 11: employee_swaps shows the change Chi Lan → Dung Hạnh, done, with its reason",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 11: task_list of the employee holds both tasks, newest first",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 12: employee_delete with the wrong name is refused and deletes nothing",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 12: employee_delete with the exact name deletes the employee",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-08 MCP 12: read back",
+   "ok": true,
+   "note": "the employee is gone (not_found)"
+  },
+  {
+   "check": "API-08 MCP 12: read back",
+   "ok": true,
+   "note": "Dung Hạnh is loose again; the files the employee wrote there stay (nothing is wiped)"
+  },
+  {
+   "check": "API-08 MCP 12: read back",
+   "ok": true,
+   "note": "its finished task stays in the history under the name it was done with"
+  },
+  {
+   "check": "chain over MCP: the SDK run reported its checks and ended cleanly",
+   "ok": true,
+   "note": "exit 0, 27 checks, stderr: "
+  },
+  {
+   "check": "API-08 MCP 8: read back — the ZIP the link gave is employee.json plus every profile file byte for byte, with no account name in it",
+   "ok": true,
+   "note": "['employee.json', 'files/IDENTITY.md', 'files/MEMORY.md', 'files/SOUL.md', 'files/memory/2026-12-01.md', 'files/workspace/custom-skills/viet-kich-ban/SKILL.md'] {'format': 1, 'app': 'muse4ai', 'name': 'Thiết kế', 'handle': 'thiet-ke', 'description': 'Dựng bố cục và chọn màu', 'exportedAt': '2026-12-07T00:14:51.140Z', 'files': [{'path': 'IDENTITY.md', 'sha256': 'deee635ee9205954f29f937e288361789ecd970fdc94147281daa8fadd954eae', 'size': 71}, {'path': 'SOUL.md', 'sha256': '23b4649ae76c8b281554e7370349c91965cb943618ab4fbf705540194b4a488a', 'size': 57}, {'path': 'MEMORY.md', 'sha256': '930cd61b58f4a894cc9e27a47c4ad2f13fb643d74f5d14e0856267656052516f', 'size': 57}, {'path': 'memory/2026-12-01.md',"
+  },
+  {
+   "check": "API-08 MCP 9: read back from Dung Hạnh's home folder — the profile is there as written; the account's old note and the file outside the profile are untouched",
+   "ok": true,
+   "note": "{'IDENTITY.md': '# Thiết kế\\n\\nTôi dựng bố cục và chọn màu ', 'MEMORY.md': '# Memory\\n\\n- Khách thích mở đầu bằng câu ', 'SOUL.md': '# Soul\\n\\nThẳng thắn, ấm áp, **không** dài', 'memory/2026-12-01.md': 'Ghi chú ngày 1/12: khách duyệt bản 2.\\n', 'workspace/custom-skills/viet-kich-ban/SKILL.md': '---\\nname: viet-kich-ban\\ndescription: Viế', 'memory/cu.md': 'Ghi nhớ cũ của tài khoản đích.\\n', 'ghi-chu/ngoai-ho-so.txt': 'Tệp này không thuộc hồ sơ nhân viên.\\n'}"
+  },
+  {
+   "check": "API-08 MCP 12: read back over REST — the employee is gone, both its finished tasks stay in the history under its name; Chi Lan and Dung Hạnh are loose",
+   "ok": true,
+   "note": "{'code': 'V-0003', 'code2': 'V-0004'} / 404 200 200"
+  },
+  {
+   "check": "setup: “Trợ lý” works on Hoa Mai; one task given by the agent's key, one by the manager's, both done",
+   "ok": true,
+   "note": "201 HTTP 201 {\"task\":{\"id\":\"V-0005\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Việc của agent.\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:14:54.802Z\",\"updated_at\":\"2026-12-07T00:14:54.802Z\",\"started_at\":null,\"ended_at\":null,\"version\": HTTP 201 {\"task\":{\"id\":\"V-0006\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Việc của người quản lý.\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"cancel\"],\"created_at\":\"2"
+  },
+  {
+   "check": "API-02 REST: every operation above a key's permission is refused with 403 insufficient_scope (40 calls: “View status” on the task and manager operations, “Create and cancel” on the manager operations)",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "API-02 REST: none of the refused calls did anything — the employee, its account and its tasks are as before",
+   "ok": true,
+   "note": "213 / HTTP 200 {\"tasks\":[{\"id\":\"V-0006\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Việc của người quản lý.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:14:54.807Z\",\"updated_at\":\"2026-12-07T00:14:59.343Z\",\"started_at\":\"2026-12-07T00:14:54.809Z"
+  },
+  {
+   "check": "API-02 REST: without a key it is 401 invalid_api_key",
+   "ok": true,
+   "note": "HTTP 401 {\"type\":\"https://musestudio.local/errors/invalid_api_key\",\"title\":\"Invalid API key\",\"status\":401,\"detail\":\"Thiếu khoá API — gửi header Authorization: Bearer msk_…\",\"code\":\"invalid_api_key\",\"request_id\":\"b9c209879e94\"}"
+  },
+  {
+   "check": "API-03 REST: employees and tasks answer a key without “Manage employees”, and nothing in those answers names an account — only “has an account”",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "API-03 REST: the same calls with “Manage employees” do name the account (Hoa Mai)",
+   "ok": true,
+   "note": "Hoa Mai / Hoa Mai"
+  },
+  {
+   "check": "TSK-11 REST: a key sees only the tasks it gave; another key's task is 404, worded exactly like a code that does not exist — to read, to follow up, to cancel and to wait",
+   "ok": true,
+   "note": "HTTP 200 {\"tasks\":[{\"id\":\"V-0005\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Việc của agent.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:14:54.802Z\",\"updated_at\":\"2026-12-07T00:14:58.343Z\",\"started_at\":\"2026-12-07T00:14:54.804Z\",\"ended_at\":\"20 / HTTP 404 {\"type\":\"https://musestudio.local/errors/not_found\",\"title\":\"Not found\",\"status\":404,\"detail\":\"Không tìm thấy việc này\",\"code\":\"not_found\",\"request_id\":\"3ab77db3f4ee\"} / HTTP 404 {\"type\":\"https://musestudio.local/errors/not_found\",\"title\":\"Not found\",\"status\":404,\"detail\":\"Không tìm th"
+  },
+  {
+   "check": "TSK-11 REST: a “View status” key, which gives no tasks, sees none; “Manage employees” sees all",
+   "ok": true,
+   "note": "HTTP 200 {\"tasks\":[],\"next_before\":null} / 200"
+  },
+  {
+   "check": "TSK-11 REST: the manager's task is untouched by those attempts — still one turn, done",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0006\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Việc của người quản lý.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:14:54.807Z\",\"updated_at\":\"2026-12-07T00:14:59.343Z\",\"started_at\":\"2026-12-07T00:14:54.809Z\","
+  },
+  {
+   "check": "API-01 MCP: tools/list of a “Manage employees” key has all 24 employee and task tools",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-02 MCP: a “View status” key is listed the 5 read tools and none of the others",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-02 MCP: a “Create and cancel” key is listed the read and task tools and none of the 15 staff tools",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-02 MCP: a “View status” key calling task_create is refused with insufficient_scope",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-02 MCP: a “Create and cancel” key calling account_list is refused with insufficient_scope",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-02 MCP: a “Create and cancel” key calling employee_file_read is refused with insufficient_scope",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-02 MCP: a “Create and cancel” key calling employee_export is refused with insufficient_scope",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-02 MCP: a “Create and cancel” key calling employee_set_account is refused with insufficient_scope",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-02 MCP: a “Create and cancel” key calling employee_delete is refused with insufficient_scope",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-03 MCP: employee_list, employee_get, task_list and task_get answer a key without “Manage employees” and never name an account",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-03 MCP: such a key is told only that the employee has an account",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-03 MCP: the same employee_get with “Manage employees” does name the account",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-03 MCP: and task_get names the account the task ran on",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-11 MCP: a key's task_list holds only the tasks it gave; another key's task is not_found, worded like a code that does not exist",
+   "ok": true,
+   "note": "to read, follow up, cancel and wait"
+  },
+  {
+   "check": "TSK-11 MCP: “Manage employees” lists every task; a “View status” key, which gives none, lists none",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-11 MCP: the manager's task is untouched by those attempts",
+   "ok": true,
+   "note": "still one turn, done"
+  },
+  {
+   "check": "scopes over MCP: the SDK run reported its checks and ended cleanly",
+   "ok": true,
+   "note": "exit 0, 16 checks, stderr: "
+  },
+  {
+   "check": "API-02 MCP: none of the refused calls did anything — the employee is still there, unchanged, on its account",
+   "ok": true,
+   "note": "HTTP 200 {\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\",\"description\":\"Trả lời khách và ghi chú\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:14:54.800Z\",\"created_at\":\"2026-12-07T00:14:54.799Z\",\"updated_at\":\"2026-12-07T00:14:54.800Z\",\"version\":213,\""
+  },
+  {
+   "check": "API-01 REST: PATCH /v1/employees/{ref} changes the description; read back",
+   "ok": true,
+   "note": "HTTP 200 {\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\",\"description\":\"Trả lời khách, ghi chú và nhắc việc\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:14:54.800Z\",\"created_at\":\"2026-12-07T00:14:54.799Z\",\"updated_at\":\"2026-12-07T00:15:00.105Z\","
+  },
+  {
+   "check": "API-01 REST: PUT …/files/MEMORY.md stores the new text — read back from the app and from Hoa Mai's home folder",
+   "ok": true,
+   "note": "HTTP 200 {\"file\":{\"path\":\"MEMORY.md\",\"bytes\":61,\"sha256\":\"0d9899d27512ef69c27d7928b1e26082a8ac9ec79a6be519b61a170d8148d1f9\",\"group\":\"home\",\"editable\":true}} / {'MEMORY.md': '# Memory\\n\\n- Khách muốn nhận báo giá trước 9 giờ.\\n'}"
+  },
+  {
+   "check": "API-01 REST: POST …/snapshots/{id}/restore puts the first backup back — MEMORY.md is the old text again, in the app and on the account",
+   "ok": true,
+   "note": "HTTP 200 {\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\",\"description\":\"Trả lời khách, ghi chú và nhắc việc\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:15:00.124Z\",\"created_at\":\"2026-12-07T00:14:54.799Z\",\"updated_at\":\"2026-12-07T00:15:00.124Z\", / {'MEMORY.md': '# Memory\\n\\n- Khách thích mở đầu bằng câu hỏi.\\n'}"
+  },
+  {
+   "check": "TSK-12 REST: …/wait?timeout=1 on a running task answers after about a second — 200, timed_out true, the task as it is now",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0007\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Một việc mất vài giây.\",\"status\":\"running\",\"label\":\"Đang làm\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:15:00.136Z\",\"updated_at\":\"2026-12-07T00:15:00.140Z\",\"started_at\":\"2026-12-07T00:15:00.1 in 1.0s"
+  },
+  {
+   "check": "TSK-12 REST: …/wait?timeout=60 returns as soon as the task ends (not after 60 s); on a finished task at once; timeout above 120 is 400",
+   "ok": true,
+   "note": "6.2s / 0.0s / HTTP 400 {\"type\":\"https://musestudio.local/errors/invalid_request\",\"title\":\"Invalid request\",\"status\":400,\"detail\":\"`timeout` phải trong khoảng 0–120\",\"code\":\"invalid_request\",\"request_id\":\"b32a02cac8b8\",\"errors\":[{\"path\":\"timeout\",\"message\":\"ngoài khoảng\"}]}"
+  },
+  {
+   "check": "API-01 REST: POST …/cancel stops a running task (cancelled); cancelling it again is 409",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0008\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Việc sẽ bị huỷ.\",\"status\":\"cancelled\",\"label\":\"Đã huỷ\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"rerun\"],\"created_at\":\"2026-12-07T00:15:06.357Z\",\"updated_at\":\"2026-12-07T00:15:06.375Z\",\"started_at\":\"2026-12-07T00:15:06.359Z\",\" / HTTP 409 {\"type\":\"https://musestudio.local/errors/conflict\",\"title\":\"Not possible in the current state\",\"status\":409,\"detail\":\"Việc đã kết thúc nên không huỷ được\",\"code\":\"conflict\",\"request_id\":\"2b43d9794dc3\"}"
+  },
+  {
+   "check": "API-01 REST: POST …/rerun sends the cancelled task's message again; it ends done with Muse's answer",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0008\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Việc sẽ bị huỷ.\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":2,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:15:06.357Z\",\"updated_at\":\"2026-12-07T00:15:06.384Z\",\"started_at\":\"2026-12-07T00:15:06.359Z\", / HTTP 200 {\"task\":{\"id\":\"V-0008\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Việc sẽ bị huỷ.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":2,\"given_by\":\"E2E agent\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:15:06.357Z"
+  },
+  {
+   "check": "API-05 REST: a refusal is application/problem+json, worded in the caller's language (Accept-Language en / vi)",
+   "ok": true,
+   "note": "HTTP 404 {\"type\":\"https://musestudio.local/errors/not_found\",\"title\":\"Not found\",\"status\":404,\"detail\":\"That employee no longer exists\",\"code\":\"not_found\",\"request_id\":\"2195a0e6fac3\"} / HTTP 404 {\"type\":\"https://musestudio.local/errors/not_found\",\"title\":\"Not found\",\"status\":404,\"detail\":\"Không còn nhân viên này\",\"code\":\"not_found\",\"request_id\":\"aa376626a7eb\"}"
+  },
+  {
+   "check": "API-01 REST: POST /v1/employees/import makes “Bản sao” from the exported ZIP — 201, six files, no account yet",
+   "ok": true,
+   "note": "HTTP 201 {\"employee\":{\"id\":\"em_0b033775-8081-421e-870a-bf08647bc408\",\"handle\":\"ban-sao\",\"name\":\"Bản sao\",\"description\":\"Viết kịch bản video ngắn\",\"avatar\":0,\"status\":\"needs_account\",\"label\":\"Cần tài khoản\",\"has_account\":false,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:15:12.377Z\",\"created_at\":\"2026-12-07T00:15:12.377Z\",\"updated_at\":\"2026-12-07T00:15:"
+  },
+  {
+   "check": "API-01 REST: a first account whose write Muse refuses — POST …/account answers the change as failed at “Ghi tệp”, with the file; the employee still has no account",
+   "ok": true,
+   "note": "HTTP 200 {\"swap\":{\"id\":\"sw_c8085ad7-5c38-4224-882c-105e5fa4f521\",\"from_account\":null,\"to_account\":\"Khoa Nam\",\"mode\":\"merge\",\"reason\":\"attach\",\"reason_label\":\"Gắn tài khoản\",\"status\":\"failed\",\"label\":\"Lỗi\",\"step\":4,\"step_label\":\"Ghi tệp\",\"files_written\":1,\"files_deleted\":0,\"files_matched\":0,\"files_kept\":1,\"error\":{\"message\":\"Muse từ chối thao tác (HTTP 403)\",\"path\":\"IDENTITY.md\"},\"started_at\":"
+  },
+  {
+   "check": "API-01 REST: POST …/swaps/{id}/retry finishes it — done, the employee is on Khoa Nam, IDENTITY.md is there, the account's own note and outside file are untouched",
+   "ok": true,
+   "note": "HTTP 200 {\"swap\":{\"id\":\"sw_c8085ad7-5c38-4224-882c-105e5fa4f521\",\"from_account\":null,\"to_account\":\"Khoa Nam\",\"mode\":\"merge\",\"reason\":\"attach\",\"reason_label\":\"Gắn tài khoản\",\"status\":\"done\",\"label\":\"Xong\",\"step\":7,\"step_label\":\"Ghi lịch sử\",\"files_written\":5,\"files_deleted\":0,\"files_matched\":1,\"files_kept\":1,\"error\":null,\"started_at\":\"2026-12-07T00:15:12.388Z\",\"ended_at\":\"2026-12-07T00:15:12.402Z\", / {'IDENTITY.md': '---\\nname: Biên kịch\\n---\\n# Biên kịch\\n\\nTôi viết **kịch bản ngắn** cho _video_ 30 giây.\\n', 'memory/cu.md': 'Ghi nhớ cũ của tài khoản đích.\\n', 'ghi-chu/ngoai-ho-so.txt': 'Tệp này không thuộc hồ sơ nhân viên.\\n'}"
+  },
+  {
+   "check": "API-01 REST: another employee's change of account is 404 under this employee — an id never reaches someone else's record",
+   "ok": true,
+   "note": "HTTP 404 {\"type\":\"https://musestudio.local/errors/not_found\",\"title\":\"Not found\",\"status\":404,\"detail\":\"Không còn lần đổi tài khoản này\",\"code\":\"not_found\",\"request_id\":\"12f013737d50\"}"
+  },
+  {
+   "check": "API-01 REST: DELETE …/account takes the account away — the employee needs an account, Khoa Nam is loose again",
+   "ok": true,
+   "note": "HTTP 200 {\"employee\":{\"id\":\"em_0b033775-8081-421e-870a-bf08647bc408\",\"handle\":\"ban-sao\",\"name\":\"Bản sao\",\"description\":\"Viết kịch bản video ngắn\",\"avatar\":0,\"status\":\"needs_account\",\"label\":\"Cần tài khoản\",\"has_account\":false,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:15:12.420Z\",\"created_at\":\"2026-12-07T00:15:12.377Z\",\"updated_at\":\"2026-12-07T00:15:"
+  },
+  {
+   "check": "API-01 REST: a change to Lan Anh whose read-back Muse refuses is answered as failed at “Đọc lại”, after the files were written",
+   "ok": true,
+   "note": "HTTP 200 {\"swap\":{\"id\":\"sw_2d353241-782b-4511-9c5d-8028227b4bf2\",\"from_account\":\"Hoa Mai\",\"to_account\":\"Lan Anh\",\"mode\":\"merge\",\"reason\":\"manual\",\"reason_label\":\"Tự tay\",\"status\":\"failed\",\"label\":\"Lỗi\",\"step\":5,\"step_label\":\"Đọc lại và so băm\",\"files_written\":5,\"files_deleted\":0,\"files_matched\":0,\"files_kept\":1,\"error\":{\"message\":\"fake raw 403\",\"path\":\"memory/2026-12-01.md\"},\"started_at\":\"2026-1 / {'SOUL.md': '# Soul\\n\\nThẳng thắn, ấm áp, **không** dài dòng.\\n', 'memory/2026-12-01.md': 'Ghi chú ngày 1/12: khách duyệt bản 2.\\n'}"
+  },
+  {
+   "check": "API-01 REST: POST …/swaps/{id}/undo puts Lan Anh back as it was — its own voice and note restored, what the change added to memory gone, the outside file untouched; the employee is back on Hoa Mai, idle",
+   "ok": true,
+   "note": "HTTP 200 {\"swap\":{\"id\":\"sw_2d353241-782b-4511-9c5d-8028227b4bf2\",\"from_account\":\"Hoa Mai\",\"to_account\":\"Lan Anh\",\"mode\":\"merge\",\"reason\":\"manual\",\"reason_label\":\"Tự tay\",\"status\":\"undone\",\"label\":\"Đã hoàn tác\",\"step\":5,\"step_label\":\"Đọc lại và so băm\",\"files_written\":5,\"files_deleted\":0,\"files_matched\":0,\"files_kept\":1,\"error\":{\"message\":\"fake raw 403\",\"path\":\"memory/2026-12-01.md\"},\"started_a / {'SOUL.md': 'Giọng riêng của tài khoản đích.\\n', 'memory/cu.md': 'Ghi nhớ cũ của tài khoản đích.\\n', 'memory/2026-12-01.md': None, 'ghi-chu/ngoai-ho-so.txt': 'Tệp này không thuộc hồ sơ nhân viên.\\n', 'IDENTITY.md': '# Thiết kế\\n\\nTôi dựng bố cục và chọn màu cho ảnh bìa.\\n'}"
+  },
+  {
+   "check": "SWP-11 REST: the history keeps the change that was undone — to whom, merge, by hand, failed at which file, undone when",
+   "ok": true,
+   "note": "[{'id': 'sw_2d353241-782b-4511-9c5d-8028227b4bf2', 'from_account': 'Hoa Mai', 'to_account': 'Lan Anh', 'mode': 'merge', 'reason': 'manual', 'reason_label': 'Tự tay', 'status': 'undone', 'label': 'Đã hoàn tác', 'step': 5, 'step_label': 'Đọc lại và so băm', 'files_written': 5, 'files_deleted': 0, 'files_matched': 0, 'files_kept': 1, 'error': {'message': 'fake raw 403', 'path': 'memory/2026-12-01.md'}, 'started_at': '2026-12-07T00:15:12.438Z', 'ended_at': '2026-12-07T00:15:16.446Z', 'undone_at': '2026-12-07T00:15:16.459Z'}]"
+  },
+  {
+   "check": "SWP-11 REST: after the undo the employee works again, on Hoa Mai",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0009\",\"employee\":{\"id\":\"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\"handle\":\"tro-ly\",\"name\":\"Trợ lý\"},\"title\":\"Sau khi hoàn tác.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E manager\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:15:16.477Z\",\"updated_at\":\"2026-12-07T00:15:18.348Z\",\"started_at\":\"2026-12-07T00:15:16.479Z\",\"ended_at\":\"20"
+  },
+  {
+   "check": "API-01 REST: /v1/openapi.json describes every one of the 27 employee and task operations",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "API-01 REST: every one of the 27 operations answered 2xx at least once in this run",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "API-01 MCP: employee_list with “Manage employees” shows the employees with their accounts",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-01 MCP: setup",
+   "ok": true,
+   "note": "“Dựng phim” works on Nam Phong"
+  },
+  {
+   "check": "API-01 MCP: employee_update changes the description; read back",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-01 MCP: employee_file_write stores new text in MEMORY.md; read back",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-01 MCP: employee_restore puts the first backup back",
+   "ok": true,
+   "note": "MEMORY.md is the old text again"
+  },
+  {
+   "check": "API-01 MCP: employee_file_write adds a new note to the profile",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-12 MCP: task_wait with timeout_seconds 1 on a running task answers after about a second",
+   "ok": true,
+   "note": "timed_out true, the task as it is now, no error"
+  },
+  {
+   "check": "API-01 MCP: task_cancel stops the running task (cancelled); cancelling it again is refused",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-01 MCP: task_rerun sends the cancelled task's message again; it ends done with Muse's answer",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-12 MCP: task_wait with timeout_seconds 60 returns when the task ends (not after 60 s), and at once on a finished task",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-01 MCP: employee_set_account to Oanh Vũ, whose write Muse refuses, is answered as a change that failed at step 4 with the file; the employee stays on Nam Phong",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-01 MCP: employee_swap_retry finishes the same change",
+   "ok": true,
+   "note": "done, the employee is on Oanh Vũ"
+  },
+  {
+   "check": "API-01 MCP: a change to Phúc An whose read-back Muse refuses fails at step 5, after the files were written",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-01 MCP: employee_swap_undo takes it back",
+   "ok": true,
+   "note": "undone, the employee is on Oanh Vũ again"
+  },
+  {
+   "check": "SWP-11 MCP: employee_swaps tells both changes, newest first",
+   "ok": true,
+   "note": "the one undone (to Phúc An) and the one done after a retry (to Oanh Vũ)"
+  },
+  {
+   "check": "API-01 MCP: after all that the employee works on",
+   "ok": true,
+   "note": "a new task is done on Oanh Vũ"
+  },
+  {
+   "check": "API-01 MCP: employee_set_account with account null takes the account away",
+   "ok": true,
+   "note": "the employee needs an account"
+  },
+  {
+   "check": "API-01 MCP: a task given to an employee without an account is taken and waits for one",
+   "ok": true,
+   "note": "nothing is sent anywhere"
+  },
+  {
+   "check": "API-01 MCP: employee_delete removes it; the task that was still waiting is cancelled and stays readable under its name",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "extras over MCP: the SDK run reported its checks and ended cleanly",
+   "ok": true,
+   "note": "exit 0, 19 checks, stderr: "
+  },
+  {
+   "check": "API-01 MCP: read back from Oanh Vũ's home folder — after the retry the profile is there (the restored memory, the new note); the account's old note and outside file are untouched",
+   "ok": true,
+   "note": "{'IDENTITY.md': '# Dựng phim\\n\\nTôi cắt ghép cảnh và chọn n', 'MEMORY.md': '# Memory\\n\\n- Khách thích mở đầu bằng câu ', 'memory/mcp.md': 'Ghi chú thêm qua MCP.\\n', 'memory/cu.md': 'Ghi nhớ cũ của tài khoản đích.\\n', 'ghi-chu/ngoai-ho-so.txt': 'Tệp này không thuộc hồ sơ nhân viên.\\n'}"
+  },
+  {
+   "check": "API-01 MCP: read back from Phúc An's home folder — the undo gave it back its own voice and note and took away what the change had added to memory; the identity file it did not have before stays (the app never deletes a home file), the outside file untouched",
+   "ok": true,
+   "note": "{'IDENTITY.md': '# Dựng phim\\n\\nTôi cắt ghép cảnh và chọn n', 'SOUL.md': 'Giọng riêng của tài khoản đích.\\n', 'memory/cu.md': 'Ghi nhớ cũ của tài khoản đích.\\n', 'memory/2026-12-01.md': '', 'memory/mcp.md': '', 'ghi-chu/ngoai-ho-so.txt': 'Tệp này không thuộc hồ sơ nhân viên.\\n'}"
+  },
+  {
+   "check": "API-01 MCP: read back over REST — “Dựng phim” is gone and Nam Phong, Oanh Vũ, Phúc An are loose",
+   "ok": true,
+   "note": "404 / HTTP 200 {\"accounts\":[{\"id\":\"cc212cfe-e9a1-4ae8-aa06-7932a895e1b4\",\"alias\":\"An Nhiên\",\"group\":\"ready\",\"state\":\"ready\",\"employee\":null,\"available\":true,\"media_rotation\":true,\"media_when_staffed\":false,\"max_concurrent\":10},{\"id\":\"0ec5e462-f82b-4544-8425-39725b7b8272\",\"alias\":\"Bình Minh\",\"group\":\"ready\",\"state\":\"ready\",\"employee\":null,\"available\":true,\"media_rotation\":true,\"media_when_staffed\":false,\"max_co"
+  },
+  {
+   "check": "API-01 MCP: every one of the 24 employee and task tools answered at least once in this run",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "API-06 CLI: run by the app's own program, `muse4ai --version` names this build (2.1.0-beta.1) and `help` lists all 19 commands and the five exit codes",
+   "ok": true,
+   "note": "exit 0 | 2.1.0-beta.1\n |  / missing []"
+  },
+  {
+   "check": "API-06 CLI: `status` shows the app's address, the key's name and permission, accounts and employees; `--json` gives the same as data",
+   "ok": true,
+   "note": "exit 0 | muse4ai 2.1.0-beta.1 · http://127.0.0.1:40079\nKey: E2E manager (manage employees)\nAccounts: 12 — ready 12 · busy 0 · waiting 0 · needs you 0 · paused 0\nEmployees: 2 — Idle 1 · Needs an account 1\n | "
+  },
+  {
+   "check": "API-06 CLI: `employees` lists “Trợ lý” with its account for a manager's key; for an agent's key no account is named anywhere, only that it has one",
+   "ok": true,
+   "note": "exit 0 | HANDLE   NAME     STATUS            TASKS  ACCOUNT  LAST BACKUP\ntro-ly   Trợ lý   Idle              0/0    Hoa Mai  2026-12-07 00:15\nban-sao  Bản sao  Needs an account  0/0    —        2026-12-07 00:15\n |  / exit 0 | HANDLE   NAME     STATUS            TASKS  ACCOUNT  LAST BACKUP\ntro-ly   Trợ lý   Idle              0/0    has one  2026-12-07 00:15\nban-sao  Bản sao  Needs an account  0/0    none     2026-12-07 00:15\n | "
+  },
+  {
+   "check": "API-06 CLI: `employee` finds it by handle and by its exact name",
+   "ok": true,
+   "note": "exit 0 | {\n  \"employee\": {\n    \"id\": \"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\n    \"handle\": \"tro-ly\",\n    \"name\": \"Trợ lý\",\n    \"description\": \"Trả lời khách, ghi chú và nhắc việc\",\n    \"avatar\": 0,\n    \"status\": \"idle\",\n    \"label\": \"Idle\",\n    \"has_account\": true,\n    \"open_tasks\": 0,\n    \"running_tasks\" |  / exit 0 | Trợ lý (tro-ly) · Idle\nTrả lời khách, ghi chú và nhắc việc\nAccount: Hoa Mai\nTasks: 0 running, 0 unfinished\nLast backup: 2026-12-07 00:15\nProfile: 5 files, 322 B\nChange of account: add on top of what the new account holds; waits for you\nSkills:\n  viet-kich-ban — Viết kịch bản 30 giây\n | "
+  },
+  {
+   "check": "API-06 CLI: `assign` prints only the task's code; the same --request-id again gives the same task, not a second one",
+   "ok": true,
+   "note": "exit 0 | V-0013\n | V-0013 given to Trợ lý — Queued\n / exit 0 | {\n  \"task\": {\n    \"id\": \"V-0013\",\n    \"employee\": {\n      \"id\": \"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\n      \"handle\": \"tro-ly\",\n      \"name\": \"Trợ lý\"\n    },\n    \"title\": \"Việc từ dòng lệnh\",\n    \"status\": \"running\",\n    \"label\": \"Working\",\n    \"note\": null,\n    \"error\": null,\n    \"turn_count\": | "
+  },
+  {
+   "check": "API-06 CLI: `wait` prints Muse's answer and ends 0; `task` shows the message, the answer and the history",
+   "ok": true,
+   "note": "exit 0 | Trả lời: Viết lời chào cho bản tin sáng.\n | V-0013 · Done\n / exit 0 | V-0013 · Trợ lý (tro-ly) · Done\nViệc từ dòng lệnh\ngiven 2026-12-07 00:15 · started 2026-12-07 00:15 · ended 2026-12-07 00:15\n\n[1] ▸ Viết lời chào cho bản tin sáng.\n[1] ◂ Trả lời: Viết lời chào cho bản tin sáng.\n\nHistory:\n  2026-12-07 00:15  Assigned · E2E agent\n  2026-12-07 00:15  Started\n  2026-12- | "
+  },
+  {
+   "check": "API-06 CLI: `-` reads the task from standard input (quotes, an ampersand, two lines arrive unchanged) and --wait prints the answer; text that starts with a dash goes after `--`, and without it is a usage error (1)",
+   "ok": true,
+   "note": "exit 0 | Trả lời: Dòng một \"trong ngoặc\" & $HOME\nDòng hai — có dấu gạch.\n | V-0014 · Queued\nV-0014 · Done\n / exit 0 | Trả lời: -5 độ là lạnh.\n | V-0015 · Queued\nV-0015 · Done\n / exit 1 |  | muse4ai: Unknown option -5 độ là lạnh.. Put -- before text that starts with a dash.\n"
+  },
+  {
+   "check": "API-06 CLI: `reply --wait` continues the same task and returns the new answer as turn 2",
+   "ok": true,
+   "note": "exit 0 | {\n  \"task\": {\n    \"id\": \"V-0013\",\n    \"employee\": {\n      \"id\": \"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\n      \"handle\": \"tro-ly\",\n      \"name\": \"Trợ lý\"\n    },\n    \"title\": \"Việc từ dòng lệnh\",\n    \"status\": \"done\",\n    \"label\": \"Done\",\n    \"note\": null,\n    \"error\": null,\n    \"turn_count\": 2,\n   | "
+  },
+  {
+   "check": "API-06 CLI: on a Muse that takes six seconds, `assign --wait --timeout 1` and `wait --timeout 1` end with exit code 4 after about a second — the task is still going and is named",
+   "ok": true,
+   "note": "exit 4 | {\n  \"task\": {\n    \"id\": \"V-0016\",\n    \"employee\": {\n      \"id\": \"em_b8084a0f-7165-4b3b-aea6-dfecad8cb103\",\n      \"handle\": \"tro-ly\",\n      \"name\": \"Trợ lý\"\n    },\n    \"title\": \"Việc chậm từ dòng lệnh.\",\n    \"status\": \"running\",\n    \"label\": \"Working\",\n    \"note\": null,\n    \"error\": null,\n    \"turn_c |  in 1.1s / exit 4 |  | V-0016 · Working\nV-0016 · Working\nV-0016 is still going after 1 s. Wait again with “muse4ai wait V-0016”.\n"
+  },
+  {
+   "check": "API-06 CLI: `cancel` stops it (0); `wait` on the cancelled task ends 3; cancelling again is refused (1)",
+   "ok": true,
+   "note": "exit 0 | V-0016 · Cancelled\n |  / exit 3 |  | V-0016 · Cancelled\n / exit 1 |  | muse4ai: The task has ended, so it cannot be cancelled (conflict)\n"
+  },
+  {
+   "check": "API-06 CLI: `rerun --wait` sends the cancelled task's message again and prints the answer (0)",
+   "ok": true,
+   "note": "exit 0 | Trả lời: Việc chậm từ dòng lệnh.\n | V-0016 · Queued\nV-0016 · Done\n"
+  },
+  {
+   "check": "API-06 CLI: `tasks --employee --limit 2` shows two tasks and says there are more; `--status done --json` holds only finished ones; `--limit 0` is a usage error (1)",
+   "ok": true,
+   "note": "exit 0 | CODE    EMPLOYEE  STATUS  TITLE                    UPDATED\nV-0016  tro-ly    Done    Việc chậm từ dòng lệnh.  2026-12-07 00:15\nV-0015  tro-ly    Done    -5 độ là lạnh.           2026-12-07 00:15\n | More: add --before V-0015\n / exit 1 |  | muse4ai: --limit must be a whole number from 1 to 100.\n"
+  },
+  {
+   "check": "API-06 CLI: `sync` backs up, `files` lists the profile, `cat` prints IDENTITY.md byte for byte (and as data with its hash); an agent's key is refused (1)",
+   "ok": true,
+   "note": "exit 0 | Nothing changed for Trợ lý (5 files).\n |  / exit 0 | PATH                                            SIZE  KIND\nIDENTITY.md                                     71 B  home\nMEMORY.md                                       57 B  home\nSOUL.md                                         57 B  home\nmemory/2026-12-01.md                            45 B  memory\nwor |  / exit 1 |  | muse4ai: This key may not manage employees — create a “Manage employees” key, or connect the app again and allow that permission (insufficient_scope)\n"
+  },
+  {
+   "check": "API-06 CLI: `export -o file` writes the ZIP and prints its path; it does not overwrite without --force (1); `-o -` puts the ZIP and nothing else on standard output",
+   "ok": true,
+   "note": "exit 0 | /root/.cache/muse4ai-e2e/api-main/cli/tro-ly.zip\n | 2.0 KB written to /root/.cache/muse4ai-e2e/api-main/cli/tro-ly.zip\n / exit 1 |  | muse4ai: /root/.cache/muse4ai-e2e/api-main/cli/tro-ly.zip already exists; add --force to replace it.\n / ['employee.json', 'files/IDENTITY.md', 'files/MEMORY.md']"
+  },
+  {
+   "check": "API-06 CLI: `import file --name` makes a new employee from the ZIP, without an account; a file that is not there is a usage error (1)",
+   "ok": true,
+   "note": "exit 0 | {\n  \"employee\": {\n    \"id\": \"em_df6a26c5-a5c2-4688-9b9e-f0bb101bbd50\",\n    \"handle\": \"ban-sao-cli\",\n    \"name\": \"Bản sao CLI\",\n    \"description\": \"Trả lời khách, ghi chú và nhắc việc\",\n    \"avatar\": 0,\n    \"status\": \"needs_account\",\n    \"label\": \"Needs an account\",\n    \"has_account\": false,\n    \"ope |  / exit 1 |  | muse4ai: Cannot read /root/.cache/muse4ai-e2e/api-main/cli/khong-co.zip: ENOENT\n"
+  },
+  {
+   "check": "API-06 CLI: `accounts` shows who each account works for; an agent's key is refused (1)",
+   "ok": true,
+   "note": "exit 0 | ACCOUNT    STATUS  EMPLOYEE         FREE  AT ONCE  IMAGES/VIDEO\nAn Nhiên   ready   —                yes   10       yes\nBình Minh  ready   —                yes   10       yes\nChi Lan    ready   —                yes   10       yes\nDung Hạnh  ready   —                yes   10       yes\nHoa Mai    ready |  / exit 1 |  | muse4ai: This key may not manage employees — create a “Manage employees” key, or connect the app again and allow that permission (insufficient_scope)\n"
+  },
+  {
+   "check": "API-06 CLI: `swap --to` gives “Bản sao CLI” its account (0); read back over REST it is on Minh Châu",
+   "ok": true,
+   "note": "exit 0 | Bản sao CLI → Minh Châu: Done\nwritten 5 · already the same 0 · kept 1 · deleted 0\n |  / HTTP 200 {\"employee\":{\"id\":\"em_df6a26c5-a5c2-4688-9b9e-f0bb101bbd50\",\"handle\":\"ban-sao-cli\",\"name\":\"Bản sao CLI\",\"description\":\"Trả lời khách, ghi chú và nhắc việc\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:15:52.411Z\",\"created_at\":\"2026-12-07T00:15:51.959Z\",\"updated_at\":\"2026-12-07T00:15:"
+  },
+  {
+   "check": "API-06 CLI: a `swap` to an account whose write Muse refuses ends with exit code 3 and says where it stopped (step 4, the file); the employee stays on Minh Châu",
+   "ok": true,
+   "note": "exit 3 | {\n  \"swap\": {\n    \"id\": \"sw_5d4eb574-fbc6-408f-a8e3-2197344b14ec\",\n    \"from_account\": \"Minh Châu\",\n    \"to_account\": \"Quỳnh Như\",\n    \"mode\": \"merge\",\n    \"reason\": \"manual\",\n    \"reason_label\": \"Manual\",\n    \"status\": \"failed\",\n    \"label\": \"Failed\",\n    \"step\": 4,\n    \"step_label\": \"Write files\", | "
+  },
+  {
+   "check": "API-06 CLI: (clean-up over REST) that failed change is undone — Quỳnh Như is as it was and loose, the employee still on Minh Châu",
+   "ok": true,
+   "note": "HTTP 200 {\"swap\":{\"id\":\"sw_5d4eb574-fbc6-408f-a8e3-2197344b14ec\",\"from_account\":\"Minh Châu\",\"to_account\":\"Quỳnh Như\",\"mode\":\"merge\",\"reason\":\"manual\",\"reason_label\":\"Tự tay\",\"status\":\"undone\",\"label\":\"Đã hoàn tác\",\"step\":4,\"step_label\":\"Ghi tệp\",\"files_written\":1,\"files_deleted\":0,\"files_matched\":1,\"files_kept\":0,\"error\":{\"message\":\"Muse từ chối thao tác (HTTP 403)\",\"path\":\"IDENTITY.md\"},\" / {'SOUL.md': 'Giọng riêng của tài khoản đích.\\n', 'IDENTITY.md': None, 'memory/cu.md': 'Ghi nhớ cũ của tài khoản đích.\\n'}"
+  },
+  {
+   "check": "API-06 CLI: `swap` without --to, or with both --clean and --merge, is a usage error (1) and asks the app nothing",
+   "ok": true,
+   "note": "exit 1 |  | muse4ai: “swap” needs --to <account>. See the accounts with “muse4ai accounts”.\n / exit 1 |  | muse4ai: Use either --clean or --merge, not both.\n"
+  },
+  {
+   "check": "API-06 CLI: exit code 1 for an unknown command, a missing argument, an employee that does not exist (the app's own words on stderr, the problem as data with --json), a key without the permission, and no key at all",
+   "ok": true,
+   "note": "exit 1 |  | muse4ai: Unknown command “nonsense”. Run “muse4ai help”.\n / exit 1 |  | muse4ai: “employee” needs: <name>\n / exit 1 |  | muse4ai: That employee no longer exists (not_found)\n / exit 1 | {\n  \"error\": {\n    \"type\": \"https://musestudio.local/errors/not_found\",\n    \"title\": \"Not found\",\n    \"status\": 404,\n    \"detail\": \"That employee no longer exists\",\n    \"code\": \"not_found\",\n    \"request_id\": \"10c44aa01caf\"\n  }\n}\n | muse4ai: That employee no longer exists (not_found)\n / exit 1 | {\n  \"error\": {\n    \"type\": \"https://musestudio.local/errors/insufficient_scope\",\n    \"title\": \"Insufficient scope\",\n    \"status\": 403,\n    \"detail\": \"This key is read-only — create a “Create and cancel” key "
+  },
+  {
+   "check": "API-06 CLI: exit code 2 when nothing listens at the address, and when what answers there is not Muse4AI",
+   "ok": true,
+   "note": "exit 2 |  | muse4ai: Cannot reach Muse4AI at http://127.0.0.1:45243 (ECONNREFUSED). Is the app open and its API turned on?\n / exit 2 |  | muse4ai: http://127.0.0.1:9347 did not answer like Muse4AI (HTTP 404). Check the address.\n"
+  },
+  {
+   "check": "API-06 CLI: the words follow --lang or the terminal's language — Vietnamese help, and the app's refusal in Vietnamese too",
+   "ok": true,
+   "note": "exit 1 |  | muse4ai: Không còn nhân viên này (not_found)\n / exit 1 |  | muse4ai: That employee no longer exists (not_found)\n"
+  },
+  {
+   "check": "API-06 CLI: without a key `employees` says how to get one (1); `login` refuses text that is no key and a key the app does not know, and saves nothing",
+   "ok": true,
+   "note": "exit 1 |  | muse4ai: No key yet. Set MUSE4AI_KEY (and MUSE4AI_URL), or run “muse4ai login”. Keys are made in the app: Settings → API & agent.\n / exit 1 |  | muse4ai: That is not a Muse4AI key (msk_…). Nothing was saved.\n / exit 1 |  | muse4ai: The app at http://127.0.0.1:40079 does not accept this key. Nothing was saved.\n"
+  },
+  {
+   "check": "API-06 CLI: `login` takes the key from standard input, checks it with the app, names it (“E2E agent”) and saves address and key for this user only (0600); after that the commands need no environment",
+   "ok": true,
+   "note": "exit 0 | Saved for http://127.0.0.1:40079 — key “E2E agent” (create and cancel). File: /root/.cache/muse4ai-e2e/api-main/cli-home/.config/muse4ai/config.json\n |  / exit 0 | HANDLE       NAME         STATUS            TASKS  ACCOUNT  LAST BACKUP\ntro-ly       Trợ lý       Idle              0/0    has one  2026-12-07 00:15\nban-sao      Bản sao      Needs an account  0/0    none     2026-12-07 00:15\nban-sao-cli  Bản sao CLI  Idle              0/0    has one  2026-12-07 00: |  / mode 0o600"
+  },
+  {
+   "check": "API-06 CLI: `logout` forgets them — the file is gone and the next command has no key again (1)",
+   "ok": true,
+   "note": "exit 0 | Removed /root/.cache/muse4ai-e2e/api-main/cli-home/.config/muse4ai/config.json\n |  / exit 1 |  | muse4ai: No key yet. Set MUSE4AI_KEY (and MUSE4AI_URL), or run “muse4ai login”. Keys are made in the app: Settings → API & agent.\n"
+  },
+  {
+   "check": "API-06 CLI: every one of the 19 commands ended with exit code 0 at least once against the real app",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "API-07 CLI: in all 62 runs no key was ever written to the terminal — not by login, not in an error, not with --json",
+   "ok": true,
+   "note": "62 runs, leaked in []"
+  },
+  {
+   "check": "API-04 consent: in a real Chromium the page lists “Xem thư viện, hàng chờ và trạng thái tài khoản” and “Tạo ảnh, video, trả lời và kéo dài video”; “Quản lý nhân viên: đọc và sửa bộ nhớ, đổi tài khoản” is not in that list but a box of its own with its warning, not ticked",
+   "ok": true,
+   "note": "201 ['Xem thư viện, hàng chờ và trạng thái tài khoản', 'Tạo ảnh, video, trả lời và kéo dài video'] box=False ['read', 'generate', 'staff']"
+  },
+  {
+   "check": "API-04 consent: allowed with the box left alone, the app is connected with “read generate” only — it gives a task under its own name and reads the employee, but no account name, and the manager's calls are 403",
+   "ok": true,
+   "note": "200 ['generate', 'read'] / 200 403 201 given_by=Trợ lý ngoài"
+  },
+  {
+   "check": "API-04 consent: an English browser gets the same page in English — “Manage employees: read and edit their memory, change their account” as its own unticked box",
+   "ok": true,
+   "note": "['View the library, the queue and account status', 'Create images, videos, answers and video extensions'] box=False"
+  },
+  {
+   "check": "API-04 consent: a wrong code is told on the same page, costs one try, connects nothing — and the box the user ticked stays ticked",
+   "ok": true,
+   "note": "kept=True tries 5→4"
+  },
+  {
+   "check": "API-04 consent: with the box ticked the app is connected with “read generate staff” — it reads the account names and the accounts",
+   "ok": true,
+   "note": "['generate', 'read', 'staff'] / 200 200"
+  },
+  {
+   "check": "API-04 consent: an app that does not ask for it gets no box and no word of it; a “grant_staff” field forged into the form grants nothing (still “read generate”, 403 on the accounts)",
+   "ok": true,
+   "note": "boxes=0 ['generate', 'read'] 403"
+  },
+  {
+   "check": "API-04 consent: “Hủy kết nối” works without typing the code — the page says “Đã hủy kết nối”, nothing is connected, the request is gone from the app and the connecting app is sent nothing",
+   "ok": true,
+   "note": "['/cb?code=ZpfQ0XoS3ImUVsOdxQhTL8RkzSRJJzAED5GTt-1es5Y&state=F94N9OM0bds']"
+  },
+  {
+   "check": "API-04 consent: Settings › API & agent lists the three connected apps with what each was given — only “Outside helper” has the staff permission",
+   "ok": true,
+   "note": "{'Trợ lý thường': ['read', 'generate'], 'Outside helper': ['read', 'generate', 'staff'], 'Trợ lý ngoài': ['read', 'generate']}"
+  },
+  {
+   "check": "API-04 MCP: the app connected without the box is offered the task tools and none of the 15 manager tools",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-04 MCP: the app connected with the box ticked is offered all 24",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-04 MCP: without the box, calling account_list anyway is refused with insufficient_scope",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-04 MCP: without the box, employee_get answers without naming the account",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "API-04 MCP: with the box ticked, employee_get names the account",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "tokens over MCP: the SDK run reported its checks and ended cleanly",
+   "ok": true,
+   "note": "exit 0, 5 checks, stderr: "
+  },
+  {
+   "check": "API-04 consent: “Ngắt kết nối” on “Outside helper” ends its access at once (401); the other app goes on working",
+   "ok": true,
+   "note": "401 / 200"
+  },
+  {
+   "check": "end: the app's books agree — 3 employees, each account works for at most one of them and says so, and no account points at an employee that is gone",
+   "ok": true,
+   "note": "[('tro-ly', 'Hoa Mai'), ('ban-sao', None), ('ban-sao-cli', 'Minh Châu')] / wrong [] stray []"
+  },
+  {
+   "check": "end: no task is left hanging — every task the run gave has ended (those still with Muse at the end finish within the time of one answer) or was deleted with its employee",
+   "ok": true,
+   "note": "[] (in flight at the end: [])"
+  },
+  {
+   "check": "end: the app is still up and its own log holds no crash or unhandled error",
+   "ok": true,
+   "note": "[]"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+ok /docs/employees: “Muse employees” · markdown 5962 chars
+ok /vi/docs/employees: “Nhân viên Muse” · markdown 5540 chars
+ok /docs/tasks-and-codes: “Assign tasks and task codes” · markdown 5072 chars
+ok /vi/docs/tasks-and-codes: “Giao việc và mã việc” · markdown 4597 chars
+ok /docs/switch-account: “Switch an employee’s account” · markdown 6334 chars
+ok /vi/docs/switch-account: “Đổi tài khoản cho nhân viên” · markdown 5739 chars
+ok /docs/cli: “The muse4ai command line” · markdown 6131 chars
+ok /vi/docs/cli: “Dòng lệnh muse4ai” · markdown 5809 chars
+ok /docs/install-linux: “Run Muse4AI on Linux (experimental)” · markdown 5171 chars
+ok /vi/docs/install-linux: “Chạy Muse4AI trên Linux (thử nghiệm)” · markdown 4984 chars
+ok /docs/employee-api: “Employees and tasks: REST and MCP reference” · markdown 10134 chars
+ok /vi/docs/employee-api: “Nhân viên và việc: tra cứu REST và MCP” · markdown 9870 chars
+ok guide index /docs links all 6 new articles
+ok guide index /vidocs links all 6 new articles
+sitemap: missing []
+llms.txt: missing []
+ALL OK: 12 article pages (6 articles × 2 languages) on https://muse4ai.andrewbabo.com

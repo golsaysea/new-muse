@@ -1,0 +1,155 @@
+{
+ "phases": [
+  "accounts"
+ ],
+ "passed": 29,
+ "failed": 0,
+ "rate_waits": 0,
+ "checks": [
+  {
+   "check": "setup [accounts]: 3 accounts of the fake Muse are ready, the agent API answers, three keys exist",
+   "ok": true,
+   "note": "accounts=True api=True"
+  },
+  {
+   "check": "setup [accounts]: “Biên kịch” works on An Nhiên; Bình Minh and Chi Lan are loose",
+   "ok": true,
+   "note": "HTTP 201 {\"employee\":{\"id\":\"em_cfd7d4f0-726a-4b2f-9f5d-8d4e9a4e5295\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\",\"description\":\"Viết kịch bản video ngắn\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:16:10.444Z\",\"created_at\":\"2026-12-07T00:16:10.440Z\",\"updated_at\":\"2026-12-07T00:16:10.444Z\",\"version"
+  },
+  {
+   "check": "TSK-04 REST: given while the employee's account is paused, the task waits for an account — waiting_account with the reason, no error; the wait answers 200 with the task as it is; nothing was handed to Muse",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_cfd7d4f0-726a-4b2f-9f5d-8d4e9a4e5295\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Việc giao lúc tài khoản tạm dừng.\",\"status\":\"waiting_account\",\"label\":\"Chờ tài khoản\",\"note\":\"Tài khoản đang tạm dừng\",\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:16:10.455Z\",\"updated_at / jobs []"
+  },
+  {
+   "check": "TSK-04 REST: once the account works again the task goes on by itself, on An Nhiên, and its log reads in order: assigned → waiting_account → resumed → started → sent → answered → synced",
+   "ok": true,
+   "note": "['assigned', 'waiting_account', 'resumed', 'started', 'sent', 'answered', 'synced'] / ['2026-12-07T00:16:10.455Z', '2026-12-07T00:16:10.458Z', '2026-12-07T00:16:11.476Z', '2026-12-07T00:16:11.477Z', '2026-12-07T00:16:12.007Z', '2026-12-07T00:16:15.013Z', '2026-12-07T00:16:17.848Z']"
+  },
+  {
+   "check": "TSK-04 REST: each line says what happened in words — who gave it, why it waited, on which account it started, and that the backup after the turn took 1 changed file",
+   "ok": true,
+   "note": "['Giao việc · E2E agent', 'Chờ tài khoản: Tài khoản đang tạm dừng', 'Chạy tiếp', 'Đã bắt đầu trên tài khoản An Nhiên', 'Đã gửi cho Muse', 'Muse đã trả lời', 'Đã sao lưu (1 tệp đổi)']"
+  },
+  {
+   "check": "TSK-04 REST: the backup after the turn is in the log within a minute (3 s) and the note Muse wrote is in the employee's profile",
+   "ok": true,
+   "note": "3.1s"
+  },
+  {
+   "check": "TSK-04 REST: a key without “Manage employees” reads the same lines, with “Đã bắt đầu” in place of the account's name — no account is named anywhere in its answer",
+   "ok": true,
+   "note": "['Giao việc · E2E agent', 'Chờ tài khoản: Tài khoản đang tạm dừng', 'Chạy tiếp', 'Đã bắt đầu', 'Đã gửi cho Muse', 'Muse đã trả lời', 'Đã sao lưu (1 tệp đổi)']"
+  },
+  {
+   "check": "TSK-04 REST: with Accept-Language: en the same seven lines come in English",
+   "ok": true,
+   "note": "['Assigned · E2E agent', 'Waiting for an account: The account is paused', 'Resumed', 'Started on account An Nhiên', 'Sent to Muse', 'Muse answered', 'Backed up (1 file changed)']"
+  },
+  {
+   "check": "TSK-04 REST: a task that waits while the employee is moved from An Nhiên to Bình Minh says so in its log and runs on Bình Minh: assigned → waiting_account → account_changed → resumed → started → sent → answered",
+   "ok": true,
+   "note": "HTTP 200 {\"swap\":{\"id\":\"sw_e7ffda8a-7a9a-4e65-8e2c-bbf8d9e59ead\",\"from_account\":\"An Nhiên\",\"to_account\":\"Bình Minh\",\"mode\":\"merge\",\"reason\":\"manual\",\"reason_label\":\"Tự tay\",\"status\":\"done\",\"label\":\"Xong\",\"step\":7,\"step_label\":\"Ghi lịch sử\",\"files_written\":6,\"files_deleted\":0,\"files_matched\":0,\"files_kept\":1,\"error\":null,\"started_at\":\"2026-12-07T00:16:18.101Z\",\"ended_at\":\"2026-12-07T00:16:18.110Z\",\" / ['assigned|Giao việc · E2E agent', 'waiting_account|Chờ tài khoản: Tài khoản đang tạm dừng', 'account_changed|Đổi tài khoản: An Nhiên → Bình Minh', 'resumed|Chạy tiếp', 'started|Đã bắt đầu trên tài khoản Bình Minh', 'sent|Đã gửi cho Muse', 'answered|Muse đã trả lời']"
+  },
+  {
+   "check": "TSK-04 REST: a key without “Manage employees” reads “Đã đổi tài khoản” and “Đã bắt đầu” — it learns that the account changed, not which accounts",
+   "ok": true,
+   "note": "['Giao việc · E2E agent', 'Chờ tài khoản: Tài khoản đang tạm dừng', 'Đã đổi tài khoản', 'Chạy tiếp', 'Đã bắt đầu', 'Đã gửi cho Muse', 'Muse đã trả lời']"
+  },
+  {
+   "check": "TSK-03 REST: that task was handed to Muse once, on Bình Minh — never on An Nhiên, which was paused, nor on Chi Lan, which was free",
+   "ok": true,
+   "note": "[('8b71c1c4-f113-47b3-8a4c-de9acc0dec3e', 'completed')]"
+  },
+  {
+   "check": "setup [accounts]: with Bình Minh set to one turn at a time and a slow Muse, the first task is with Muse and the second waits its turn (queued) when Bình Minh is removed from the app",
+   "ok": true,
+   "note": "sent=True second=queued removed={'removed': True}"
+  },
+  {
+   "check": "TSK-03 REST: after Bình Minh is removed the employee has no account (needs_account) and An Nhiên and Chi Lan are still loose — nobody was put in its place",
+   "ok": true,
+   "note": "HTTP 200 {\"employee\":{\"id\":\"em_cfd7d4f0-726a-4b2f-9f5d-8d4e9a4e5295\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\",\"description\":\"Viết kịch bản video ngắn\",\"avatar\":0,\"status\":\"needs_account\",\"label\":\"Cần tài khoản\",\"has_account\":false,\"open_tasks\":1,\"running_tasks\":0,\"current_task\":{\"id\":\"V-0004\",\"title\":\"Việc chưa tới lượt khi tài khoản bị xoá.\",\"status\":\"waiting_account\"},\"last_b / HTTP 200 {\"accounts\":[{\"id\":\"f6017dec-80bf-498d-8668-c58ebc95724c\",\"alias\":\"An Nhiên\",\"group\":\"ready\",\"state\":\"ready\",\"employee\":null,\"available\":true,\"media_rotation\":true,\"media_when_staffed\":false,\"max_concurrent\":10},{\"id\":\"1dfd87f7-36d6-4e20-818d-310e1e1f2730\",\"alias\":\"Chi Lan\",\"group\":\"ready\",\"state\":\"ready\",\"e"
+  },
+  {
+   "check": "TSK-03 REST: the task that was with Muse ends failed — “Đã gửi nhưng chưa lấy được kết quả” — after its one turn; it was handed to Muse once and is not sent to any other account",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0003\",\"employee\":{\"id\":\"em_cfd7d4f0-726a-4b2f-9f5d-8d4e9a4e5295\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Việc đang ở Muse khi tài khoản bị xoá.\",\"status\":\"failed\",\"label\":\"Lỗi\",\"note\":null,\"error\":{\"message\":\"Đã gửi nhưng chưa lấy được kết quả\"},\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"rerun\"],\"created_at\":\"2026-12-07T00:16:21.673 / [('8b71c1c4-f113-47b3-8a4c-de9acc0dec3e', 'needs_review')]"
+  },
+  {
+   "check": "TSK-03 REST: the task that had not been sent waits — waiting_account “Nhân viên chưa có tài khoản”, no error — and no turn of it exists on any account, though two accounts are free",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0004\",\"employee\":{\"id\":\"em_cfd7d4f0-726a-4b2f-9f5d-8d4e9a4e5295\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Việc chưa tới lượt khi tài khoản bị xoá.\",\"status\":\"waiting_account\",\"label\":\"Chờ tài khoản\",\"note\":\"Nhân viên chưa có tài khoản\",\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:16:22.196 / []"
+  },
+  {
+   "check": "TSK-04 REST: its log says which account the employee lost — “Đổi tài khoản: Bình Minh → —” after the wait that began while Bình Minh was being removed; a key without “Manage employees” reads “Nhân viên không còn tài khoản”, with no account's name",
+   "ok": true,
+   "note": "['Giao việc · E2E agent', 'Chờ tài khoản: Tài khoản đang tạm dừng', 'Đổi tài khoản: Bình Minh → —'] / ['Giao việc · E2E agent', 'Chờ tài khoản: Tài khoản đang tạm dừng', 'Nhân viên không còn tài khoản']"
+  },
+  {
+   "check": "TSK-03 REST: once the employee is given Chi Lan, the waiting task runs there — done, with Muse's answer, one turn on Chi Lan; its log: assigned → waiting_account → account_changed → account_changed → resumed → started → sent → answered",
+   "ok": true,
+   "note": "HTTP 200 {\"swap\":{\"id\":\"sw_e279da28-62a0-4edc-9b49-9d79fae8359c\",\"from_account\":null,\"to_account\":\"Chi Lan\",\"mode\":\"merge\",\"reason\":\"attach\",\"reason_label\":\"Gắn tài khoản\",\"status\":\"done\",\"label\":\"Xong\",\"step\":7,\"step_label\":\"Ghi lịch sử\",\"files_written\":6,\"files_deleted\":0,\"files_matched\":1,\"files_kept\":0,\"error\":null,\"started_at\":\"2026-12-07T00:16:30.748Z\",\"ended_at\":\"2026-12-07T00:16:30.753Z\",\" / ['assigned|Giao việc · E2E agent', 'waiting_account|Chờ tài khoản: Tài khoản đang tạm dừng', 'account_changed|Đổi tài khoản: Bình Minh → —', 'account_changed|Đổi tài khoản: — → Chi Lan', 'resumed|Chạy tiếp', 'started|Đã bắt đầu trên tài khoản Chi Lan', 'sent|Đã gửi cho Muse', 'answered|Muse đã tr"
+  },
+  {
+   "check": "TSK-03 REST: the failed task stays failed after the employee has an account again — the app does not send it a second time by itself",
+   "ok": true,
+   "note": "failed / 1 turn(s)"
+  },
+  {
+   "check": "TSK-03 REST: only when its giver asks — POST …/rerun — is it sent again, as a second turn, on the employee's account of now (Chi Lan)",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0003\",\"employee\":{\"id\":\"em_cfd7d4f0-726a-4b2f-9f5d-8d4e9a4e5295\",\"handle\":\"bien-kich\",\"name\":\"Biên kịch\"},\"title\":\"Việc đang ở Muse khi tài khoản bị xoá.\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":2,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:16:21.673Z\",\"updated_at\":\"2026-12-07T00:16:41.324Z\",\"started / done / [('8b71c1c4-f113-47b3-8a4c-de9acc0dec3e', 'needs_review'), ('1dfd87f7-36d6-4e20-818d-310e1e1f2730', 'completed')]"
+  },
+  {
+   "check": "TSK-04 MCP: task_get of the task that waited for a paused account tells the same log as REST, line for line (7 lines, done)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-03 MCP: … and names the account it ran on last (An Nhiên) to a manager's key only",
+   "ok": true,
+   "note": "an agent's key reads the same lines without any account name"
+  },
+  {
+   "check": "TSK-04 MCP: task_get of the task that moved with its employee tells the same log as REST, line for line (8 lines, done)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-03 MCP: … and names the account it ran on last (null) to a manager's key only",
+   "ok": true,
+   "note": "an agent's key reads the same lines without any account name"
+  },
+  {
+   "check": "TSK-04 MCP: task_get of the task that waited for an account after one was removed tells the same log as REST, line for line (9 lines, done)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-03 MCP: … and names the account it ran on last (Chi Lan) to a manager's key only",
+   "ok": true,
+   "note": "an agent's key reads the same lines without any account name"
+  },
+  {
+   "check": "TSK-04 MCP: task_get of the task that was with Muse when its account was removed tells the same log as REST, line for line (9 lines, done)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-03 MCP: … and names the account it ran on last (Chi Lan) to a manager's key only",
+   "ok": true,
+   "note": "an agent's key reads the same lines without any account name"
+  },
+  {
+   "check": "log over MCP: the SDK run reported its checks and ended cleanly",
+   "ok": true,
+   "note": "exit 0, 8 checks, stderr: "
+  },
+  {
+   "check": "end [accounts]: no task is left hanging, the app is still up with its two remaining accounts, and its own log holds no crash or unhandled error",
+   "ok": true,
+   "note": "[] / []"
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+rev f9e74615 dirty=0 mirror=/root/.cache/muse4ai-mw/desktop 07/12 01:45:54 UTC
+[2m Test Files [22m [1m[32m80 passed[39m[22m[2m | [22m[33m3 skipped[39m[90m (83)[39m
+[2m      Tests [22m [1m[32m1228 passed[39m[22m[2m | [22m[33m6 skipped[39m[90m (1234)[39m
+[2m   Duration [22m 103.13s[2m (tests 93%, import 4%, transform 2%, setup 1%)[22m
+vitest exit 0 · tsc exit 0 · 07/12 01:47:41 UTC
+tsc: 0 lines

@@ -1,0 +1,162 @@
+{
+ "phases": [
+  "docs-mcp",
+  "docs-rest",
+  "docs-guide"
+ ],
+ "passed": 30,
+ "failed": 0,
+ "rate_waits": 0,
+ "checks": [
+  {
+   "check": "setup [docs-mcp]: 2 accounts of the fake Muse are ready, the agent API answers, three keys exist",
+   "ok": true,
+   "note": "accounts=True api=True"
+  },
+  {
+   "check": "DOC-02 MCP: the example employee “Scriptwriter” exists with the handle the examples use",
+   "ok": true,
+   "note": "HTTP 201 {\"employee\":{\"id\":\"em_98b34059-588d-404f-a8d4-5f47d4cb1ec0\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\",\"description\":\"Writes scripts for short videos\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:13:24.565Z\",\"created_at\":\"2026-12-07T00:13:24.561Z\",\"updated_at\":\"2026-12-07T00:13:24.565Z\",\"versi"
+  },
+  {
+   "check": "DOC-02 MCP: the skill's examples are employee_list, task_create ×2, task_wait, task_reply, task_get",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "DOC-02 MCP: a “Create and cancel” key is offered every tool the examples use",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "DOC-02 MCP: every example, sent as written, is accepted",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "DOC-02 MCP: “List the employees” answers the employee by its handle, without naming its account",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "DOC-02 MCP: “Give a task” answers V-0001 on a fresh app",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "DOC-02 MCP: “Send it again unchanged” gives the same task and replayed: true",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "DOC-02 MCP: “Wait for the answer” returns the finished task with Muse's answer",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "DOC-02 MCP: “Continue the same task and wait in one call” answers the follow-up as turn 2",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "DOC-02 MCP: “Read the whole task” shows both turns",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "docs over MCP: the SDK run reported its checks and ended cleanly",
+   "ok": true,
+   "note": "exit 0, 9 checks, stderr: "
+  },
+  {
+   "check": "DOC-02 MCP: given twice with one request id and followed up once, Muse got each message exactly once",
+   "ok": true,
+   "note": "['Write three opening lines for the launch video.', 'Make the second line shorter.']"
+  },
+  {
+   "check": "setup [docs-rest]: 2 accounts of the fake Muse are ready, the agent API answers, three keys exist",
+   "ok": true,
+   "note": "accounts=True api=True"
+  },
+  {
+   "check": "DOC-02 REST: the example employee “Scriptwriter” exists with the handle the examples use",
+   "ok": true,
+   "note": "HTTP 201 {\"employee\":{\"id\":\"em_f60b550b-72c6-4f6c-9c5e-fe30cbd60cd5\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\",\"description\":\"Writes scripts for short videos\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:13:38.967Z\",\"created_at\":\"2026-12-07T00:13:38.963Z\",\"updated_at\":\"2026-12-07T00:13:38.967Z\",\"versi"
+  },
+  {
+   "check": "DOC-02 REST: the skill's REST examples are list, give, wait, continue, read",
+   "ok": true,
+   "note": "['GET /v1/employees', 'POST /v1/tasks', 'GET /v1/tasks/V-0001/wait?timeout=50', 'POST /v1/tasks/V-0001/messages', 'GET /v1/tasks/V-0001']"
+  },
+  {
+   "check": "DOC-02 REST: every example carries the documented address and the placeholder key, nothing else to change",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "DOC-02 REST: “List the employees” answers 200 with the employee by handle and no account name",
+   "ok": true,
+   "note": "HTTP 200 {\"employees\":[{\"id\":\"em_f60b550b-72c6-4f6c-9c5e-fe30cbd60cd5\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\",\"description\":\"Writes scripts for short videos\",\"avatar\":0,\"status\":\"idle\",\"label\":\"Rảnh\",\"has_account\":true,\"open_tasks\":0,\"running_tasks\":0,\"current_task\":null,\"last_backup_at\":\"2026-12-07T00:13:38.967Z\",\"created_at\":\"2026-12-07T00:13:38.963Z\",\"updated_at\":\"2026-12-07T00:13:38.967Z\",\"ver"
+  },
+  {
+   "check": "DOC-02 REST: “Give a task” answers 201 and V-0001",
+   "ok": true,
+   "note": "HTTP 201 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_f60b550b-72c6-4f6c-9c5e-fe30cbd60cd5\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\"},\"title\":\"Write three opening lines for the launch video.\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:13:38.979Z\",\"updated_at\":\"2026-12-07T00:13:38.979Z\",\"starte"
+  },
+  {
+   "check": "DOC-02 REST: the same request again answers 200, Idempotent-Replayed: true and the same task",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_f60b550b-72c6-4f6c-9c5e-fe30cbd60cd5\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\"},\"title\":\"Write three opening lines for the launch video.\",\"status\":\"running\",\"label\":\"Đang làm\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:13:38.979Z\",\"updated_at\":\"2026-12-07T00:13:38.985Z\",\"started_"
+  },
+  {
+   "check": "DOC-02 REST: “Wait for the answer” answers 200 with the finished task and Muse's answer",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_f60b550b-72c6-4f6c-9c5e-fe30cbd60cd5\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\"},\"title\":\"Write three opening lines for the launch video.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:13:38.979Z\",\"updated_at\":\"2026-12-07T00:13:42.524Z\",\"started_at\":\"2026-"
+  },
+  {
+   "check": "DOC-02 REST: “Continue the same task” answers 200 and the follow-up is answered as turn 2",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_f60b550b-72c6-4f6c-9c5e-fe30cbd60cd5\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\"},\"title\":\"Write three opening lines for the launch video.\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":2,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:13:38.979Z\",\"updated_at\":\"2026-12-07T00:13:42.530Z\",\"starte / HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_f60b550b-72c6-4f6c-9c5e-fe30cbd60cd5\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\"},\"title\":\"Write three opening lines for the launch video.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":2,\"given_by\":\"E2E agent\",\"ac"
+  },
+  {
+   "check": "DOC-02 REST: “Read the whole task” answers 200 with both turns",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_f60b550b-72c6-4f6c-9c5e-fe30cbd60cd5\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\"},\"title\":\"Write three opening lines for the launch video.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":2,\"given_by\":\"E2E agent\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:13:38.979Z\",\"updated_at\":\"2026-12-07T00:13:46.528Z\",\"started_at\":\"2026-"
+  },
+  {
+   "check": "DOC-02 REST: a “View status” key is told which permission the call needs (403 insufficient_scope) — the skill's error table",
+   "ok": true,
+   "note": "HTTP 403 {\"type\":\"https://musestudio.local/errors/insufficient_scope\",\"title\":\"Insufficient scope\",\"status\":403,\"detail\":\"Khoá này chỉ có quyền xem — tạo khoá “Tạo và huỷ” để gửi lượt\",\"code\":\"insufficient_scope\",\"request_id\":\"a69f02a7bed7\"}"
+  },
+  {
+   "check": "DOC-02 REST: another key reading this task gets 404, as for a code that does not exist",
+   "ok": true,
+   "note": "HTTP 404 {\"type\":\"https://musestudio.local/errors/not_found\",\"title\":\"Not found\",\"status\":404,\"detail\":\"Không tìm thấy việc này\",\"code\":\"not_found\",\"request_id\":\"ea3803424165\"}"
+  },
+  {
+   "check": "setup [docs-guide]: 2 accounts of the fake Muse are ready, the agent API answers, three keys exist",
+   "ok": true,
+   "note": "accounts=True api=True"
+  },
+  {
+   "check": "DOC-02 guide: the guide's article “employee-api” has the two REST examples (give, wait)",
+   "ok": true,
+   "note": "['POST /v1/tasks', 'GET /v1/tasks/V-0001/wait?timeout=50']"
+  },
+  {
+   "check": "DOC-02 guide: “give a task”, sent as written, answers 201, V-0001 and the employee's handle",
+   "ok": true,
+   "note": "HTTP 201 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_164a04d6-714a-47a6-ac05-9c12d27c060c\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\"},\"title\":\"Write three opening lines for the launch video.\",\"status\":\"queued\",\"label\":\"Chờ lượt\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:13:52.907Z\",\"updated_at\":\"2026-12-07T00:13:52.907Z\",\"starte"
+  },
+  {
+   "check": "DOC-02 guide: sent again it answers the same task with Idempotent-Replayed: true",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_164a04d6-714a-47a6-ac05-9c12d27c060c\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\"},\"title\":\"Write three opening lines for the launch video.\",\"status\":\"running\",\"label\":\"Đang làm\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"cancel\"],\"created_at\":\"2026-12-07T00:13:52.907Z\",\"updated_at\":\"2026-12-07T00:13:52.913Z\",\"started_"
+  },
+  {
+   "check": "DOC-02 guide: “wait”, sent as written, answers the finished task with Muse's answer",
+   "ok": true,
+   "note": "HTTP 200 {\"task\":{\"id\":\"V-0001\",\"employee\":{\"id\":\"em_164a04d6-714a-47a6-ac05-9c12d27c060c\",\"handle\":\"scriptwriter\",\"name\":\"Scriptwriter\"},\"title\":\"Write three opening lines for the launch video.\",\"status\":\"done\",\"label\":\"Xong\",\"note\":null,\"error\":null,\"turn_count\":1,\"given_by\":\"E2E agent\",\"actions\":[\"reply\"],\"created_at\":\"2026-12-07T00:13:52.907Z\",\"updated_at\":\"2026-12-07T00:13:56.453Z\",\"started_at\":\"2026-"
+  }
+ ]
+}

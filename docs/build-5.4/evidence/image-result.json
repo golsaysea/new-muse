@@ -1,0 +1,71 @@
+{
+  "case": "image",
+  "state": "completed",
+  "path": "http",
+  "conversation_id": "mc_d65f79c5-4c26-4ccb-95b9-cdb6ff327ecc",
+  "result": null,
+  "error": null,
+  "files": [
+    {
+      "file": "image-0.webp",
+      "bytes": 387590,
+      "sha256": "7948606116894572cf70d62893dde1deb171fbc8a86d80a981d79c43286daa22",
+      "probe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "webp",
+            "codec_long_name": "WebP",
+            "codec_type": "video",
+            "codec_tag_string": "[0][0][0][0]",
+            "codec_tag": "0x0000",
+            "width": 1792,
+            "height": 1344,
+            "coded_width": 1792,
+            "coded_height": 1344,
+            "has_b_frames": 0,
+            "pix_fmt": "yuv420p",
+            "level": -99,
+            "color_range": "tv",
+            "color_space": "bt470bg",
+            "r_frame_rate": "25/1",
+            "avg_frame_rate": "25/1",
+            "time_base": "1/25",
+            "disposition": {
+              "default": 0,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            }
+          }
+        ],
+        "format": {
+          "filename": "/mnt/documents/.lovable/muse2-run/image-0.webp",
+          "nb_streams": 1,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "webp_pipe",
+          "format_long_name": "piped webp sequence",
+          "size": "387590",
+          "probe_score": 99
+        }
+      },
+      "decode_ok": true
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+
+> muse4ai@2.1.0-beta.4 test
+> vitest run --maxWorkers=2 test/release-published.test.ts test/oauth-chromium-real.test.ts test/domain-caddy-real.test.ts
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/dev-server/desktop[39m
+
+[90mstdout[2m | test/oauth-chromium-real.test.ts[2m > [22m[2mAC-OAU-01 — real Chromium on the consent page[2m > [22m[2mthe old header reproduces 403 origin_forbidden; the served header ends at the app's redirect with a code
+[22m[39mlegacy {"origin":"null","final":"http://127.0.0.1:41295/oauth/authorize","console":["Failed to load resource: the server responded with a status of 403 (Forbidden)"]} {"status":403,"code":"origin_forbidden"}
+
+ [32m✓[39m test/domain-caddy-real.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 7221[2mms[22m[39m
+   [32m✓[39m real Caddy 2.11.7 in front of the API (I-caddy) [2m(1)[22m
+     [33m[2m✓[22m[39m serves only /v1 + /mcp, overwrites a spoofed marker, logs via domain, stops ≤ 3 s, leftovers handled by PID + path[33m 4504[2mms[22m[39m
+   [32m✓[39m real release archives (B27) [2m(1)[22m
+     [33m[2m✓[22m[39m our extractor gets exactly the pinned executables out of the official ZIP and tar.gz[33m 2714[2mms[22m[39m
+[90mstdout[2m | test/oauth-chromium-real.test.ts[2m > [22m[2mAC-OAU-01 — real Chromium on the consent page[2m > [22m[2mthe old header reproduces 403 origin_forbidden; the served header ends at the app's redirect with a code
+[22m[39mfixed {"origin":"http://127.0.0.1:41295","final":"http://127.0.0.1:45419/cb?code=…&state=fixed","console":[]} {"status":200,"code":null}
+
+ [32m✓[39m test/oauth-chromium-real.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 8137[2mms[22m[39m
+   [32m✓[39m AC-OAU-01 — real Chromium on the consent page [2m(1)[22m
+     [33m[2m✓[22m[39m the old header reproduces 403 origin_forbidden; the served header ends at the app's redirect with a code[33m 8116[2mms[22m[39m
+[90mstdout[2m | test/release-published.test.ts[2m > [22m[2mAC-REL-03 the live website (RELEASE_MANIFEST_URL)[2m > [22m[2mannounces a release whose installer downloads with the stated size and SHA-256
+[22m[39m{"ok":true,"version":"2.1.0-beta.4","offered":true,"url":"https://muse4ai.andrewbabo.com/__l5e/assets-v1/f6d2bf11-62d6-4ebe-ac77-518e7770d8c8/muse4ai-setup-win-x64.exe","bytes":176240355,"sha256":"35DBEDEA0348BD9932027436D29D54DA0096B059BCD06FDCFD938A64D9B19C28"}
+
+ [32m✓[39m test/release-published.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 5360[2mms[22m[39m
+   [32m✓[39m AC-REL-03 the live website (RELEASE_MANIFEST_URL) [2m(1)[22m
+     [33m[2m✓[22m[39m announces a release whose installer downloads with the stated size and SHA-256[33m 5300[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m11 passed[39m[22m[90m (11)[39m
+[2m   Start at [22m 15:42:13
+[2m   Duration [22m 15.83s[2m (tests 78%, transform 18%, import 3%, setup 1%)[22m
+

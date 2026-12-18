@@ -1,0 +1,121 @@
+#!/bin/sh
+# New-muse for Linux: starts the app that sits beside this file (new-muse-app). Before it does, it checks the things
+# without which Chromium only ends with an error of its own, and says in plain words what to do. Everything after
+# the name goes to the app unchanged (--hidden, --quit, --no-sandbox, --password-store=…).
+# The command line for terminals and agents is another file: bin/new-muse.
+dir_of() {
+  case $1 in
+    /*/*) printf '%s\n' "${1%/*}" ;;
+    /*) printf '/\n' ;;
+    */*) printf '%s\n' "${1%/*}" ;;
+    *) printf '.\n' ;;
+  esac
+}
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self") || break
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dir_of "$self")/$target ;;
+  esac
+done
+here=$(CDPATH= cd -- "$(dir_of "$self")" && pwd -P) || exit 1
+app=$here/new-muse-app
+proc=${NEW_MUSE_PROC:-/proc}
+
+say() { printf '%s\n' "$@" >&2; }
+
+case ${1-} in
+  --version | -v) exec "$here/resources/cli/new-muse" --version ;;
+  --help | -h)
+    cat <<HELP
+New-muse (Linux, experimental) - starts the desktop app.
+
+  ./new-muse                 open the app
+  ./new-muse --hidden        start without showing the window (it stays in the tray)
+  ./new-muse --quit          ask the running app to quit
+  ./new-muse --version       the version of this build
+
+On a server without a screen:   xvfb-run -a ./new-muse
+Signing in to Muse needs a real screen: a desktop session, or VNC to the virtual one.
+
+Chromium options pass through, for example:
+  --no-sandbox               run web pages without the sandbox (needed as root; not recommended)
+  --password-store=basic     never use the desktop key store (secrets are then kept unencrypted)
+
+The command line for terminals and agents is bin/new-muse (try: bin/new-muse --help).
+Data lives outside this folder, in \${XDG_CONFIG_HOME:-~/.config}/New-muse.
+HELP
+    exit 0
+    ;;
+esac
+
+if [ ! -x "$app" ]; then
+  say "new-muse: $app is missing or not executable - extract the whole archive again."
+  exit 1
+fi
+
+if [ -z "${DISPLAY-}" ] && [ -z "${WAYLAND_DISPLAY-}" ]; then
+  say "new-muse: there is no screen in this session (DISPLAY is not set)." \
+    "  On a server, start it on a virtual screen:  xvfb-run -a \"$here/new-muse\"" \
+    "  Signing in to Muse needs a real screen: a desktop session, or VNC to the virtual one."
+  exit 1
+fi
+
+no_sandbox=0
+for a in "$@"; do
+  [ "$a" = "--no-sandbox" ] && no_sandbox=1
+done
+
+if [ "$no_sandbox" = 0 ]; then
+  if [ "$(id -u)" = 0 ]; then
+    say "new-muse: started as root. Chromium does not run as root with its sandbox." \
+      "  Best: start New-muse as a normal user." \
+      "  Or accept that web pages run without the sandbox:  \"$here/new-muse\" --no-sandbox"
+    exit 1
+  fi
+  # The sandbox needs either the setuid helper (owned by root, mode 4755) or user namespaces for ordinary users.
+  helper=$here/chrome-sandbox
+  setuid_ok=0
+  if [ -u "$helper" ] && [ "$(stat -c %u "$helper" 2>/dev/null)" = 0 ]; then setuid_ok=1; fi
+  userns_off=0
+  read_num() { [ -r "$1" ] && cat "$1" 2>/dev/null || printf '%s\n' "$2"; }
+  [ "$(read_num "$proc/sys/kernel/unprivileged_userns_clone" 1)" = 0 ] && userns_off=1
+  [ "$(read_num "$proc/sys/user/max_user_namespaces" 1)" = 0 ] && userns_off=1
+  [ "$(read_num "$proc/sys/kernel/apparmor_restrict_unprivileged_userns" 0)" = 1 ] && userns_off=1
+  # Those settings do not tell everything: a container (Docker, LXC) or a security profile refuses user namespaces
+  # without changing any of them. So ask the kernel the way Chromium will: a new user namespace with this user
+  # mapped inside it (where the tool to ask with exists).
+  if [ "$userns_off" = 0 ] && command -v unshare >/dev/null 2>&1; then
+    unshare -Ur true >/dev/null 2>&1 || userns_off=1
+  fi
+  if [ "$userns_off" = 1 ]; then
+    # Without user namespaces Chromium starts its helper by the helper's path, split at every space: from a folder
+    # like "/home/me/My Apps/…" it runs "/home/me/My" and ends with a trap.
+    spaced=0
+    case $here in *" "*) spaced=1 ;; esac
+    if [ "$setuid_ok" = 0 ]; then
+      say "new-muse: this system does not let ordinary programs use Chromium's sandbox (user namespaces are restricted:" \
+        "  Ubuntu 24.04 and later do that, and so do most containers)."
+      if [ "$spaced" = 1 ]; then
+        say "  First move this folder to a path without spaces (for example ~/New-muse): Chromium cannot start its" \
+          "  sandbox helper from  $here" \
+          "  Then, from the new place, fix it once (asks for your password):  ./install.sh --sandbox"
+      else
+        say "  Fix it once (asks for your password):  \"$here/install.sh\" --sandbox" \
+          "  which runs:  sudo chown root:root \"$helper\" && sudo chmod 4755 \"$helper\""
+      fi
+      say "  Or accept that web pages run without the sandbox:  \"$here/new-muse\" --no-sandbox"
+      exit 1
+    fi
+    if [ "$spaced" = 1 ]; then
+      say "new-muse: the sandbox helper is set up, but Chromium cannot start it from a folder whose path has a space in it:" \
+        "  $here" \
+        "  Move the New-muse folder to a path without spaces (for example ~/New-muse) and run its ./install.sh again." \
+        "  Or accept that web pages run without the sandbox:  \"$here/new-muse\" --no-sandbox"
+      exit 1
+    fi
+  fi
+fi
+
+exec "$app" "$@"

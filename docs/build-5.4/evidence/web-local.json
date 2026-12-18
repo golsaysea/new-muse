@@ -1,0 +1,5 @@
+{
+  "base": "http://localhost:8080",
+  "checks": 8,
+  "errors": []
+}

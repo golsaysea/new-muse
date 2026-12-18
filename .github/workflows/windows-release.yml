@@ -1,0 +1,236 @@
+name: Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/windows-release.yml'
+    tags:
+      - 'v*'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/windows-release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-exe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Check release version
+        run: |
+          node --input-type=module -e "import { assertReleaseTag } from './scripts/release-policy.mjs'; import fs from 'node:fs'; assertReleaseTag(process.env.GITHUB_REF, JSON.parse(fs.readFileSync('package.json')).version);"
+      - name: Install desktop dependencies
+        run: npm ci
+      - name: Test desktop rules
+        run: npm test
+      - name: Check desktop types
+        run: npm run typecheck
+      - name: Install Inno Setup compiler
+        run: |
+          # The runner image usually ships Inno Setup 6; install the current package only when it is missing.
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+      - name: Build ZIP and EXE installer
+        run: npm run package:setup
+      - name: Smoke test Chinese and Japanese installation
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $setup = (Get-Item "release/New-muse-$version-Setup-win-x64.exe").FullName
+          foreach ($lang in 'zh', 'ja') {
+            $lab = Join-Path $env:RUNNER_TEMP "locale-$lang"
+            $env:NEW_MUSE_TEST = '1'
+            $env:NEW_MUSE_DATA = Join-Path $lab 'data'
+            $root = Join-Path $lab 'app'
+            $process = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=$lang /INSTALLROOT=`"$root`"" -PassThru -Wait
+            if ($process.ExitCode -ne 0) { throw "Locale $lang installation failed: $($process.ExitCode)" }
+            $localeFile = Join-Path $env:NEW_MUSE_DATA 'roaming/ui-locale'
+            if ((Get-Content $localeFile).Trim() -ne $lang) { throw "First language is not $lang" }
+            $sentinel = Join-Path $env:NEW_MUSE_DATA 'roaming/preserve.txt'
+            Set-Content $sentinel 'keep-local-data'
+            # An update with a different setup language must preserve the app's saved choice and data.
+            $process = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=en /INSTALLROOT=`"$root`"" -PassThru -Wait
+            if ($process.ExitCode -ne 0 -or (Get-Content $localeFile).Trim() -ne $lang -or (Get-Content $sentinel).Trim() -ne 'keep-local-data') { throw "Locale $lang reinstall changed data or language" }
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools/uninstall.ps1') -InstallRoot $root -LabData $env:NEW_MUSE_DATA -Lang $lang
+            if ($LASTEXITCODE -ne 0 -or (Get-Content $sentinel).Trim() -ne 'keep-local-data') { throw "Locale $lang uninstall changed data" }
+            Write-Host "PASS $lang install, reinstall, language and data preservation, uninstall"
+          }
+          Remove-Item Env:NEW_MUSE_TEST
+          Remove-Item Env:NEW_MUSE_DATA
+      - name: Smoke test installation and data preservation
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $setup = Get-Item "release/New-muse-$version-Setup-win-x64.exe"
+          $log = Join-Path $env:RUNNER_TEMP 'setup.log'
+          $process = Start-Process $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$log`"" -PassThru -Wait
+          if ($process.ExitCode -ne 0) { Get-Content $log -Tail 30; throw "EXE installer failed: $($process.ExitCode)" }
+          $root = Join-Path $env:LOCALAPPDATA 'Programs/New-muse'
+          if (-not (Test-Path "$root/app-$version/New-muse.exe")) { throw 'Installed app missing' }
+          if ((Get-Content "$root/current.txt").Trim() -ne $version) { throw 'Wrong installed version' }
+          if (-not (Test-Path (Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/New-muse.lnk'))) { throw 'Start Menu shortcut missing' }
+          # Build 4.0: the new-muse command line, started the way a terminal starts it (cmd.exe → the app's own runtime).
+          $cliRoot = Join-Path $env:LOCALAPPDATA 'Programs\New-muse'
+          $cliBin = Join-Path $cliRoot 'bin'
+          $cli = Join-Path $cliBin 'new-muse.cmd'
+          $cliApp = Join-Path $cliRoot "app-$version"
+          function Get-CliPathCount { @([string](Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames') -split ';' | Where-Object { $_.TrimEnd('\') -ieq $cliBin }).Count }
+          if (-not (Test-Path $cli)) { throw 'new-muse launcher missing' }
+          foreach ($f in 'new-muse.mjs', 'new-muse.cmd', 'new-muse') { if (-not (Test-Path (Join-Path $cliApp "resources\cli\$f"))) { throw "Packaged command line misses $f" } }
+          if ((Get-CliPathCount) -ne 1) { throw 'new-muse is not on the user PATH exactly once' }
+          $said = (& $cli --version) | Out-String
+          if ($LASTEXITCODE -ne 0 -or $said.Trim() -ne $version) { throw "new-muse --version said '$($said.Trim())' (exit $LASTEXITCODE)" }
+          $env:NEW_MUSE_CONFIG = Join-Path $env:RUNNER_TEMP 'new-muse-ci\config.json'
+          $env:NEW_MUSE_URL = 'http://127.0.0.1:9'
+          $env:NEW_MUSE_LANG = 'en'
+          & $cli status 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 1) { throw "new-muse without a key: exit $LASTEXITCODE, expected 1" }
+          $ciKey = 'msk_CIONLY00_' + ('A' * 43)
+          $saved = ($ciKey | & $cli login --no-check 2>&1) | Out-String
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $env:NEW_MUSE_CONFIG)) { throw "new-muse login did not save (exit $LASTEXITCODE): $saved" }
+          if ($saved.Contains($ciKey)) { throw 'new-muse login printed the key' }
+          $down = (& $cli status --json 2>$null) | Out-String
+          if ($LASTEXITCODE -ne 2 -or ($down | ConvertFrom-Json).error.code -ne 'unreachable') { throw "new-muse against a closed port: exit $LASTEXITCODE, $down" }
+          & $cli bogus 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 1) { throw "new-muse bogus: exit $LASTEXITCODE, expected 1" }
+          # A command still running from the install folder (here: waiting on a port that never answers) must not
+          # count as the app being open, nor block the reinstall below: the installer ends it.
+          $silent = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+          $silent.Start()
+          $env:ELECTRON_RUN_AS_NODE = '1'
+          $waiting = Start-Process -FilePath (Join-Path $cliApp 'New-muse.exe') -ArgumentList "`"$(Join-Path $cliApp 'resources\cli\new-muse.mjs')`" employees --url http://127.0.0.1:$($silent.LocalEndpoint.Port)" -PassThru -WindowStyle Hidden
+          Remove-Item Env:ELECTRON_RUN_AS_NODE
+          Start-Sleep -Seconds 3
+          if ($waiting.HasExited) { throw "The waiting new-muse ended early (exit $($waiting.ExitCode))" }
+          # Same-version reinstall exercises replacement and retains user data.
+          $dataDir = Join-Path $env:APPDATA 'New-muse'
+          New-Item $dataDir -ItemType Directory -Force | Out-Null
+          $sentinel = Join-Path $dataDir 'ci-preservation.txt'
+          Set-Content $sentinel 'preserve-ci-data'
+          $process = Start-Process $setup.FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw 'EXE reinstall failed' }
+          if ((Get-Content $sentinel).Trim() -ne 'preserve-ci-data') { throw 'Reinstall changed data' }
+          if (-not $waiting.WaitForExit(5000)) { throw 'The reinstall left the running new-muse command alone' }
+          $silent.Stop()
+          if ((Get-CliPathCount) -ne 1) { throw 'Reinstall duplicated the PATH entry' }
+          $said = (& $cli --version) | Out-String
+          if ($LASTEXITCODE -ne 0 -or $said.Trim() -ne $version) { throw 'new-muse broke after the reinstall' }
+          # The existing uninstall path must leave data intact.
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File release/stage/uninstall.ps1
+          if ($LASTEXITCODE -ne 0 -or (Test-Path "$root/app-$version/New-muse.exe")) { throw 'Uninstall failed' }
+          if ((Get-CliPathCount) -ne 0) { throw 'Uninstall left new-muse on the user PATH' }
+          if (Test-Path $cli) { throw 'Uninstall left the new-muse launcher' }
+          if ((Get-Content $sentinel).Trim() -ne 'preserve-ci-data') { throw 'Uninstall changed data' }
+      - name: Upload downloadable installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: New-muse-Windows-${{ github.run_number }}
+          path: |
+            desktop/release/*-Setup-win-x64.exe
+            desktop/release/*.zip
+            desktop/release/*.sha256.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  linux:
+    # Build 4.0 AC-LNX-01/02: the Linux archive is built and started on Ubuntu on every push, like the Windows installer.
+    name: Linux tar.gz
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Check release version
+        run: |
+          node --input-type=module -e "import { assertReleaseTag } from './scripts/release-policy.mjs'; import fs from 'node:fs'; assertReleaseTag(process.env.GITHUB_REF, JSON.parse(fs.readFileSync('package.json')).version);"
+      - name: Install desktop dependencies
+        run: npm ci
+      - name: Build the Linux archive
+        run: npm run package:linux
+      - name: Ubuntu 24.04 root folder holding only the packages the read-me names
+        # No Node.js and no Python inside: a library the read-me forgot, or a command that needs Node, fails here.
+        run: sudo sh e2e/ubuntu-rootfs.sh
+      - name: Python Playwright (looks at the app's window from outside the root folder)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/e2e-venv"
+          "$RUNNER_TEMP/e2e-venv/bin/pip" install --quiet playwright
+      - name: Smoke test as root (the launcher has to ask for --no-sandbox)
+        run: |
+          sudo env RUN_IN="sh $PWD/e2e/in-rootfs.sh" OUT="$RUNNER_TEMP/linux-e2e/root" "$RUNNER_TEMP/e2e-venv/bin/python" e2e/linux_package_e2e.py
+      - name: Smoke test as an ordinary user (Chromium's sandbox stays on)
+        run: |
+          sudo env UB_USER=1000:1000 APP_UID=1000 RUN_IN="sh $PWD/e2e/in-rootfs.sh" OUT="$RUNNER_TEMP/linux-e2e/user" "$RUNNER_TEMP/e2e-venv/bin/python" e2e/linux_package_e2e.py
+      - name: Keep what the smoke tests saw
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: New-muse-Linux-smoke-${{ github.run_number }}
+          path: ${{ runner.temp }}/linux-e2e
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the Linux archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: New-muse-Linux-${{ github.run_number }}
+          path: |
+            desktop/release/*-linux-x64.tar.gz
+            desktop/release/*-linux-x64.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: [package, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: New-muse-Windows-${{ github.run_number }}
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: New-muse-Linux-${{ github.run_number }}
+          path: release
+      - name: Create draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" release/* --verify-tag --draft --title "New-muse $RELEASE_TAG" --notes "New-muse Holiday Edition — Windows x64: EXE installer, fallback ZIP and SHA-256 checksums. Unsigned; preserves local data. Linux x64 (experimental): tar.gz with its .sha256."

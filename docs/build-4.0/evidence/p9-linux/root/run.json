@@ -1,0 +1,330 @@
+{
+  "version": "2.0.0-beta.35",
+  "archive": "Muse4AI-2.0.0-beta.35-linux-x64.tar.gz",
+  "sha256": "5f41769eb56cd27efd70d2c0c3a1b1b2ac12d2a301ba511db2faaa29f49c971a",
+  "uname": "Linux sandbox 6.12.119 #1 SMP PREEMPT_DYNAMIC 2024-01-01 00:00:00 UTC x86_64",
+  "userland": "Ubuntu 24.04.5 LTS",
+  "run_in": "sh /dev-server/desktop/e2e/in-rootfs.sh",
+  "app_uid": 0,
+  "phases": "all",
+  "seconds": 21.6,
+  "passed": 63,
+  "failed": 0,
+  "results": [
+    {
+      "check": "LNX-01 archive: release/Muse4AI-2.0.0-beta.35-linux-x64.tar.gz and its .sha256 exist",
+      "ok": true,
+      "note": "run npm run package:linux first"
+    },
+    {
+      "check": "LNX-01 archive: the .sha256 file is `<digest>  <file name>` of this archive",
+      "ok": true,
+      "note": "5f41769eb56cd27efd70d2c0c3a1b1b2ac12d2a301ba511db2faaa29f49c971a  Muse4AI-2.0.0-beta.35-linux-x64.tar.gz\n"
+    },
+    {
+      "check": "LNX-01 archive: sha256sum -c accepts it",
+      "ok": true,
+      "note": "Muse4AI-2.0.0-beta.35-linux-x64.tar.gz: OK\n"
+    },
+    {
+      "check": "LNX-01 archive: one top folder named like the archive",
+      "ok": true,
+      "note": "['Muse4AI-2.0.0-beta.35-linux-x64']"
+    },
+    {
+      "check": "LNX-01 archive: entries belong to root (not the build machine's user)",
+      "ok": true,
+      "note": "[]"
+    },
+    {
+      "check": "LNX-01 archive: bin/muse4ai is a link to ../resources/cli/muse4ai",
+      "ok": true,
+      "note": "../resources/cli/muse4ai"
+    },
+    {
+      "check": "LNX-01 archive: no path leaves the top folder",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 archive: tar -xzf extracts it",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 archive: launcher, app, scripts and the command line are executable",
+      "ok": true,
+      "note": "[]"
+    },
+    {
+      "check": "LNX-01 archive: README.txt, HUONG-DAN.txt, app.asar, icon and muse4ai.mjs are inside",
+      "ok": true,
+      "note": "[]"
+    },
+    {
+      "check": "LNX-03 archive: both read-me files say the Linux build is experimental, sign-in needs a screen, and what happens without a key store",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 launcher: without a screen it ends with exit 1 and names xvfb-run and VNC",
+      "ok": true,
+      "note": "rc=1 muse4ai: there is no screen in this session (DISPLAY is not set).\n  On a server, start it on a virtual screen:  xvfb-run -a \"/tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/muse4ai\"\n  Signing in to Muse needs a real screen: a desktop session, or VNC to the virtual one.\n"
+    },
+    {
+      "check": "LNX-01 launcher: as root without --no-sandbox it ends with exit 1 and says why",
+      "ok": true,
+      "note": "rc=1 muse4ai: started as root. Chromium does not run as root with its sandbox.\n  Best: start Muse4AI as a normal user.\n  Or accept that web pages run without the sandbox:  \"/tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/muse4ai\" --no-sandbox\n"
+    },
+    {
+      "check": "LNX-03 launcher: --help says experimental and that signing in to Muse needs a real screen",
+      "ok": true,
+      "note": "Muse4AI (Linux, experimental) - starts the desktop app.\n\n  ./muse4ai                 open the app\n  ./muse4ai --hidden        start without showing the window (it stays in the tray)\n  ./muse4ai --quit"
+    },
+    {
+      "check": "LNX-02 launcher: ./muse4ai --version prints 2.0.0-beta.35 with no Node.js on the PATH",
+      "ok": true,
+      "note": "rc=0 2.0.0-beta.35\n "
+    },
+    {
+      "check": "LNX-02 launcher: bin/muse4ai --version prints 2.0.0-beta.35 with no Node.js on the PATH",
+      "ok": true,
+      "note": "rc=0 2.0.0-beta.35\n "
+    },
+    {
+      "check": "LNX-02 launcher: bin/muse4ai --help lists the commands (assign, swap, sync)",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 install.sh: exit 0",
+      "ok": true,
+      "note": "ir/Muse4AI-2.0.0-beta.35-linux-x64/bin/muse4ai\n  /tmp/e2e-linux/run/home-install/.local/bin is not on your PATH yet: add  export PATH=\"$HOME/.local/bin:$PATH\"  to your shell profile.\n\nStart Muse4AI from the application menu, or run: /tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/muse4ai\n"
+    },
+    {
+      "check": "LNX-01 install.sh: the menu entry starts this copy's launcher (path with a space quoted)",
+      "ok": true,
+      "note": "[Desktop Entry]\nType=Application\nName=Muse4AI\nGenericName=AI agent bridge\nComment=AI agent bridge - works with Muse\nExec=\"/tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/muse4ai\"\nIcon=/tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/resources/icon.png\nTerminal=false\nCategories=Graphics;Utility;\nStartupWMClass=muse4ai\nStartupNotify=true\n"
+    },
+    {
+      "check": "LNX-01 install.sh: ~/.local/bin/muse4ai points at this copy's command line",
+      "ok": true,
+      "note": "/tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/bin/muse4ai"
+    },
+    {
+      "check": "LNX-02 install.sh: the installed `muse4ai` command runs (no Node.js on the PATH)",
+      "ok": true,
+      "note": "rc=0 "
+    },
+    {
+      "check": "LNX-01 install.sh: running it again changes nothing and still succeeds",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 uninstall.sh: exit 0; the menu entry, the command and the autostart entry of this copy are gone",
+      "ok": true,
+      "note": "run/home-install/.local/bin/muse4ai\n\nYour data is kept in /tmp/e2e-linux/run/home-install/.config/MuseStudio\nQuit Muse4AI if it is running (/tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/muse4ai --quit), then delete this folder: /tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64\n"
+    },
+    {
+      "check": "LNX-01 uninstall.sh: the app folder itself is left for the user to delete",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 uninstall.sh: another copy's menu entry and a file of the user's are left alone",
+      "ok": true,
+      "note": "belongs to another copy of Muse4AI)\n\nYour data is kept in /tmp/e2e-linux/run/home-install/.config/MuseStudio\nQuit Muse4AI if it is running (/tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/muse4ai --quit), then delete this folder: /tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64\n"
+    },
+    {
+      "check": "LNX-01 real: ./muse4ai on a virtual screen opens the app's window",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 real: the window knows it runs on Linux",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 real: as root with --no-sandbox the pages run without Chromium's sandbox (what the launcher warned about)",
+      "ok": true,
+      "note": "0"
+    },
+    {
+      "check": "LNX-01 real: the app reports version 2.0.0-beta.35",
+      "ok": true,
+      "note": "2.0.0-beta.35"
+    },
+    {
+      "check": "LNX-01 real: GET /v1/health answers 200",
+      "ok": true,
+      "note": "200 {'ok': True, 'service': 'muse4ai', 'instance': '6c7da0527fcb121e8ffdf9d3'}"
+    },
+    {
+      "check": "LNX-01 real: a call without a key is refused (401)",
+      "ok": true,
+      "note": "401 {'type': 'https://musestudio.local/errors/invalid_api_key', 'title': 'Invalid API key', 'status': 401, 'detail': 'Thiếu khoá API — gửi header Authorization: Bearer msk_…', 'code': 'invalid_api_key', 'request_id': '8e79e4edaba5'}"
+    },
+    {
+      "check": "LNX-01 real: data lives in ~/.config/MuseStudio, outside the app folder",
+      "ok": true,
+      "note": "/tmp/e2e-linux/run/home-real/.config/MuseStudio"
+    },
+    {
+      "check": "LNX-03 real: the data folder is for this user alone (0700)",
+      "ok": true,
+      "note": "0o700"
+    },
+    {
+      "check": "LNX-03 real: on a machine without a key store the app says its secrets are not encrypted",
+      "ok": true,
+      "note": "{'level': 'plain', 'backend': 'basic_text', 'unreadable': 0}"
+    },
+    {
+      "check": "LNX-03 real: the vault file is readable by this user alone (0600)",
+      "ok": true,
+      "note": "[('/tmp/e2e-linux/run/home-real/.config/MuseStudio/vault.json', '0o600')]"
+    },
+    {
+      "check": "LNX-03 real: what it holds is marked unencrypted (plain:), never dressed up as encrypted",
+      "ok": true,
+      "note": "['oauth-es256']"
+    },
+    {
+      "check": "LNX-03 real: Cài đặt › Bảo mật shows the notice “không có kho khoá … lưu không mã hoá”",
+      "ok": true,
+      "note": "Máy này không có kho khoá nên bí mật được lưu không mã hoá. Mật khẩu proxy, token đường hầm và khoá ký nằm trong một tệp chỉ tài khoản máy này đọc được. Cài và mở khoá GNOME Keyring hoặc KWallet rồi mở lại Muse4AI: app tự mã hoá những gì đã lưu."
+    },
+    {
+      "check": "LNX-03 real: the same screen no longer claims Windows (DPAPI) protection",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-03 real: Giới thiệu says “bản Linux thử nghiệm” and how to update by hand",
+      "ok": true,
+      "note": "Muse4AI\nStudio\nHàng chờ\nHàng loạt\nThư viện\nTài khoản\nNhân viên\nCài đặt\nHướng dẫn\nTài khoản\nChưa có tài khoản — bấm để thêm\nTiếng Việt\nEnglish\nMade by Andrew Babo\nCài đặt\nChung\nProxy\nChạy việc\nHàng chờ\nThông báo\nAPI & agent\nBảo mật\nChẩn đoán\nGiới thiệu\nMuse4AI\n\nPhiên bản 2.0.0-beta.35 · bản Linux thử"
+    },
+    {
+      "check": "LNX-03 real: Chung names the machine, not Windows, for start-with-the-session",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 real: start-with-the-session writes ~/.config/autostart/muse4ai.desktop for this copy's launcher, hidden",
+      "ok": true,
+      "note": "[Desktop Entry]\nType=Application\nName=Muse4AI\nComment=AI agent bridge — works with Muse\nExec=\"/tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/muse4ai\" --hidden\nIcon=/tmp/e2e-linux/run/opt dir/Muse4AI-2.0.0-beta.35-linux-x64/resources/icon.png\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+    },
+    {
+      "check": "LNX-01 real: turning it off removes the entry",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-01 real: ./muse4ai --quit ends the running copy",
+      "ok": true,
+      "note": "rc=0  Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory\n[2715:1205/111359.234351:ERROR:dbus/bus.cc:406] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n"
+    },
+    {
+      "check": "LNX-01 real: the app's own log has the start line and no error-level line",
+      "ok": true,
+      "note": "2726,\"rendererMs\":68,\"rendererPhases\":{\"script\":31,\"snapshot\":36,\"frame\":68}}}\n{\"ts\":\"2026-12-05T11:13:59.426Z\",\"level\":\"info\",\"scope\":\"app\",\"msg\":\"quit requested\",\"data\":{\"via\":\"--quit\"}}\n{\"ts\":\"2026-12-05T11:13:59.427Z\",\"level\":\"info\",\"scope\":\"app\",\"msg\":\"quit\",\"data\":{\"inFlight\":0}}\n{\"ts\":\"2026-12-05T11:13:59.433Z\",\"level\":\"info\",\"scope\":\"app\",\"msg\":\"exit\",\"data\":{\"exitCode\":0,\"viaQuit\":true}}\n"
+    },
+    {
+      "check": "LNX-02 staff: two accounts of the fake Muse are ready on Linux",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-02 staff: the agent API listens",
+      "ok": true,
+      "note": "http://127.0.0.1:41641"
+    },
+    {
+      "check": "LNX-02 staff: an employee is created over REST from account An (201)",
+      "ok": true,
+      "note": "201 {'employee': {'id': 'em_54ff6c36-5876-43f1-a033-14011fdf288d', 'handle': 'bien-kich', 'name': 'Biên kịch', 'description': 'Viết kịch bản video ngắn', 'avatar': 0, 'status': 'idle', 'label': 'Rảnh', 'has_account': True, 'open_tasks': 0, 'running_tasks': 0, 'current_task': None, 'last_backup_at': '202"
+    },
+    {
+      "check": "LNX-02 cli: `muse4ai status` reaches the app — run by the app's own program, no Node.js on the PATH",
+      "ok": true,
+      "note": "rc=0 {\n  \"url\": \"http://127.0.0.1:41641\",\n  \"status\": {\n    \"service\": \"muse4ai\",\n    \"version\": \"2.0.0-beta.35\",\n    \"capabilities\": {\n      \"image_from_text\": true,\n      \"image_edit\": true,\n      \"video "
+    },
+    {
+      "check": "LNX-02 cli: the key never appears in what the command prints",
+      "ok": true,
+      "note": ""
+    },
+    {
+      "check": "LNX-02 cli: `employees` lists Biên kịch",
+      "ok": true,
+      "note": "rc=0 {\n  \"employees\": [\n    {\n      \"id\": \"em_54ff6c36-5876-43f1-a033-14011fdf288d\",\n      \"handle\": \"bien-kich\",\n      \"name\": \"Biên kịch\",\n      \"description\": \"Viết kịch bản video ngắn\",\n      \"avatar\": 0,\n      \"status\": \"idle\",\n      \"label\": \"Idle\",\n      \"has_account\": true,\n      \"open_tasks\": 0, "
+    },
+    {
+      "check": "LNX-02 cli: `sync bien-kich` backs the profile up (exit 0)",
+      "ok": true,
+      "note": "rc=0 {\n  \"changed\": false,\n  \"changed_files\": 0,\n  \"files\": 5,\n  \"files_read\": 3,\n  \"snapshot_id\": null,\n  \"employee\": {\n    \"id\": \"em_54ff6c36-5876-43f1-a033-14011fdf288d\",\n    \"handle\": \"bien-kich\",\n    \"name\": \"Biên kịch\",\n    \"description\": \"Viết kịch bản video ngắn\",\n    \"avatar\": 0,\n    \"status\": \" "
+    },
+    {
+      "check": "LNX-02 cli: `files` shows the five profile files",
+      "ok": true,
+      "note": "rc=0 {\n  \"files\": [\n    {\n      \"path\": \"IDENTITY.md\",\n      \"bytes\": 99,\n      \"sha256\": \"1d17f39008f256d45f7e4e5d3f90eabf6fdb603ce0eabed1f8d8b572528b78c7\",\n      \"group\": \"home\",\n      \"editable\": true\n    },\n    {\n      \"path\": \"MEMORY.md\",\n      \"bytes\": 57,\n      \"sha256\": \"930cd61b58f4a894cc9e27a47c4ad2f13fb643d74f5d14e0856267656052516f\",\n      \"group\": \"home\",\n      \"editable\": true\n    },\n    { "
+    },
+    {
+      "check": "LNX-02 cli: `cat bien-kich IDENTITY.md` prints the file byte for byte",
+      "ok": true,
+      "note": "rc=0 b'---\\nname: Bi\\xc3\\xaan k\\xe1\\xbb\\x8bch\\n---\\n# Bi\\xc3\\xaan k\\xe1\\xbb\\x8bch\\n\\nT\\xc3\\xb4i vi\\xe1\\xba\\xbft **k\\xe1\\xbb\\x8bch b\\xe1\\xba\\xa3n ng\\xe1\\xba\\xafn** cho video 30 gi\\xc3\\xa2y.\\n' b''"
+    },
+    {
+      "check": "LNX-02 cli: `assign … --wait` gives the task and returns its answer (exit 0)",
+      "ok": true,
+      "note": "rc=0 {\n  \"task\": {\n    \"id\": \"V-0001\",\n    \"employee\": {\n      \"id\": \"em_54ff6c36-5876-43f1-a033-14011fdf288d\",\n      \"handle\": \"bien-kich\",\n      \"name\": \"Biên kịch\"\n    },\n    \"title\": \"Ba mở đầu\",\n    \"status\": \"done\",\n    \"label\": \"Done\",\n    \"note\": null,\n    \"error\": null,\n    \"turn_count\": 1,\n    \"given_by\": \"linux-e2e\",\n    \"actions\": [\n      \"reply\"\n    ],\n    \"created_at\": \"2026-12-05T11:14:0 "
+    },
+    {
+      "check": "LNX-02 cli: the same --request-id gives the same task, not a second one",
+      "ok": true,
+      "note": "V-0001 / V-0001"
+    },
+    {
+      "check": "LNX-02 cli: `swap bien-kich --to Bình --clean` moves the employee (exit 0)",
+      "ok": true,
+      "note": "rc=0 {\n  \"swap\": {\n    \"id\": \"sw_805822ba-eae2-4297-ab03-70a81a1cd401\",\n    \"from_account\": \"An\",\n    \"to_account\": \"Bình\",\n    \"mode\": \"clean\",\n    \"reason\": \"manual\",\n    \"reason_label\": \"Manual\",\n    \"status\": \"done\",\n    \"label\": \"Done\",\n    \"step\": 7,\n    \"step_label\": \"Record the history\",\n    \"files_written\": 5,\n    \"files_deleted\": 0,\n    \"files_matched\": 0,\n    \"files_kept\": 0,\n    \"error\": nu "
+    },
+    {
+      "check": "LNX-02 cli: the employee now works on Bình (the API names the account by its alias, never its id)",
+      "ok": true,
+      "note": "rc=0 account='Bình'"
+    },
+    {
+      "check": "LNX-02 staff: the profile files are in Bình's Muse home",
+      "ok": true,
+      "note": "['IDENTITY.md', 'MEMORY.md', 'SOUL.md', 'memory/2026-12-01.md', 'workspace/custom-skills/viet-kich-ban/SKILL.md']"
+    },
+    {
+      "check": "LNX-02 cli: a task after the change is done on the new account",
+      "ok": true,
+      "note": "rc=0 {\n  \"task\": {\n    \"id\": \"V-0002\",\n    \"employee\": {\n      \"id\": \"em_54ff6c36-5876-43f1-a033-14011fdf288d\",\n      \"handle\": \"bien-kich\",\n      \"name\": \"Biên kịch\"\n    },\n    \"title\": \"Tóm tắt báo cáo quý 3 thành 5 gạch đầu dòng\",\n    \"status\": \"done\",\n    \"label\": \"Done\",\n    \"note\": null,\n    \"error\": null,\n    \"turn_count\": 1,\n    \"given_by\": \"linux-e2e\",\n    \"actions\": [\n      \"reply\"\n    ],\n    "
+    },
+    {
+      "check": "LNX-02 cli: `export -o` writes the employee's ZIP",
+      "ok": true,
+      "note": "rc=0 2.0 KB written to /tmp/e2e-linux/run/save/bien-kich.zip\n"
+    },
+    {
+      "check": "LNX-02 cli: an unknown employee is exit 1, not a crash",
+      "ok": true,
+      "note": "rc=1 muse4ai: That employee no longer exists (not_found)\n"
+    },
+    {
+      "check": "LNX-02 staff: the employee's page on Linux shows the new account and the change in its history",
+      "ok": true,
+      "note": "Muse4AI\nStudio\nHàng chờ\nHàng loạt\nThư viện\nTài khoản\nNhân viên\nCài đặt\nHướng dẫn\nTài khoản\nAn\nSẵn sàng\nBình\nSẵn sàng\nTiếng Việt\nEnglish\nMade by Andrew Babo\nNhân viên\nGiao việc\nSao lưu ngay\nXuất ZIP\nSửa\nBiên kịch\n\n@bien-kich\n\nViết kịch bản video ngắn\n\nRảnh\nRảnh\nTài khoản\nBình\nĐổi tài khoản\nSao lưu\nvừ"
+    },
+    {
+      "check": "LNX-02 staff: the app ends cleanly on SIGTERM",
+      "ok": true,
+      "note": ""
+    }
+  ]
+}

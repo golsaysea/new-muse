@@ -1,0 +1,13 @@
+{
+  "case": "video30",
+  "state": "needs_review",
+  "path": "http",
+  "conversation_id": "mc_0e4380b2-8700-40a4-a51c-ea3d62a06df4",
+  "result": {
+    "text": "Generating your 30-second video now — small green plant on a wooden desk in soft morning light, slow orbit and push-in, gentle breeze and soft birdsong, no people, speech, subtitles, or music.",
+    "text_truncated": false,
+    "choices": []
+  },
+  "error": null,
+  "files": []
+}

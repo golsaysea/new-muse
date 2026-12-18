@@ -1,0 +1,6 @@
+{
+  "source": "Muse live history and native button handler, 2026-12-17 06:21 UTC",
+  "widget": { "kind": "option", "data": { "button_style": "dotted_lines", "options": ["Gentle spin", "Camera push-in", "Still image"] }, "state": { "version": 0, "data": {} } },
+  "native_click": "onSelectOption calls onSendMessage(widgetId, optionText, messageOrigin options_widget), then persists selected state",
+  "app_contract": "Expose bounded labels only. Use normal same-conversation chat/task replies. Do not execute widget code, expose Muse ids, or promise native selected-state."
+}

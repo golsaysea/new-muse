@@ -1,0 +1,164 @@
+employees_ui_e2e.py · tree of revision c31cc213 + e2e script of this run · finished 2026-12-05T09:39:45Z after 179 s · 157/157 PASS
+replay: D=$(bash docs/build-4.0/evidence/lab/sandbox-mirror.sh build | tail -1); cd "$D" && PHASES=main,big WORK=/tmp/e2e-employees/run python3 e2e/employees_ui_e2e.py
+environment: Linux build sandbox, built app under xvfb 1440x900 (900 px for the narrow checks), MUSE4AI_TEST=1, fake Muse gateway, throw-away data folder under /tmp (nothing to clean up: it goes with the sandbox)
+phases: main (one employee through S1–S10, then English) → the app is closed and opened again → big (200 employees, 2 000 tasks made with the app's own commands)
+
+PASS setup: four fake accounts ready
+PASS ROT-03: an account is added with “Vẫn dùng để tạo ảnh/video” off
+PASS UI-01 sidebar item “Nhân viên” opens /employees
+PASS UI-01 empty state: “Chưa có nhân viên”
+PASS UI-01 empty state: “Tạo nhân viên đầu tiên” button
+PASS S1a dialog opens
+PASS UI-05 dialog takes the focus and keeps it (Tab / Shift+Tab)
+PASS UI-05 every control has a name — create dialog
+PASS UI-05 Esc closes the dialog
+PASS UI-05 Esc created nothing
+PASS S1a toast “Đã tạo nhân viên Biên kịch”
+PASS S1a employee created from account An and backed up
+PASS UI-01 card: name + status
+PASS UI-01 card: account
+PASS UI-01 card: work in hand
+PASS UI-01 card: latest backup
+PASS UI-05 Enter on the card opens the employee
+PASS UI-02 header: name, handle, status
+PASS UI-02 header: account + latest backup
+PASS UI-02 header button “Giao việc”
+PASS UI-02 header button “Sao lưu ngay”
+PASS UI-02 header button “Xuất ZIP”
+PASS UI-02 header button “Đổi tài khoản”
+PASS UI-02 card Identity: plain lines, no Markdown marks
+PASS UI-02 card Soul: plain lines, no Markdown marks
+PASS UI-02 card Memory: plain lines, no Markdown marks
+PASS UI-02 skills listed
+PASS UI-02 headings read as words (count apart from the title)
+PASS UI-02 recent tasks section
+PASS UI-02 account history section
+PASS UI-02 “Tất cả tệp” lists the profile's files
+PASS UI-02 “Bản sao lưu”: a snapshot with Tải ZIP + Khôi phục
+PASS UI-05 every control has a name — employee page
+PASS UI-02 “Xuất ZIP” saves a package
+PASS S2c editor opens with the file's text
+PASS S2c toast “Đã lưu SOUL.md”
+PASS S2c after the save the panel shows the saved text
+PASS UI-05 Esc right after “Đã lưu” closes the file panel
+PASS S2c the card shows the new text
+PASS PRF “Sao lưu ngay”: no change (the edit above is already on Muse)
+PASS PRF “Sao lưu ngay”: 1 file changed on Muse
+PASS S3 key N opens “Giao việc cho Biên kịch”
+PASS S3 the task dialog takes text only (no attachment control)
+PASS UI-05 every control has a name — task dialog
+PASS S3 toast “Đã giao việc V-0001 cho Biên kịch”
+PASS S3 the new task opens
+PASS TSK-03 the turn ran on the employee's account
+PASS UI-03 task panel shows the code + state
+PASS UI-03 the request as given
+PASS TSK-04 log: given “Trong app”, started on An, sent, answered — in that order
+PASS UI-03 answer rendered as Markdown (heading, bold)
+PASS UI-03 answer rendered as Markdown (_italic_, no marker left)
+PASS UI-03 a link of the answer is a button, never an address the app follows by itself
+PASS UI-03 the link asks first and shows the whole address
+PASS UI-03 saying no to the link closes the question and opens nothing
+PASS UI-03 Markdown is safe: script and handler of the answer never ran
+PASS UI-03 file Muse returned is listed
+PASS UI-03 done: Nhắn tiếp + Chép mã + Xoá việc; no Huỷ, no Chạy lại
+PASS UI-05 every control has a name — task panel
+PASS UI-03 toast “Đã nhắn tiếp cho V-0001”
+PASS UI-03 follow-up answered as turn 2
+PASS UI-03 the panel shows turn 2 and its answer
+PASS UI-05 Esc closes the task panel
+PASS S3 second task V-0002
+PASS UI-03 running: “Đang chờ Muse trả lời” + a clock
+PASS UI-03 running: the clock moves
+PASS UI-03 running: Huỷ việc, no Chạy lại, no reply box
+PASS UI-01 card shows the work in hand while a task runs
+PASS UI-03 Huỷ asks first
+PASS UI-03 toast “Đã huỷ V-0002”
+PASS UI-03 cancelled: Chạy lại offered
+PASS TSK-04 log has the cancellation
+PASS TSK-06 queue commands on a cancelled turn are refused (retry, change account, resend)
+PASS TSK-06 queue commands on an answered turn are refused (retry, change account, resend)
+PASS S10 queue panel of a task's turn offers “Mở việc V-0002”
+PASS S10 … and none of the re-send actions
+PASS S10 “Mở việc” leads to the task
+PASS S10 Studio card of a task's turn: “Mở việc V-0001”, no “Hỏi tiếp”
+PASS TSK-06 nothing was sent behind the task's back
+PASS UI-03 toast “Đã xếp V-0002 chạy lại”
+PASS UI-03 “Chạy lại” at the task sends once more and gets the answer
+PASS UI-03 the turn of a re-run is named “Chạy lại · lượt 2”, not a follow-up
+PASS UI-03 a follow-up keeps its own name (V-0001: “Nhắn tiếp · lượt 2”)
+PASS S5 “Tất cả việc” lists both tasks
+PASS S5 search by code
+PASS S5 empty by filter
+PASS UI-05 every control has a name — all tasks
+PASS S6 dialog opens
+PASS S6 “Nạp thêm” by default: a preview, no clean-up warning
+PASS S6 “Nạp thêm” needs no typed confirmation
+PASS SWP-08 names the target and the number of files to delete
+PASS SWP-08 says old conversations cannot be deleted from the app
+PASS SWP-08 preview counts
+PASS S6a start is locked until the account's name is typed
+PASS S6a a wrong name keeps it locked
+PASS S6a lists the files that will be deleted
+PASS UI-05 every control has a name — change of account dialog
+PASS S6 finishes: “Biên kịch đã chuyển sang Bình”
+PASS SWP-08 nowhere claims conversations were deleted
+PASS S6 the employee now works on Bình; the old files of Bình are gone, the profile is there
+PASS SWP-11 history on the page: from → to, mode, reason, counts, result
+PASS SWP-11 history says who asked (by hand)
+PASS TSK-08 tasks stay with the employee after the change
+PASS UI-06 the card of Bình names its employee
+PASS UI-06 switch “Vẫn dùng để tạo ảnh/video” on the card, off by default
+PASS ROT-03 the switch is stored on the account
+PASS ROT-03 a free account says it always takes image/video work
+PASS UI-05 every control has a name — accounts
+PASS ROT-03 add-account dialog has the checkbox, unticked
+PASS UI-06 the label leads to the employee
+PASS UI-04 the task's log follows the language
+PASS UI-04 task panel in English: no Vietnamese left
+PASS UI-04 employee page in English: no Vietnamese left
+PASS UI-04 employee page with its settings open: no Vietnamese left
+PASS UI-04 employee list in English: no Vietnamese left
+PASS UI-04 all tasks in English: no Vietnamese left
+PASS UI-04 accounts in English: no Vietnamese left
+PASS UI-05 900 px: employee list fits (no sideways scroll, nothing pushed out)
+PASS UI-05 900 px: all tasks fits (no sideways scroll, nothing pushed out)
+PASS UI-05 900 px: employee page fits (no sideways scroll, nothing pushed out)
+PASS UI-05 900 px: task panel fits (no sideways scroll, nothing pushed out)
+PASS UI-05 900 px: accounts fits (no sideways scroll, nothing pushed out)
+PASS UI-05 900 px: change of account dialog fits (no sideways scroll, nothing pushed out)
+PASS S7a a free account: no employee warning
+PASS EMP-06 removing Chi says plainly what happens to “Biên tập”
+PASS EMP-06 the account is gone
+PASS EMP-06 the employee keeps its files and needs an account
+PASS EMP-06 the card says “Cần tài khoản” / “Chưa gắn”
+PASS S2 “Cần tài khoản”: a band with “Gắn tài khoản”
+PASS no renderer error in the whole run
+PASS restart: the employee is still on Bình, idle, with its files
+PASS restart: ROT-03 the switch of Bình is still on
+PASS restart: V-0001 keeps both turns and its answer
+PASS restart: EMP-06 “Biên tập” still needs an account and keeps its files
+PASS restart: SWP-11 the change An → Bình is still in the history
+PASS UI-07 data: 200 employees
+PASS UI-07 data: 2000 tasks in several states, one running
+PASS UI-07 the team list is virtual (a screenful of cards, not 200)
+PASS UI-07 the title counts everyone
+PASS UI-07 no card of the team ticks (cards carry no clock)
+PASS UI-07 team: scrolled to the last card with a screenful in the page
+PASS UI-07 team: frames — median ≤ 20 ms, p95 ≤ 34 ms, none over 100 ms
+PASS UI-07 search without accents finds one of 200
+PASS G1 an employee's page opens with its files in ≤ 300 ms (5 of 5)
+PASS UI-02 “Việc gần đây” shows the 10 newest of an employee with more than 10 tasks
+PASS UI-02 “Xem tất cả” opens the task list narrowed to that employee, with every task of it
+PASS UI-07 the task list is virtual (a screenful of rows, not 2 000)
+PASS UI-07 the newest task is first and it is the running one
+PASS UI-07 only the running row ticks
+PASS UI-07 tasks: scrolled through all 2 000 to V-0001 with a screenful in the page
+PASS UI-07 tasks: frames — median ≤ 20 ms, p95 ≤ 34 ms, none over 100 ms
+PASS UI-07 at the end of the list (no running row in view) nothing ticks
+PASS UI-07 filter “Đã huỷ” at 2 000 tasks
+PASS UI-07 search by code at 2 000 tasks
+PASS UI-05 900 px: all tasks (2 000) fits (no sideways scroll, nothing pushed out)
+PASS UI-05 900 px: team (200) fits (no sideways scroll, nothing pushed out)
+PASS no renderer error with the long lists
+
+measures: {"seed_employees": {"count": 198, "ms": 184}, "seed_tasks": {"count": 1997, "ms": 56375, "per_task_ms": 28.23}, "dataset": {"employees": 200, "tasks": 2000, "states": {"running": 1, "waiting_account": 1711, "cancelled": 286, "done": 2}}, "scroll_team": {"frames": 284, "seconds": 4.7, "median": 16.7, "p95": 16.7, "p99": 16.8, "max": 16.8, "over34": 0, "over50": 0, "over100": 0, "rowsMax": 39, "scrolledPx": 11711, "totalPx": 12328, "lastRow": "Nhân viên thử 199@nhan-vien-thu-199Cần tài khoảnTài khoảnChưa gắnViệcV-0200 Việc"}, "open_employee_ms": [41, 29, 29, 30, 30], "scroll_tasks": {"frames": 1243, "seconds": 20.7, "median": 16.7, "p95": 16.8, "p99": 16.8, "max": 16.8, "over34": 0, "over50": 0, "over100": 0, "rowsMax": 36, "scrolledPx": 119399, "totalPx": 120000, "lastRow": "V-0001Viết 3 mở đầu cho video giới thiệu quán cà phê sáchBiên kịchXongTrong app2"}}

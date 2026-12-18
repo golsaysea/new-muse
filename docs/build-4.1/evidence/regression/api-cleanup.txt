@@ -1,0 +1,23 @@
+rev 9ed60300 dirty=0 07/12 05:11:16 UTC
+PASS setup [cleanup]: 2 accounts of the fake Muse are ready, the agent API answers, three keys exist
+PASS CLN-10: an agent's image job is accepted (202) and ends succeeded with one output it can download
+PASS CLN-10: the file downloads (200) and the Library holds it on disk, not discarded
+PASS CLN-10: a “View status” key is refused — 403 insufficient_scope
+PASS CLN-10: another agent's key gets 404 not_found, word for word what an id that does not exist gets
+PASS CLN-10: without a key the call is refused (401)
+PASS CLN-10: after the three refusals nothing changed — the file is where it was and still downloads
+PASS CLN-10: when the machine cannot move the file to its trash the agent is told 409 asset_in_use and nothing is marked
+PASS CLN-10: DELETE /v1/assets/{id} by the key that made it answers 200 — trashed, not already
+PASS CLN-10: the file left the Library folder and lies in the trash, byte for byte the one that was downloaded — it can be taken back
+PASS CLN-10: the app's Library no longer lists it
+PASS CLN-10: downloading it now answers 410 asset_gone; the job is still there, succeeded, its output marked unavailable with no link
+PASS CLN-10: the same call again answers 200 already_trashed: true and nothing more goes to the trash
+PASS CLN-10: the other agent still gets 404 — it never learns the file existed or was discarded
+PASS CLN-10 MCP: muse_delete_output is listed for “Create and cancel” and “Manage employees”, not for “View status”, and says it is destructive and safe to repeat
+PASS CLN-10 MCP: a second image job ends succeeded with one output
+PASS CLN-10 MCP: a “View status” app is told insufficient_scope and another agent not_found; the file stays
+PASS CLN-10 MCP: the agent that made it discards it — structured result trashed, then already_trashed; exactly one more file in the trash; the download answers 410
+PASS CLN-10: the app's request log shows each DELETE with the key's name and the answer, by route — no file id in it
+PASS CLN-10: the app is still up and its own log holds no crash or unhandled error
+
+20/20 checks passed

@@ -1,0 +1,331 @@
+{
+ "parts": [
+  "app",
+  "web"
+ ],
+ "web": "http://localhost:8080",
+ "passed": 64,
+ "failed": 0,
+ "checks": [
+  {
+   "check": "DOC-01 app [en]: the Guide lists the twelve chapters in order, “Muse employees” between “Accounts & usage limits” and “Connect AI agents”",
+   "ok": true,
+   "note": "['Start here', 'Add your Muse account', 'Create in Studio', 'Queue', 'Batches', 'Library', 'Accounts & usage limits', 'Muse employees', 'Connect AI agents', 'Settings & remote access', 'Troubleshooting', 'Open source & credits']"
+  },
+  {
+   "check": "DOC-01 app [en]: that chapter holds the four articles, in reading order",
+   "ok": true,
+   "note": "['Muse employees', 'Assign tasks and task codes', 'Switch an employee’s account', 'The muse4ai command line']"
+  },
+  {
+   "check": "DOC-01 app [en]: “Employees and tasks: REST and MCP reference” is listed under “Connect AI agents”",
+   "ok": true,
+   "note": "['Connect your AI agent', 'Create and replace API keys', 'Teach your agent with the Muse4AI skill', 'MCP tool reference', 'REST API reference', 'Connect without a key (OAuth)', 'Employees and tasks: REST and MCP reference']"
+  },
+  {
+   "check": "DOC-01 app [en]: “Run Muse4AI on Linux (experimental)” is listed under “Start here”",
+   "ok": true,
+   "note": "['What is Muse4AI?', 'Install Muse4AI', 'First open', 'Run Muse4AI on Linux (experimental)']"
+  },
+  {
+   "check": "DOC-01 app [en]: “Muse employees” opens with its title, under “Muse employees”, marked in the list, written in “en”, with its 3 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='Muse employees' crumb='Guide Muse employees' lang=en current='Muse employees' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Employees › Team with three employees: one idle, one working on a task and one that needs an account.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Create employee dialog taking the profile from a loose account, with a name and a description typed.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': \"One employee's page: status, account and last backup, the Identity, Soul and Memory cards, skills and r"
+  },
+  {
+   "check": "DOC-01 app [en]: “Assign tasks and task codes” opens with its title, under “Muse employees”, marked in the list, written in “en”, with its 3 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='Assign tasks and task codes' crumb='Guide Muse employees' lang=en current='Assign tasks and task codes' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Assign a task dialog with the work typed in plain words.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Employees › All tasks with task codes, status chips and who assigned each task.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'A finished task open: its code, the request, the answer, a returned file and the follow-up box.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 app [en]: “Switch an employee’s account” opens with its title, under “Muse employees”, marked in the list, written in “en”, with its 3 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='Switch an employee’s account' crumb='Guide Muse employees' lang=en current='Switch an employee’s account' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Switch account dialog: the target account, the two ways to load the profile and the preview of what will be written.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': \"An employee's page after a switch, showing the account change history with files written and kept.\", 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Accounts with the Employee row on each card and the “Still use"
+  },
+  {
+   "check": "DOC-01 app [en]: “The muse4ai command line” opens with its title, under “Muse employees”, marked in the list, written in “en”, with its 1 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='The muse4ai command line' crumb='Guide Muse employees' lang=en current='The muse4ai command line' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Create API key dialog with the “Manage employees” scope chosen and its explanation.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 app [en]: “Employees and tasks: REST and MCP reference” opens with its title, under “Connect AI agents”, marked in the list, written in “en”, with its 1 picture(s) loaded from the app itself and showing and its table of 27 rows complete",
+   "ok": true,
+   "note": "h2='Employees and tasks: REST and MCP reference' crumb='Guide Connect AI agents' lang=en current='Employees and tasks: REST and MCP reference' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Create API key dialog with the “Manage employees” scope chosen and its explanation.', 'remote': False, 'swapped': 0}] tables=[{'caption': 'REST routes of employees and tasks, with the MCP tool and the permission each one needs', 'columns': 3, 'rows': 27, 'empty': 0}]"
+  },
+  {
+   "check": "DOC-01 app [en]: “Run Muse4AI on Linux (experimental)” opens with its title, under “Start here”, marked in the list, written in “en”, with its 2 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='Run Muse4AI on Linux (experimental)' crumb='Guide Start here' lang=en current='Run Muse4AI on Linux (experimental)' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Settings › Security on Linux with the notice that this computer has no key store.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Settings › About on Linux: the experimental Linux build label and the Updates card.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 app [en]: the six articles open without one request to the network — the guide is inside the app",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "DOC-01 app [en]: “?” on the Employees screen opens “Muse employees”",
+   "ok": true,
+   "note": "buttons=1 route=/guide/employees"
+  },
+  {
+   "check": "DOC-01 app [en]: “?” on All tasks opens “Assign tasks and task codes”",
+   "ok": true,
+   "note": "buttons=1 route=/guide/tasks-and-codes"
+  },
+  {
+   "check": "DOC-01 app [en]: “?” on one employee's page opens “Muse employees”",
+   "ok": true,
+   "note": "buttons=1 route=/guide/employees"
+  },
+  {
+   "check": "DOC-01 app [en]: “Open this screen” in that article goes to the Employees screen",
+   "ok": true,
+   "note": "/employees"
+  },
+  {
+   "check": "DOC-01 app [en]: “View on the web” asks first and names /docs/switch-account; Cancel stays in the app",
+   "ok": true,
+   "note": "Open the website?\nThis page opens in your default browser:\nhttps://muse4ai.andrewbabo.com/docs/switch-account\nCancel\nOpen browser"
+  },
+  {
+   "check": "DOC-01 app [en]: search finds them among the first five results — “task code” → “Assign tasks and task codes”, “switch account” → “Switch an employee’s account”, “command line” → “The muse4ai command line”, “linux” → “Run Muse4AI on Linux (experimental)”",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "DOC-01 app [vi]: the Guide lists the twelve chapters in order, “Nhân viên Muse” between “Tài khoản & hạn mức” and “Kết nối AI agent”",
+   "ok": true,
+   "note": "['Bắt đầu', 'Thêm tài khoản Muse', 'Tạo trong Studio', 'Hàng chờ', 'Hàng loạt', 'Thư viện', 'Tài khoản & hạn mức', 'Nhân viên Muse', 'Kết nối AI agent', 'Cài đặt & truy cập từ xa', 'Khắc phục sự cố', 'Mã mở & ghi nguồn']"
+  },
+  {
+   "check": "DOC-01 app [vi]: that chapter holds the four articles, in reading order",
+   "ok": true,
+   "note": "['Nhân viên Muse', 'Giao việc và mã việc', 'Đổi tài khoản cho nhân viên', 'Dòng lệnh muse4ai']"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Nhân viên và việc: tra cứu REST và MCP” is listed under “Kết nối AI agent”",
+   "ok": true,
+   "note": "['Kết nối AI agent của bạn', 'Tạo và thay khoá API', 'Dạy agent bằng skill Muse4AI', 'Tra cứu công cụ MCP', 'Tra cứu REST API', 'Kết nối không cần khoá (OAuth)', 'Nhân viên và việc: tra cứu REST và MCP']"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Chạy Muse4AI trên Linux (thử nghiệm)” is listed under “Bắt đầu”",
+   "ok": true,
+   "note": "['Muse4AI là gì?', 'Cài đặt Muse4AI', 'Lần đầu mở app', 'Chạy Muse4AI trên Linux (thử nghiệm)']"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Nhân viên Muse” opens with its title, under “Nhân viên Muse”, marked in the list, written in “vi”, with its 3 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='Nhân viên Muse' crumb='Hướng dẫn Nhân viên Muse' lang=vi current='Nhân viên Muse' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Nhân viên › Đội có ba nhân viên: một rảnh, một đang làm việc và một cần tài khoản.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Hộp thoại Tạo nhân viên lấy hồ sơ từ một tài khoản rời, đã gõ tên và mô tả.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Trang một nhân viên: trạng thái, tài khoản và lần sao lưu, ba thẻ Identity, Soul, Memory, danh sách skill và việc gần đây.', 'remote': False, '"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Giao việc và mã việc” opens with its title, under “Nhân viên Muse”, marked in the list, written in “vi”, with its 3 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='Giao việc và mã việc' crumb='Hướng dẫn Nhân viên Muse' lang=vi current='Giao việc và mã việc' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Hộp thoại Giao việc đã gõ nội dung việc bằng lời thường.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Nhân viên › Tất cả việc có mã việc, nhãn trạng thái và người giao từng việc.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Một việc đã xong đang mở: mã việc, yêu cầu, câu trả lời, tệp trả về và ô nhắn tiếp.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Đổi tài khoản cho nhân viên” opens with its title, under “Nhân viên Muse”, marked in the list, written in “vi”, with its 3 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='Đổi tài khoản cho nhân viên' crumb='Hướng dẫn Nhân viên Muse' lang=vi current='Đổi tài khoản cho nhân viên' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Hộp thoại Đổi tài khoản: tài khoản đích, hai cách nạp hồ sơ và phần xem trước những gì sẽ được ghi.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Trang nhân viên sau khi đổi, có lịch sử đổi tài khoản kèm số tệp đã ghi và đã giữ.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Tài khoản có dòng Nhân viên trên từng thẻ và công tắc “Vẫn dùng để tạo ảnh/video”.', 'remote'"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Dòng lệnh muse4ai” opens with its title, under “Nhân viên Muse”, marked in the list, written in “vi”, with its 1 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='Dòng lệnh muse4ai' crumb='Hướng dẫn Nhân viên Muse' lang=vi current='Dòng lệnh muse4ai' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Hộp thoại Tạo khoá API đang chọn quyền “Quản lý nhân viên” kèm lời giải thích.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Nhân viên và việc: tra cứu REST và MCP” opens with its title, under “Kết nối AI agent”, marked in the list, written in “vi”, with its 1 picture(s) loaded from the app itself and showing and its table of 27 rows complete",
+   "ok": true,
+   "note": "h2='Nhân viên và việc: tra cứu REST và MCP' crumb='Hướng dẫn Kết nối AI agent' lang=vi current='Nhân viên và việc: tra cứu REST và MCP' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Hộp thoại Tạo khoá API đang chọn quyền “Quản lý nhân viên” kèm lời giải thích.', 'remote': False, 'swapped': 0}] tables=[{'caption': 'Các tuyến REST của nhân viên và việc, kèm công cụ MCP và quyền cần có', 'columns': 3, 'rows': 27, 'empty': 0}]"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Chạy Muse4AI trên Linux (thử nghiệm)” opens with its title, under “Bắt đầu”, marked in the list, written in “vi”, with its 2 picture(s) loaded from the app itself and showing",
+   "ok": true,
+   "note": "h2='Chạy Muse4AI trên Linux (thử nghiệm)' crumb='Hướng dẫn Bắt đầu' lang=vi current='Chạy Muse4AI trên Linux (thử nghiệm)' pics=[{'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Cài đặt › Bảo mật trên Linux có thông báo máy này không có kho khoá.', 'remote': False, 'swapped': 0}, {'w': 2880, 'h': 1800, 'shown': True, 'alt': 'Cài đặt › Giới thiệu trên Linux: nhãn bản Linux thử nghiệm và thẻ Cập nhật.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 app [vi]: the six articles open without one request to the network — the guide is inside the app",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "DOC-01 app [vi]: “?” on the Employees screen opens “Nhân viên Muse”",
+   "ok": true,
+   "note": "buttons=1 route=/guide/employees"
+  },
+  {
+   "check": "DOC-01 app [vi]: “?” on All tasks opens “Giao việc và mã việc”",
+   "ok": true,
+   "note": "buttons=1 route=/guide/tasks-and-codes"
+  },
+  {
+   "check": "DOC-01 app [vi]: “?” on one employee's page opens “Nhân viên Muse”",
+   "ok": true,
+   "note": "buttons=1 route=/guide/employees"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Mở màn này” in that article goes to the Employees screen",
+   "ok": true,
+   "note": "/employees"
+  },
+  {
+   "check": "DOC-01 app [vi]: “Xem trên web” asks first and names /vi/docs/switch-account; Cancel stays in the app",
+   "ok": true,
+   "note": "Mở trang web?\nTrang này mở trong trình duyệt mặc định của anh:\nhttps://muse4ai.andrewbabo.com/vi/docs/switch-account\nHuỷ\nMở trình duyệt"
+  },
+  {
+   "check": "DOC-01 app [vi]: search finds them among the first five results — “nhan vien” → “Nhân viên Muse”, “doi tai khoan” → “Đổi tài khoản cho nhân viên”, “dong lenh” → “Dòng lệnh muse4ai”, “ma viec” → “Giao việc và mã việc”",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "DOC-01 app: no error was thrown in the window during the run",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/employees answers 200 with “Muse employees” as its heading and in its tab title, in “en”, its 3 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='Muse employees' title='Muse employees · Muse4AI' lang=en pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Employees › Team with three employees: one idle, one working on a task and one that needs an account.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Create employee dialog taking the profile from a loose account, with a name and a description typed.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': \"One employee's page: status, account and last backup, the Identity, Soul and Memory cards, skills and recent tasks.\", 'remote'"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/employees.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Muse employees\\n\\nGive a Muse account a lasting identity, memory and skills as a'"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/tasks-and-codes answers 200 with “Assign tasks and task codes” as its heading and in its tab title, in “en”, its 3 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='Assign tasks and task codes' title='Assign tasks and task codes · Muse4AI' lang=en pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Assign a task dialog with the work typed in plain words.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Employees › All tasks with task codes, status chips and who assigned each task.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'A finished task open: its code, the request, the answer, a returned file and the follow-up box.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/tasks-and-codes.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Assign tasks and task codes\\n\\nGive an employee work in plain words, follow it b'"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/switch-account answers 200 with “Switch an employee’s account” as its heading and in its tab title, in “en”, its 3 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='Switch an employee’s account' title='Switch an employee’s account · Muse4AI' lang=en pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Switch account dialog: the target account, the two ways to load the profile and the preview of what will be written.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': \"An employee's page after a switch, showing the account change history with files written and kept.\", 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Accounts with the Employee row on each card and the “Still use for images/video” swit"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/switch-account.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Switch an employee’s account\\n\\nMove an employee’s identity, memory and skills t'"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/cli answers 200 with “The muse4ai command line” as its heading and in its tab title, in “en”, its 1 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='The muse4ai command line' title='The muse4ai command line · Muse4AI' lang=en pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Create API key dialog with the “Manage employees” scope chosen and its explanation.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/cli.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# The muse4ai command line\\n\\nUse the muse4ai command in a terminal to list employ'"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/employee-api answers 200 with “Employees and tasks: REST and MCP reference” as its heading and in its tab title, in “en”, its 1 picture(s) loaded and showing and its table of 27 rows complete",
+   "ok": true,
+   "note": "200 h1='Employees and tasks: REST and MCP reference' title='Employees and tasks: REST and MCP reference · Muse4AI' lang=en pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Create API key dialog with the “Manage employees” scope chosen and its explanation.', 'remote': False, 'swapped': 0}] tables=[{'caption': 'REST routes of employees and tasks, with the MCP tool and the permission each one needs', 'columns': 3, 'rows': 27, 'empty': 0}]"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/employee-api.md is the same article as Markdown, table included",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Employees and tasks: REST and MCP reference\\n\\nLet an AI agent call a Muse emplo'"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/install-linux answers 200 with “Run Muse4AI on Linux (experimental)” as its heading and in its tab title, in “en”, its 2 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='Run Muse4AI on Linux (experimental)' title='Run Muse4AI on Linux (experimental) · Muse4AI' lang=en pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Settings › Security on Linux with the notice that this computer has no key store.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Settings › About on Linux: the experimental Linux build label and the Updates card.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 web [en]: /docs/install-linux.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Run Muse4AI on Linux (experimental)\\n\\nStart the experimental Linux build, fix t'"
+  },
+  {
+   "check": "DOC-01 web [en]: no error was thrown on those pages",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/employees answers 200 with “Nhân viên Muse” as its heading and in its tab title, in “vi”, its 3 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='Nhân viên Muse' title='Nhân viên Muse · Muse4AI' lang=vi pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Nhân viên › Đội có ba nhân viên: một rảnh, một đang làm việc và một cần tài khoản.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Hộp thoại Tạo nhân viên lấy hồ sơ từ một tài khoản rời, đã gõ tên và mô tả.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Trang một nhân viên: trạng thái, tài khoản và lần sao lưu, ba thẻ Identity, Soul, Memory, danh sách skill và việc gần đây.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/employees.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Nhân viên Muse\\n\\nBiến một tài khoản Muse thành nhân viên có danh tính, bộ nhớ v'"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/tasks-and-codes answers 200 with “Giao việc và mã việc” as its heading and in its tab title, in “vi”, its 3 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='Giao việc và mã việc' title='Giao việc và mã việc · Muse4AI' lang=vi pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Hộp thoại Giao việc đã gõ nội dung việc bằng lời thường.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Nhân viên › Tất cả việc có mã việc, nhãn trạng thái và người giao từng việc.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Một việc đã xong đang mở: mã việc, yêu cầu, câu trả lời, tệp trả về và ô nhắn tiếp.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/tasks-and-codes.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Giao việc và mã việc\\n\\nGiao việc cho nhân viên bằng lời thường, theo dõi bằng m'"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/switch-account answers 200 with “Đổi tài khoản cho nhân viên” as its heading and in its tab title, in “vi”, its 3 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='Đổi tài khoản cho nhân viên' title='Đổi tài khoản cho nhân viên · Muse4AI' lang=vi pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Hộp thoại Đổi tài khoản: tài khoản đích, hai cách nạp hồ sơ và phần xem trước những gì sẽ được ghi.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Trang nhân viên sau khi đổi, có lịch sử đổi tài khoản kèm số tệp đã ghi và đã giữ.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Tài khoản có dòng Nhân viên trên từng thẻ và công tắc “Vẫn dùng để tạo ảnh/video”.', 'remote': False, 'swapped': 0}] tab"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/switch-account.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Đổi tài khoản cho nhân viên\\n\\nChuyển danh tính, bộ nhớ và skill của nhân viên s'"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/cli answers 200 with “Dòng lệnh muse4ai” as its heading and in its tab title, in “vi”, its 1 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='Dòng lệnh muse4ai' title='Dòng lệnh muse4ai · Muse4AI' lang=vi pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Hộp thoại Tạo khoá API đang chọn quyền “Quản lý nhân viên” kèm lời giải thích.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/cli.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Dòng lệnh muse4ai\\n\\nDùng lệnh muse4ai trong cửa sổ dòng lệnh để xem nhân viên, '"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/employee-api answers 200 with “Nhân viên và việc: tra cứu REST và MCP” as its heading and in its tab title, in “vi”, its 1 picture(s) loaded and showing and its table of 27 rows complete",
+   "ok": true,
+   "note": "200 h1='Nhân viên và việc: tra cứu REST và MCP' title='Nhân viên và việc: tra cứu REST và MCP · Muse4AI' lang=vi pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Hộp thoại Tạo khoá API đang chọn quyền “Quản lý nhân viên” kèm lời giải thích.', 'remote': False, 'swapped': 0}] tables=[{'caption': 'Các tuyến REST của nhân viên và việc, kèm công cụ MCP và quyền cần có', 'columns': 3, 'rows': 27, 'empty': 0}]"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/employee-api.md is the same article as Markdown, table included",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Nhân viên và việc: tra cứu REST và MCP\\n\\nCho AI agent gọi nhân viên Muse bằng t'"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/install-linux answers 200 with “Chạy Muse4AI trên Linux (thử nghiệm)” as its heading and in its tab title, in “vi”, its 2 picture(s) loaded and showing",
+   "ok": true,
+   "note": "200 h1='Chạy Muse4AI trên Linux (thử nghiệm)' title='Chạy Muse4AI trên Linux (thử nghiệm) · Muse4AI' lang=vi pics=[{'w': 720, 'h': 450, 'shown': True, 'alt': 'Cài đặt › Bảo mật trên Linux có thông báo máy này không có kho khoá.', 'remote': False, 'swapped': 0}, {'w': 720, 'h': 450, 'shown': True, 'alt': 'Cài đặt › Giới thiệu trên Linux: nhãn bản Linux thử nghiệm và thẻ Cập nhật.', 'remote': False, 'swapped': 0}] tables=[]"
+  },
+  {
+   "check": "DOC-01 web [vi]: /vi/docs/install-linux.md is the same article as Markdown",
+   "ok": true,
+   "note": "200 text/markdown; charset=utf-8 '# Chạy Muse4AI trên Linux (thử nghiệm)\\n\\nChạy bản Linux thử nghiệm, xử lý thông b'"
+  },
+  {
+   "check": "DOC-01 web [vi]: no error was thrown on those pages",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "DOC-01 web: llms.txt, the index agents read, names the Markdown copy of each of the six articles",
+   "ok": true,
+   "note": "200"
+  },
+  {
+   "check": "DOC-01 web: the sitemap lists each of them in both languages",
+   "ok": true,
+   "note": "200"
+  },
+  {
+   "check": "DOC-01 web: an article that does not exist is a 404, not an empty page",
+   "ok": true,
+   "note": "404"
+  }
+ ]
+}

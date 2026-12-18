@@ -1,0 +1,65 @@
+PASS LNX-01 archive: release/Muse4AI-2.0.0-beta.35-linux-x64.tar.gz and its .sha256 exist
+PASS LNX-01 archive: the .sha256 file is `<digest>  <file name>` of this archive
+PASS LNX-01 archive: sha256sum -c accepts it
+PASS LNX-01 archive: one top folder named like the archive
+PASS LNX-01 archive: entries belong to root (not the build machine's user)
+PASS LNX-01 archive: bin/muse4ai is a link to ../resources/cli/muse4ai
+PASS LNX-01 archive: no path leaves the top folder
+PASS LNX-01 archive: tar -xzf extracts it
+PASS LNX-01 archive: launcher, app, scripts and the command line are executable
+PASS LNX-01 archive: README.txt, HUONG-DAN.txt, app.asar, icon and muse4ai.mjs are inside
+PASS LNX-03 archive: both read-me files say the Linux build is experimental, sign-in needs a screen, and what happens without a key store
+PASS LNX-01 launcher: without a screen it ends with exit 1 and names xvfb-run and VNC
+PASS LNX-01 launcher: as root without --no-sandbox it ends with exit 1 and says why
+PASS LNX-03 launcher: --help says experimental and that signing in to Muse needs a real screen
+PASS LNX-02 launcher: ./muse4ai --version prints 2.0.0-beta.35 with no Node.js on the PATH
+PASS LNX-02 launcher: bin/muse4ai --version prints 2.0.0-beta.35 with no Node.js on the PATH
+PASS LNX-02 launcher: bin/muse4ai --help lists the commands (assign, swap, sync)
+PASS LNX-01 install.sh: exit 0
+PASS LNX-01 install.sh: the menu entry starts this copy's launcher (path with a space quoted)
+PASS LNX-01 install.sh: ~/.local/bin/muse4ai points at this copy's command line
+PASS LNX-02 install.sh: the installed `muse4ai` command runs (no Node.js on the PATH)
+PASS LNX-01 install.sh: running it again changes nothing and still succeeds
+PASS LNX-01 uninstall.sh: exit 0; the menu entry, the command and the autostart entry of this copy are gone
+PASS LNX-01 uninstall.sh: the app folder itself is left for the user to delete
+PASS LNX-01 uninstall.sh: another copy's menu entry and a file of the user's are left alone
+PASS LNX-01 real: ./muse4ai on a virtual screen opens the app's window
+PASS LNX-01 real: the window knows it runs on Linux
+PASS LNX-01 real: as root with --no-sandbox the pages run without Chromium's sandbox (what the launcher warned about)
+PASS LNX-01 real: the app reports version 2.0.0-beta.35
+PASS LNX-01 real: GET /v1/health answers 200
+PASS LNX-01 real: a call without a key is refused (401)
+PASS LNX-01 real: data lives in ~/.config/MuseStudio, outside the app folder
+PASS LNX-03 real: the data folder is for this user alone (0700)
+PASS LNX-03 real: on a machine without a key store the app says its secrets are not encrypted
+PASS LNX-03 real: the vault file is readable by this user alone (0600)
+PASS LNX-03 real: what it holds is marked unencrypted (plain:), never dressed up as encrypted
+PASS LNX-03 real: Cài đặt › Bảo mật shows the notice “không có kho khoá … lưu không mã hoá”
+PASS LNX-03 real: the same screen no longer claims Windows (DPAPI) protection
+PASS LNX-03 real: Giới thiệu says “bản Linux thử nghiệm” and how to update by hand
+PASS LNX-03 real: Chung names the machine, not Windows, for start-with-the-session
+PASS LNX-01 real: start-with-the-session writes ~/.config/autostart/muse4ai.desktop for this copy's launcher, hidden
+PASS LNX-01 real: turning it off removes the entry
+PASS LNX-01 real: ./muse4ai --quit ends the running copy
+PASS LNX-01 real: the app's own log has the start line and no error-level line
+PASS LNX-02 staff: two accounts of the fake Muse are ready on Linux
+PASS LNX-02 staff: the agent API listens
+PASS LNX-02 staff: an employee is created over REST from account An (201)
+PASS LNX-02 cli: `muse4ai status` reaches the app — run by the app's own program, no Node.js on the PATH
+PASS LNX-02 cli: the key never appears in what the command prints
+PASS LNX-02 cli: `employees` lists Biên kịch
+PASS LNX-02 cli: `sync bien-kich` backs the profile up (exit 0)
+PASS LNX-02 cli: `files` shows the five profile files
+PASS LNX-02 cli: `cat bien-kich IDENTITY.md` prints the file byte for byte
+PASS LNX-02 cli: `assign … --wait` gives the task and returns its answer (exit 0)
+PASS LNX-02 cli: the same --request-id gives the same task, not a second one
+PASS LNX-02 cli: `swap bien-kich --to Bình --clean` moves the employee (exit 0)
+PASS LNX-02 cli: the employee now works on Bình (the API names the account by its alias, never its id)
+PASS LNX-02 staff: the profile files are in Bình's Muse home
+PASS LNX-02 cli: a task after the change is done on the new account
+PASS LNX-02 cli: `export -o` writes the employee's ZIP
+PASS LNX-02 cli: an unknown employee is exit 1, not a crash
+PASS LNX-02 staff: the employee's page on Linux shows the new account and the change in its history
+PASS LNX-02 staff: the app ends cleanly on SIGTERM
+
+63/63 passed in 21.6 s — /tmp/e2e-linux/run/img/run.json

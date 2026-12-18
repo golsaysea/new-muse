@@ -1,0 +1,47 @@
+{
+  "source": "Muse live history, current normalise + checked bridge",
+  "result": "PASS",
+  "results": [
+    {
+      "kind": null,
+      "turns": 2,
+      "choices": [
+        {
+          "options": [
+            "Gentle spin",
+            "Camera push-in",
+            "Still image"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": null,
+      "turns": 1,
+      "choices": [
+        {
+          "options": [
+            "Create a red apple scene from scratch and hand-animate it",
+            "I'll upload the correct apple image"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": null,
+      "turns": 1,
+      "choices": []
+    },
+    {
+      "kind": null,
+      "turns": 1,
+      "choices": [
+        {
+          "options": [
+            "Make the still image of him adjusting the plant"
+          ]
+        }
+      ]
+    }
+  ]
+}

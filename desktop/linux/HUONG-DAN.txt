@@ -1,0 +1,60 @@
+New-muse cho Linux (x64) - BẢN THỬ NGHIỆM (Phiên bản Giáng Sinh)
+==================================================================
+Cầu nối AI agent - dùng được với Muse. Mã nguồn mở (MIT). Nghiên cứu, phi thương mại. Không liên quan tới Meta.
+
+Bản này chạy cùng một app như trên Windows. Những gì đã thử trên Linux: khởi động trên màn hình ảo, API cho agent
+(REST + MCP), dòng lệnh `new-muse`, Nhân viên Muse (hồ sơ, sao lưu, giao việc, đổi tài khoản) với cổng Muse giả.
+
+CHẠY
+  ./new-muse                 mở app
+  ./install.sh               đưa New-muse vào menu ứng dụng và lệnh `new-muse` (dòng lệnh) vào ~/.local/bin
+  ./new-muse --help          mọi tuỳ chọn của trình khởi động
+
+TRÊN MÁY CHỦ (không màn hình)
+  xvfb-run -a ./new-muse     chạy trên màn hình ảo (gói: xvfb)
+  Đăng nhập Muse cần màn hình thật: phiên máy bàn, hoặc VNC vào màn hình ảo (ví dụ x11vnc).
+  Đăng nhập xong app chạy tiếp được mà không cần ai nhìn.
+  Dừng app:  ./new-muse --quit   (gõ ở terminal cùng màn hình)  hoặc  kill <pid>  - app đóng kho dữ liệu rồi mới thoát.
+
+MÁY CẦN CÓ
+  Linux 64-bit dùng glibc (Ubuntu 22.04+, Debian 12+, Fedora 39+…) và các thư viện mà app Chromium nào cũng cần:
+  GTK 3, NSS, ALSA, libgbm, libxss. Thiếu thư viện nào thì terminal nêu tên thư viện đó.
+
+HỘP CÁT (SANDBOX)
+  Hộp cát của Chromium cần user namespace cho chương trình thường, hoặc tệp trợ giúp setuid. Ubuntu 24.04+ và
+  phần lớn container hạn chế cách thứ nhất. Nếu ./new-muse báo vậy, chạy một lần:  ./install.sh --sandbox
+  (hỏi mật khẩu của anh/chị). Tệp trợ giúp chỉ chạy được khi đường dẫn thư mục không có dấu cách: hãy để
+  New-muse ở đường dẫn gọn như ~/New-muse.
+  Chromium từ chối chạy bằng root; hãy dùng tài khoản thường. `--no-sandbox` chạy được nhưng trang web không còn bị cô lập.
+
+BÍ MẬT (mật khẩu proxy, token đường hầm, khoá ký)
+  Máy có kho khoá của máy bàn (GNOME Keyring, KWallet) thì bí mật được mã hoá riêng cho tài khoản của anh/chị.
+  Máy không có - máy chủ trần, màn hình ảo - thì bí mật được lưu KHÔNG mã hoá trong ~/.config/New-muse/vault.json,
+  chỉ tài khoản của anh/chị đọc được. App nói rõ đang ở trường hợp nào trong Cài đặt > Bảo mật.
+  Bí mật lưu khi có kho khoá thì phiên không có kho khoá không mở được. Nếu cùng một dữ liệu chạy cả hai kiểu,
+  hãy luôn thêm  --password-store=basic  để không phụ thuộc kho khoá.
+
+DÒNG LỆNH
+  bin/new-muse --help        status, employees, assign, wait, task, files, swap… (app tự chạy lệnh này,
+                             không cần cài Node.js). Nhập khoá: bin/new-muse login
+
+MỞ CÙNG PHIÊN ĐĂNG NHẬP
+  Cài đặt > Chung > “Mở New-muse khi đăng nhập máy” ghi tệp ~/.config/autostart/new-muse.desktop.
+  Đóng cửa sổ thì app vẫn chạy dưới khay. Máy bàn không có khay (GNOME trơn) sẽ không hiện biểu tượng:
+  chạy lại ./new-muse để cửa sổ hiện lên.
+
+CẬP NHẬT
+  Tải gói mới, giải nén cạnh gói này, chạy ./install.sh của gói mới, xoá thư mục cũ.
+  Dữ liệu nằm ngoài thư mục nên còn nguyên. App báo khi có bản mới; trên Linux app không tự cài.
+
+GỠ
+  ./uninstall.sh             gỡ mục trong menu, lệnh và mục tự mở của bản này; dữ liệu giữ nguyên.
+
+DỮ LIỆU
+  ~/.config/New-muse         kho dữ liệu, bí mật, nhật ký, nhân viên, hồ sơ trình duyệt của các tài khoản Muse
+  ~/Pictures/New-muse        thư viện ảnh/video (đổi được trong Cài đặt)
+
+KIỂM TỆP TẢI VỀ
+  sha256sum -c New-muse-<bản>-linux-x64.tar.gz.sha256
+
+https://golsaysea.github.io/new-muse

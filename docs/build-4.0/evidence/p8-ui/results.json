@@ -1,0 +1,847 @@
+{
+ "results": [
+  {
+   "check": "setup: four fake accounts ready",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "ROT-03: an account is added with “Vẫn dùng để tạo ảnh/video” off",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-01 sidebar item “Nhân viên” opens /employees",
+   "ok": true,
+   "note": "/employees"
+  },
+  {
+   "check": "UI-01 empty state: “Chưa có nhân viên”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-01 empty state: “Tạo nhân viên đầu tiên” button",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S1a dialog opens",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 dialog takes the focus and keeps it (Tab / Shift+Tab)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 every control has a name — create dialog",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "UI-05 Esc closes the dialog",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 Esc created nothing",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S1a toast “Đã tạo nhân viên Biên kịch”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S1a employee created from account An and backed up",
+   "ok": true,
+   "note": "{\"id\": \"em_3f61f9c6-6f54-4932-bf88-d675ce19ce58\", \"name\": \"Biên kịch\", \"handle\": \"bien-kich\", \"description\": \"Viết kịch bản video ngắn 30 giây\", \"avatar\": 0, \"accountId\": \"4f11d77e-7327-484e-b0fd-a23b43c25626\", \"swapMode\": \"merge\", \"autoSwap\": false, \"syncedAt\": 1796463416037, \"syncError\": null, \"sy"
+  },
+  {
+   "check": "UI-01 card: name + status",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-01 card: account",
+   "ok": true,
+   "note": "Biên kịch | @bien-kich | Rảnh | Tài khoản | An | Việc | Không có việc đang mở | Sao lưu | vừa xong"
+  },
+  {
+   "check": "UI-01 card: work in hand",
+   "ok": true,
+   "note": "Biên kịch | @bien-kich | Rảnh | Tài khoản | An | Việc | Không có việc đang mở | Sao lưu | vừa xong"
+  },
+  {
+   "check": "UI-01 card: latest backup",
+   "ok": true,
+   "note": "Biên kịch | @bien-kich | Rảnh | Tài khoản | An | Việc | Không có việc đang mở | Sao lưu | vừa xong"
+  },
+  {
+   "check": "UI-05 Enter on the card opens the employee",
+   "ok": true,
+   "note": "/employees/em_3f61f9c6-6f54-4932-bf88-d675ce19ce58"
+  },
+  {
+   "check": "UI-02 header: name, handle, status",
+   "ok": true,
+   "note": "Biên kịch |  | @bien-kich |  | Viết kịch bản video ngắn 30 giây |  | Rảnh | Rảnh | Tài khoản | An | Đổi tài khoản | Sao lưu | vừa xong · 5 tệp · 446 B"
+  },
+  {
+   "check": "UI-02 header: account + latest backup",
+   "ok": true,
+   "note": "Biên kịch |  | @bien-kich |  | Viết kịch bản video ngắn 30 giây |  | Rảnh | Rảnh | Tài khoản | An | Đổi tài khoản | Sao lưu | vừa xong · 5 tệp · 446 B"
+  },
+  {
+   "check": "UI-02 header button “Giao việc”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-02 header button “Sao lưu ngay”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-02 header button “Xuất ZIP”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-02 header button “Đổi tài khoản”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-02 card Identity: plain lines, no Markdown marks",
+   "ok": true,
+   "note": "Identity | IDENTITY.md |  | Biên kịch |  | Tôi viết kịch bản ngắn cho video 30 giây. |  | • Giọng: gần gũi |  | Mở | Sửa"
+  },
+  {
+   "check": "UI-02 card Soul: plain lines, no Markdown marks",
+   "ok": true,
+   "note": "Soul | SOUL.md |  | Soul |  | Thẳng thắn, ấm áp, không dài dòng. |  | Mở | Sửa"
+  },
+  {
+   "check": "UI-02 card Memory: plain lines, no Markdown marks",
+   "ok": true,
+   "note": "Memory | MEMORY.md |  | Memory |  | • Khách thích mở đầu bằng câu hỏi. |  | Mở | Sửa"
+  },
+  {
+   "check": "UI-02 skills listed",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-02 headings read as words (count apart from the title)",
+   "ok": true,
+   "note": "['Biên kịch', 'Identity', 'Soul', 'Memory', 'Skill 1', 'Việc gần đây', 'Lịch sử đổi tài khoản 0', 'Tất cả tệp\\n5', 'Bản sao lưu\\n1', 'Thiết lập']"
+  },
+  {
+   "check": "UI-02 recent tasks section",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-02 account history section",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-02 “Tất cả tệp” lists the profile's files",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-02 “Bản sao lưu”: a snapshot with Tải ZIP + Khôi phục",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 every control has a name — employee page",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "UI-02 “Xuất ZIP” saves a package",
+   "ok": true,
+   "note": "['bien-kich-20261205-0936.zip']"
+  },
+  {
+   "check": "S2c editor opens with the file's text",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S2c toast “Đã lưu SOUL.md”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S2c after the save the panel shows the saved text",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 Esc right after “Đã lưu” closes the file panel",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S2c the card shows the new text",
+   "ok": true,
+   "note": "Soul | SOUL.md |  | Soul |  | Thẳng thắn, ấm áp, không dài dòng. |  | Luôn hỏi lại khi đề bài mơ hồ. |  | Mở | Sửa"
+  },
+  {
+   "check": "PRF “Sao lưu ngay”: no change (the edit above is already on Muse)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "PRF “Sao lưu ngay”: 1 file changed on Muse",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S3 key N opens “Giao việc cho Biên kịch”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S3 the task dialog takes text only (no attachment control)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 every control has a name — task dialog",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "S3 toast “Đã giao việc V-0001 cho Biên kịch”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S3 the new task opens",
+   "ok": true,
+   "note": "/employees/em_3f61f9c6-6f54-4932-bf88-d675ce19ce58/tasks/V-0001"
+  },
+  {
+   "check": "TSK-03 the turn ran on the employee's account",
+   "ok": true,
+   "note": "{\"seq\": 1, \"code\": \"V-0001\", \"employeeId\": \"em_3f61f9c6-6f54-4932-bf88-d675ce19ce58\", \"employeeName\": \"Biên kịch\", \"employeeHandle\": \"bien-kich\", \"title\": \"Viết 3 mở đầu cho video giới thiệu quán cà phê sách\", \"prompt\": \"Viết 3 mở đầu cho video giới thiệu quán cà phê sách\", \"state\": \"done\", \"ownerId"
+  },
+  {
+   "check": "UI-03 task panel shows the code + state",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 the request as given",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-04 log: given “Trong app”, started on An, sent, answered — in that order",
+   "ok": true,
+   "note": "09:36 | Giao việc · Trong app | 09:36 | Đã bắt đầu trên tài khoản An | 09:37 | Đã gửi cho Muse | 09:37 | Muse đã trả lời, kèm 1 tệp"
+  },
+  {
+   "check": "UI-03 answer rendered as Markdown (heading, bold)",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 answer rendered as Markdown (_italic_, no marker left)",
+   "ok": true,
+   "note": "ệu quán cà phê sách |  | Kết quả | Chép | Ba mở đầu | Bạn có biết vì sao… | Thử tưởng tượng… | Dừng lại 3 giây |  | <script>window.__pwned = 1</script><img src=x onerror=\"window.__pwned = 2\"> |  | xem mẫu |  | 20261205-093701_825fca_1_ba-mo-dau.md | 24 B | Xem | Mở | Mở thư mục | Nhắn tiếp | 0/32.000 ký tự · Ctrl+Enter để gửi | Gửi | Dòng việc | 09:36 | Giao việc · Trong app | 09:36 | Đã bắt đầu trên tài khoản An | 09:37 | Đã gửi cho Muse | 09:37 | Muse đã trả lời, kèm 1 tệp | Chép mã | Xoá việc"
+  },
+  {
+   "check": "UI-03 a link of the answer is a button, never an address the app follows by itself",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 the link asks first and shows the whole address",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 saying no to the link closes the question and opens nothing",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 Markdown is safe: script and handler of the answer never ran",
+   "ok": true,
+   "note": "{'pwned': None, 'scripts': 0, 'js': 0}"
+  },
+  {
+   "check": "UI-03 file Muse returned is listed",
+   "ok": true,
+   "note": "lại 3 giây |  | <script>window.__pwned = 1</script><img src=x onerror=\"window.__pwned = 2\"> |  | xem mẫu |  | 20261205-093701_825fca_1_ba-mo-dau.md | 24 B | Xem | Mở | Mở thư mục | Nhắn tiếp | 0/32.000 ký tự · Ctrl+Enter để gửi | Gửi | Dòng việc | 09:36 | Giao việc · Trong app | 09:36 | Đã bắt đầu trên tài khoản An | 09:37 | Đã gửi cho Muse | 09:37 | Muse đã trả lời, kèm 1 tệp | Chép mã | Xoá việc"
+  },
+  {
+   "check": "UI-03 done: Nhắn tiếp + Chép mã + Xoá việc; no Huỷ, no Chạy lại",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 every control has a name — task panel",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "UI-03 toast “Đã nhắn tiếp cho V-0001”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 follow-up answered as turn 2",
+   "ok": true,
+   "note": "[{\"no\": 1, \"message\": \"Viết 3 mở đầu cho video giới thiệu quán cà phê sách\", \"state\": \"done\", \"jobId\": \"825fca94-7cfd-4d3b-abb8-0c1e0ff4359d\", \"accountId\": \"4f11d77e-7327-484e-b0fd-a23b43c25626\", \"carried\": false, \"error\": null, \"createdAt\": 1796463419669, \"startedAt\": 1796463419671, \"endedAt\": 1796"
+  },
+  {
+   "check": "UI-03 the panel shows turn 2 and its answer",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 Esc closes the task panel",
+   "ok": true,
+   "note": "/employees/em_3f61f9c6-6f54-4932-bf88-d675ce19ce58"
+  },
+  {
+   "check": "S3 second task V-0002",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 running: “Đang chờ Muse trả lời” + a clock",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 running: the clock moves",
+   "ok": true,
+   "note": "Đang chờ Muse trả lời · 0 s → Đang chờ Muse trả lời · 2 s"
+  },
+  {
+   "check": "UI-03 running: Huỷ việc, no Chạy lại, no reply box",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-01 card shows the work in hand while a task runs",
+   "ok": true,
+   "note": "Biên kịch | @bien-kich | Đang làm | Tài khoản | An | Việc | V-0002 Tóm tắt báo cáo quý 3 | Sao lưu | vừa xong"
+  },
+  {
+   "check": "UI-03 Huỷ asks first",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 toast “Đã huỷ V-0002”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 cancelled: Chạy lại offered",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "TSK-04 log has the cancellation",
+   "ok": true,
+   "note": "09:37 | Giao việc · Trong app | 09:37 | Đã bắt đầu trên tài khoản An | 09:37 | Đã gửi cho Muse | 09:37 | Đã huỷ · Trong app"
+  },
+  {
+   "check": "TSK-06 queue commands on a cancelled turn are refused (retry, change account, resend)",
+   "ok": true,
+   "note": "['\"Lượt này thuộc một việc của nhân viên — hãy bấm “Chạy lại” ở việc đó\"', '\"Chỉ đổi tài khoản cho lượt đang chờ\"', '\"Lượt không cần xem lại\"']"
+  },
+  {
+   "check": "TSK-06 queue commands on an answered turn are refused (retry, change account, resend)",
+   "ok": true,
+   "note": "['\"Lượt này thuộc một việc của nhân viên — hãy bấm “Chạy lại” ở việc đó\"', '\"Chỉ đổi tài khoản cho lượt đang chờ\"', '\"Lượt không cần xem lại\"']"
+  },
+  {
+   "check": "S10 queue panel of a task's turn offers “Mở việc V-0002”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S10 … and none of the re-send actions",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "S10 “Mở việc” leads to the task",
+   "ok": true,
+   "note": "/employees/tasks/V-0002"
+  },
+  {
+   "check": "S10 Studio card of a task's turn: “Mở việc V-0001”, no “Hỏi tiếp”",
+   "ok": true,
+   "note": "Viết 3 mở đầu cho video giới thiệu quán cà phê sách | Hỏi đáp | · | An | · | 09:36 | Ba mở đầu | Bạn có biết vì sao… | Thử tưởng tượng… | Dừng lại 3 giây |  | <script>window.__pwned = 1</script><img src=x onerror=\"window.__pwned = 2\"> |  | xem mẫu |  | ba-mo-dau.md | 24 B | Xem | Mở | Mở thư mục | Mở việc V-0001 | Chép câu trả lời"
+  },
+  {
+   "check": "TSK-06 nothing was sent behind the task's back",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 toast “Đã xếp V-0002 chạy lại”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-03 “Chạy lại” at the task sends once more and gets the answer",
+   "ok": true,
+   "note": "{\"seq\": 2, \"code\": \"V-0002\", \"employeeId\": \"em_3f61f9c6-6f54-4932-bf88-d675ce19ce58\", \"employeeName\": \"Biên kịch\", \"employeeHandle\": \"bien-kich\", \"title\": \"Tóm tắt báo cáo quý 3\", \"prompt\": \"Tóm tắt báo cáo quý 3 thành 5 gạch đầu dòng\", \"state\": \"done\", \"ownerId\": null, \"ownerLabel\": null, \"turnCoun"
+  },
+  {
+   "check": "UI-03 the turn of a re-run is named “Chạy lại · lượt 2”, not a follow-up",
+   "ok": true,
+   "note": "V-0002 | Xong | Xong | Tóm tắt báo cáo quý 3 |  | Biên kịch · Người giao: Trong app · 09:37 |  | Yêu cầu |  | Tóm tắt báo cáo quý 3 thành 5 gạch đầu dòng |  | Chạy lại · lượt 2 |  | Tóm tắt báo cáo quý 3 thành 5 gạch đầu dòng |  | Kết quả · lượt 2 | Chép |  | 5 gạch đầu dòng của quý 3. |  | Nhắn tiếp | 0/32.000 ký tự · Ctrl+Enter để gửi | Gửi | Dòng việc | 09:37 | Giao việc · Trong app | 09:37 | Đ"
+  },
+  {
+   "check": "UI-03 a follow-up keeps its own name (V-0001: “Nhắn tiếp · lượt 2”)",
+   "ok": true,
+   "note": "V-0001 | Xong | Xong | Viết 3 mở đầu cho video giới thiệu quán cà phê sách |  | Biên kịch · Người giao: Trong app · 09:36 |  | Yêu cầu |  | Viết 3 mở đầu cho video giới thiệu quán cà phê sách |  | Kết quả | Chép | Ba mở đầu | Bạn có biết vì sao… | Thử tưởng tượng… | Dừng lại 3 giây |  | <script>window.__pwned = 1</script><img src=x onerror=\"window.__pwned = 2\"> |  | xem mẫu |  | 20261205-093701_82"
+  },
+  {
+   "check": "S5 “Tất cả việc” lists both tasks",
+   "ok": true,
+   "note": "['V-0002\\nTóm tắt báo cáo quý 3\\nBiên kịch\\nXong\\nTrong app\\nvừa xong', 'V-0001\\nViết 3 mở đầu cho video giới thiệu quán cà phê sách\\nBiên kịch\\nXong\\nTrong app\\nvừa xong']"
+  },
+  {
+   "check": "S5 search by code",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S5 empty by filter",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 every control has a name — all tasks",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "S6 dialog opens",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S6 “Nạp thêm” by default: a preview, no clean-up warning",
+   "ok": true,
+   "note": "Đổi tài khoản cho Biên kịch | Tài khoản đích | Bình | Chi | Dũng |  | Tài khoản An trở thành tài khoản rời; tệp trên đó không bị đụng. |  | Cách nạp hồ sơ | Nạp thêm | Làm sạch rồi nạp |  | Hồ sơ của nhân viên được ghi lên tài khoản đích; tệp sẵn có ở đó mà hồ sơ không có thì giữ nguyên. |  | Xem trước: Ghi 5 · Xoá 0 · Đã khớp 0 · Giữ 2 | Huỷ | Bắt đầu đổi"
+  },
+  {
+   "check": "S6 “Nạp thêm” needs no typed confirmation",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "SWP-08 names the target and the number of files to delete",
+   "ok": true,
+   "note": "Đổi tài khoản cho Biên kịch | Tài khoản đích | Bình | Chi | Dũng |  | Tài khoản An trở thành tài khoản rời; tệp trên đó không bị đụng. |  | Cách nạp hồ sơ | Nạp thêm | Làm sạch rồi nạp |  | Tệp bộ nhớ và skill riêng đang có trên tài khoản đích mà hồ sơ không có sẽ bị xoá, rồi hồ sơ của nhân viên được ghi lên. |  | Xem trước: Ghi 5 · Xoá 2 · Đã khớp 0 · Giữ 0 |  | Làm sạch tài khoản Bình: 2 tệp trên tài khoản này sẽ bị xoá. |  | Hội thoại cũ của tài khoản này không xoá được từ app; muốn xoá hết, dùng nút Reset trong Settings › Data controls của Muse. |  | Xem 2 tệp sẽ xoá | Gõ “Bình” để xác nhậ"
+  },
+  {
+   "check": "SWP-08 says old conversations cannot be deleted from the app",
+   "ok": true,
+   "note": "Đổi tài khoản cho Biên kịch | Tài khoản đích | Bình | Chi | Dũng |  | Tài khoản An trở thành tài khoản rời; tệp trên đó không bị đụng. |  | Cách nạp hồ sơ | Nạp thêm | Làm sạch rồi nạp |  | Tệp bộ nhớ và skill riêng đang có trên tài khoản đích mà hồ sơ không có sẽ bị xoá, rồi hồ sơ của nhân viên được ghi lên. |  | Xem trước: Ghi 5 · Xoá 2 · Đã khớp 0 · Giữ 0 |  | Làm sạch tài khoản Bình: 2 tệp trên tài khoản này sẽ bị xoá. |  | Hội thoại cũ của tài khoản này không xoá được từ app; muốn xoá hết, dùng nút Reset trong Settings › Data controls của Muse. |  | Xem 2 tệp sẽ xoá | Gõ “Bình” để xác nhậ"
+  },
+  {
+   "check": "SWP-08 preview counts",
+   "ok": true,
+   "note": "Đổi tài khoản cho Biên kịch | Tài khoản đích | Bình | Chi | Dũng |  | Tài khoản An trở thành tài khoản rời; tệp trên đó không bị đụng. |  | Cách nạp hồ sơ | Nạp thêm | Làm sạch rồi nạp |  | Tệp bộ nhớ và skill riêng đang có trên tài khoản đích mà hồ sơ không có sẽ bị xoá, rồi hồ sơ của nhân viên được ghi lên. |  | Xem trước: Ghi 5 · Xoá 2 · Đã khớp 0 · Giữ 0 |  | Làm sạch tài khoản Bình: 2 tệp trên tài khoản này sẽ bị xoá. |  | Hội thoại cũ của tài khoản này không xoá được từ app; muốn xoá hết, dùng nút Reset trong Settings › Data controls của Muse. |  | Xem 2 tệp sẽ xoá | Gõ “Bình” để xác nhậ"
+  },
+  {
+   "check": "S6a start is locked until the account's name is typed",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S6a a wrong name keeps it locked",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "S6a lists the files that will be deleted",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 every control has a name — change of account dialog",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "S6 finishes: “Biên kịch đã chuyển sang Bình”",
+   "ok": true,
+   "note": "Đổi tài khoản cho Biên kịch |  | Biên kịch đã chuyển sang Bình |  | Ghi 5 · Xoá 2 · Đã khớp 0 · Giữ 0 |  | Đóng"
+  },
+  {
+   "check": "SWP-08 nowhere claims conversations were deleted",
+   "ok": true,
+   "note": "Đổi tài khoản cho Biên kịch |  | Biên kịch đã chuyển sang Bình |  | Ghi 5 · Xoá 2 · Đã khớp 0 · Giữ 0 |  | Đóng"
+  },
+  {
+   "check": "S6 the employee now works on Bình; the old files of Bình are gone, the profile is there",
+   "ok": true,
+   "note": "['IDENTITY.md', 'MEMORY.md', 'SOUL.md', 'memory/2026-12-01.md', 'workspace/custom-skills/viet-kich-ban/SKILL.md']"
+  },
+  {
+   "check": "SWP-11 history on the page: from → to, mode, reason, counts, result",
+   "ok": true,
+   "note": "09:37 · 05/12/2026 | An → | sang |  Bình | Làm sạch rồi nạp · Tự tay · Ghi 5 · Xoá 2 · Đã khớp 0 · Giữ 0 | Xong"
+  },
+  {
+   "check": "SWP-11 history says who asked (by hand)",
+   "ok": true,
+   "note": "09:37 · 05/12/2026 | An → | sang |  Bình | Làm sạch rồi nạp · Tự tay · Ghi 5 · Xoá 2 · Đã khớp 0 · Giữ 0 | Xong"
+  },
+  {
+   "check": "TSK-08 tasks stay with the employee after the change",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-06 the card of Bình names its employee",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-06 switch “Vẫn dùng để tạo ảnh/video” on the card, off by default",
+   "ok": true,
+   "note": "Bình | Sẵn sàng | Proxy | P02 · US | 246 ms | Hôm nay | 0 lượt | Hạn mức Muse | Chưa đọc hạn mức | Đọc ngay | Cách chạy | Tự động | HTTP chưa kiểm | HTTP 0 · Giao diện 0 | 0/10 | Nhân viên | Biên kịch |  | Vẫn dùng để tạo ảnh/video |  | Đang dành riêng cho Biên kịch: không nhận việc tạo ảnh/video tự động. |  | Xem màn hình | Điều khiển"
+  },
+  {
+   "check": "ROT-03 the switch is stored on the account",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "ROT-03 a free account says it always takes image/video work",
+   "ok": true,
+   "note": "An | Sẵn sàng | Hoạt động 09:37 | Proxy | P01 · US | 254 ms | Hôm nay | 3 lượt | Hạn mức Muse | · Free plan | Tuần | đã dùng 5 % · đặt lại Nov 2 | Token bổ sung | Không có | Đọc lúc 09:36 | Cách chạy | Tự động | Đang dùng HTTP | HTTP 0 · Giao diện 0 | 0/10 | Nhân viên | Chưa gắn — tài khoản rời |  | Vẫn dùng để tạo ảnh/video |  | Tài khoản rời luôn nhận việc tạo ảnh/video. Lựa chọn này có tác dụng khi tài khoản được gắn cho một nhân viên. |  | Xem màn hình | Điều khiển"
+  },
+  {
+   "check": "UI-05 every control has a name — accounts",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "ROT-03 add-account dialog has the checkbox, unticked",
+   "ok": true,
+   "note": "Thêm tài khoản Muse | Tên gọi |  | Chỉ để anh nhận ra trong app — không phải tên đăng nhập Muse. |  | Proxy | P04 · HTTP · US | Đang dùng: Dũng | 238 ms | P02 · HTTP · US | Đang dùng: Bình | 246 ms | P01 · HTTP · US | Đang dùng: An | 254 ms | P03 · HTTP · US | Đang dùng: Chi | 260 ms | Nhập thêm proxy |  | Mọi proxy khoẻ đều đang dùng — chọn một proxy để dùng chung, hoặc nhập thêm proxy. |  | Vẫn dùng để tạo ảnh/video khi đã gắn nhân viên | Không tích: khi được gắn cho một nhân viên, tài khoản chỉ làm việc của nhân viên đó. | Huỷ | Tiếp tục đăng nhập"
+  },
+  {
+   "check": "UI-06 the label leads to the employee",
+   "ok": true,
+   "note": "/employees/em_3f61f9c6-6f54-4932-bf88-d675ce19ce58"
+  },
+  {
+   "check": "UI-04 the task's log follows the language",
+   "ok": true,
+   "note": "09:37 | Assigned · In the app | 09:37 | Started on account An | 09:37 | Sent to Muse | 09:37 | Cancelled · In the app | 09:37 | Backed up (0 files changed) | 09:37 | Re-run · In the app | 09:37 | Started on account An | 09:37 | Sent to Muse | 09:37 | Muse answered | 09:37 | Backed up (0 files changed)"
+  },
+  {
+   "check": "UI-04 task panel in English: no Vietnamese left",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "UI-04 employee page in English: no Vietnamese left",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "UI-04 employee page with its settings open: no Vietnamese left",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "UI-04 employee list in English: no Vietnamese left",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "UI-04 all tasks in English: no Vietnamese left",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "UI-04 accounts in English: no Vietnamese left",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "UI-05 900 px: employee list fits (no sideways scroll, nothing pushed out)",
+   "ok": true,
+   "note": "{\"width\": 901, \"scroll\": 901, \"off\": []}"
+  },
+  {
+   "check": "UI-05 900 px: all tasks fits (no sideways scroll, nothing pushed out)",
+   "ok": true,
+   "note": "{\"width\": 901, \"scroll\": 901, \"off\": []}"
+  },
+  {
+   "check": "UI-05 900 px: employee page fits (no sideways scroll, nothing pushed out)",
+   "ok": true,
+   "note": "{\"width\": 901, \"scroll\": 901, \"off\": []}"
+  },
+  {
+   "check": "UI-05 900 px: task panel fits (no sideways scroll, nothing pushed out)",
+   "ok": true,
+   "note": "{\"width\": 901, \"scroll\": 901, \"off\": []}"
+  },
+  {
+   "check": "UI-05 900 px: accounts fits (no sideways scroll, nothing pushed out)",
+   "ok": true,
+   "note": "{\"width\": 901, \"scroll\": 901, \"off\": []}"
+  },
+  {
+   "check": "UI-05 900 px: change of account dialog fits (no sideways scroll, nothing pushed out)",
+   "ok": true,
+   "note": "{\"width\": 901, \"scroll\": 901, \"off\": []}"
+  },
+  {
+   "check": "S7a a free account: no employee warning",
+   "ok": true,
+   "note": "Xoá tài khoản Dũng? |  | Lượt chưa gửi sẽ quay lại hàng chờ cho tài khoản khác. Hồ sơ trình duyệt và phiên đăng nhập của tài khoản này bị xoá khỏi máy; ảnh/video đã tải vẫn giữ trong thư viện. |  | Gõ “Dũng” để xác nhận | Không | Xoá tài khoản"
+  },
+  {
+   "check": "EMP-06 removing Chi says plainly what happens to “Biên tập”",
+   "ok": true,
+   "note": "Xoá tài khoản Chi? | Tài khoản này đang gắn với nhân viên Biên tập. Xoá xong, Biên tập giữ nguyên hồ sơ đã sao lưu trên máy này và chuyển sang “Cần tài khoản”; việc của Biên tập chờ tới khi bạn gắn tài khoản khác. Muốn lấy thay đổi mới nhất trên Muse, bấm “Sao lưu ngay” ở trang nhân viên trước khi xoá. |  | Lượt chưa gửi sẽ quay lại hàng chờ cho tài khoản khác. Hồ sơ trình duyệt và phiên đăng nhập của tài khoản này bị xoá khỏi máy; ảnh/video đã tải vẫn giữ trong thư viện. |  | Gõ “Chi” để xác nhận | Không | Xoá tài khoản"
+  },
+  {
+   "check": "EMP-06 the account is gone",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "EMP-06 the employee keeps its files and needs an account",
+   "ok": true,
+   "note": "{\"id\": \"em_6bee953d-c96c-4362-a00a-a9ce9b52e0d4\", \"name\": \"Biên tập\", \"handle\": \"bien-tap\", \"description\": \"Soát lỗi và biên tập bài viết\", \"avatar\": 4, \"accountId\": null, \"swapMode\": \"merge\", \"autoSwap\": false, \"syncedAt\": 1796463458099, \"syncError\": null, \"syncErrorAt\": null, \"skipped\": [], \"creat"
+  },
+  {
+   "check": "EMP-06 the card says “Cần tài khoản” / “Chưa gắn”",
+   "ok": true,
+   "note": "Biên tập | @bien-tap | Cần tài khoản | Tài khoản | Chưa gắn | Việc | Không có việc đang mở | Sao lưu | vừa xong"
+  },
+  {
+   "check": "S2 “Cần tài khoản”: a band with “Gắn tài khoản”",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "no renderer error in the whole run",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "check": "restart: the employee is still on Bình, idle, with its files",
+   "ok": true,
+   "note": "{\"id\": \"em_3f61f9c6-6f54-4932-bf88-d675ce19ce58\", \"name\": \"Biên kịch\", \"handle\": \"bien-kich\", \"description\": \"Viết kịch bản video ngắn 30 giây\", \"avatar\": 0, \"accountId\": \"40b7bf75-5acf-4133-a745-11125ac92e44\", \"swapMode\": \"merge\", \"autoSwap\": false, \"syncedAt\": 1796463442520, \"syncError\": null, \"sy"
+  },
+  {
+   "check": "restart: ROT-03 the switch of Bình is still on",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "restart: V-0001 keeps both turns and its answer",
+   "ok": true,
+   "note": "{\"seq\": 1, \"code\": \"V-0001\", \"employeeId\": \"em_3f61f9c6-6f54-4932-bf88-d675ce19ce58\", \"employeeName\": \"Biên kịch\", \"employeeHandle\": \"bien-kich\", \"title\": \"Viết 3 mở đầu cho video giới thiệu quán cà p"
+  },
+  {
+   "check": "restart: EMP-06 “Biên tập” still needs an account and keeps its files",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "restart: SWP-11 the change An → Bình is still in the history",
+   "ok": true,
+   "note": "09:37 · 05/12/2026 | An → | sang |  Bình | Làm sạch rồi nạp · Tự tay · Ghi 5 · Xoá 2 · Đã khớp 0 · Giữ 0 | Xong"
+  },
+  {
+   "check": "UI-07 data: 200 employees",
+   "ok": true,
+   "note": "200 []"
+  },
+  {
+   "check": "UI-07 data: 2000 tasks in several states, one running",
+   "ok": true,
+   "note": "{'running': 1, 'waiting_account': 1711, 'cancelled': 286, 'done': 2} []"
+  },
+  {
+   "check": "UI-07 the team list is virtual (a screenful of cards, not 200)",
+   "ok": true,
+   "note": "24"
+  },
+  {
+   "check": "UI-07 the title counts everyone",
+   "ok": true,
+   "note": "Nhân viên |  | 200 nhân viên · 1 đang làm việc |  | Giao việc | Nhập ZIP | Tạo nhân viên | Đội | Tất cả việc | Biên kịch | @bien-kich | Đang làm | Tài khoản | Bình | Việc | V-2000 Lời dẫn bản tin sáng"
+  },
+  {
+   "check": "UI-07 no card of the team ticks (cards carry no clock)",
+   "ok": true,
+   "note": "{'rows': 24, 'changed': [], 'ticking': []}"
+  },
+  {
+   "check": "UI-07 team: scrolled to the last card with a screenful in the page",
+   "ok": true,
+   "note": "{'frames': 284, 'seconds': 4.7, 'median': 16.7, 'p95': 16.7, 'p99': 16.8, 'max': 16.8, 'over34': 0, 'over50': 0, 'over100': 0, 'rowsMax': 39, 'scrolledPx': 11711, 'totalPx': 12328, 'lastRow': 'Nhân viên thử 199@nhan-vien-thu-199Cần tài khoảnTài khoảnChưa gắnViệcV-0200 Việc'}"
+  },
+  {
+   "check": "UI-07 team: frames — median ≤ 20 ms, p95 ≤ 34 ms, none over 100 ms",
+   "ok": true,
+   "note": "{'frames': 284, 'seconds': 4.7, 'median': 16.7, 'p95': 16.7, 'p99': 16.8, 'max': 16.8, 'over34': 0, 'over50': 0, 'over100': 0, 'rowsMax': 39, 'scrolledPx': 11711, 'totalPx': 12328, 'lastRow': 'Nhân viên thử 199@nhan-vien-thu-199Cần tài khoảnTài khoảnChưa gắnViệcV-0200 Việc'}"
+  },
+  {
+   "check": "UI-07 search without accents finds one of 200",
+   "ok": true,
+   "note": "Biên kịch | @bien-kich | Đang làm | Tài khoản | Bình | Việc | V-2000 Lời dẫn bản tin sáng | Sao lưu | 1 phút trước"
+  },
+  {
+   "check": "G1 an employee's page opens with its files in ≤ 300 ms (5 of 5)",
+   "ok": true,
+   "note": "[41, 29, 29, 30, 30]"
+  },
+  {
+   "check": "UI-02 “Việc gần đây” shows the 10 newest of an employee with more than 10 tasks",
+   "ok": true,
+   "note": "11 tasks; shown ['V-1993', 'V-1794', 'V-1595', 'V-1396', 'V-1197', 'V-0998', 'V-0799', 'V-0600', 'V-0401', 'V-0202']; newest ['V-1993', 'V-1794', 'V-1595', 'V-1396', 'V-1197', 'V-0998', 'V-0799', 'V-0600', 'V-0401', 'V-0202', 'V-0003']"
+  },
+  {
+   "check": "UI-02 “Xem tất cả” opens the task list narrowed to that employee, with every task of it",
+   "ok": true,
+   "note": "11 of 11; filter em_6bee953d-c96c-4362-a00a-a9ce9b52e0d4"
+  },
+  {
+   "check": "UI-07 the task list is virtual (a screenful of rows, not 2 000)",
+   "ok": true,
+   "note": "23"
+  },
+  {
+   "check": "UI-07 the newest task is first and it is the running one",
+   "ok": true,
+   "note": "V-2000 | Lời dẫn bản tin sáng | Biên kịch | Đang làm | Trong app | 19 s"
+  },
+  {
+   "check": "UI-07 only the running row ticks",
+   "ok": true,
+   "note": "{'rows': 23, 'changed': ['V-2000 · Lời dẫn bản tin sáng · Đang làm'], 'ticking': ['V-2000 · Lời dẫn bản tin sáng · Đang làm']}"
+  },
+  {
+   "check": "UI-07 tasks: scrolled through all 2 000 to V-0001 with a screenful in the page",
+   "ok": true,
+   "note": "{'frames': 1243, 'seconds': 20.7, 'median': 16.7, 'p95': 16.8, 'p99': 16.8, 'max': 16.8, 'over34': 0, 'over50': 0, 'over100': 0, 'rowsMax': 36, 'scrolledPx': 119399, 'totalPx': 120000, 'lastRow': 'V-0001Viết 3 mở đầu cho video giới thiệu quán cà phê sáchBiên kịchXongTrong app2'}"
+  },
+  {
+   "check": "UI-07 tasks: frames — median ≤ 20 ms, p95 ≤ 34 ms, none over 100 ms",
+   "ok": true,
+   "note": "{'frames': 1243, 'seconds': 20.7, 'median': 16.7, 'p95': 16.8, 'p99': 16.8, 'max': 16.8, 'over34': 0, 'over50': 0, 'over100': 0, 'rowsMax': 36, 'scrolledPx': 119399, 'totalPx': 120000, 'lastRow': 'V-0001Viết 3 mở đầu cho video giới thiệu quán cà phê sáchBiên kịchXongTrong app2'}"
+  },
+  {
+   "check": "UI-07 at the end of the list (no running row in view) nothing ticks",
+   "ok": true,
+   "note": "{'rows': 23, 'changed': ['V-0002 · Tóm tắt báo cáo quý 3 · Xong'], 'ticking': []}"
+  },
+  {
+   "check": "UI-07 filter “Đã huỷ” at 2 000 tasks",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-07 search by code at 2 000 tasks",
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "UI-05 900 px: all tasks (2 000) fits (no sideways scroll, nothing pushed out)",
+   "ok": true,
+   "note": "{\"width\": 901, \"scroll\": 901, \"off\": []}"
+  },
+  {
+   "check": "UI-05 900 px: team (200) fits (no sideways scroll, nothing pushed out)",
+   "ok": true,
+   "note": "{\"width\": 901, \"scroll\": 901, \"off\": []}"
+  },
+  {
+   "check": "no renderer error with the long lists",
+   "ok": true,
+   "note": "[]"
+  }
+ ],
+ "measures": {
+  "seed_employees": {
+   "count": 198,
+   "ms": 184
+  },
+  "seed_tasks": {
+   "count": 1997,
+   "ms": 56375,
+   "per_task_ms": 28.23
+  },
+  "dataset": {
+   "employees": 200,
+   "tasks": 2000,
+   "states": {
+    "running": 1,
+    "waiting_account": 1711,
+    "cancelled": 286,
+    "done": 2
+   }
+  },
+  "scroll_team": {
+   "frames": 284,
+   "seconds": 4.7,
+   "median": 16.7,
+   "p95": 16.7,
+   "p99": 16.8,
+   "max": 16.8,
+   "over34": 0,
+   "over50": 0,
+   "over100": 0,
+   "rowsMax": 39,
+   "scrolledPx": 11711,
+   "totalPx": 12328,
+   "lastRow": "Nhân viên thử 199@nhan-vien-thu-199Cần tài khoảnTài khoảnChưa gắnViệcV-0200 Việc"
+  },
+  "open_employee_ms": [
+   41,
+   29,
+   29,
+   30,
+   30
+  ],
+  "scroll_tasks": {
+   "frames": 1243,
+   "seconds": 20.7,
+   "median": 16.7,
+   "p95": 16.8,
+   "p99": 16.8,
+   "max": 16.8,
+   "over34": 0,
+   "over50": 0,
+   "over100": 0,
+   "rowsMax": 36,
+   "scrolledPx": 119399,
+   "totalPx": 120000,
+   "lastRow": "V-0001Viết 3 mở đầu cho video giới thiệu quán cà phê sáchBiên kịchXongTrong app2"
+  }
+ }
+}

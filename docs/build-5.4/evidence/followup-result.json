@@ -1,0 +1,12 @@
+{
+  "state": "completed",
+  "path": "http",
+  "conversation_id": "mc_0e4380b2-8700-40a4-a51c-ea3d62a06df4",
+  "result": {
+    "text": "It hasn't finished yet — the video generation is still running, and there's no MP4 file for it yet. I didn't start a new generation.",
+    "text_truncated": false,
+    "choices": []
+  },
+  "error": null,
+  "files": []
+}

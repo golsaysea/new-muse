@@ -1,0 +1,153 @@
+{
+ "clips": [
+  {
+   "scene": 0,
+   "file": "s0_a1.mp4",
+   "job": "dfad271c",
+   "account": "A",
+   "source": {
+    "I": -21.3,
+    "LRA": 2.9,
+    "TP": -6.8
+   },
+   "gain_db": 3.3,
+   "target": -18.0
+  },
+  {
+   "scene": 1,
+   "file": "s1_a1.mp4",
+   "job": "a3339d98",
+   "account": "B",
+   "source": {
+    "I": -33.5,
+    "LRA": 3.0,
+    "TP": -15.8
+   },
+   "gain_db": 13.5,
+   "target": -20.0
+  },
+  {
+   "scene": 2,
+   "file": "s2_a1.mp4",
+   "job": "202d5001",
+   "account": "A",
+   "source": {
+    "I": -27.8,
+    "LRA": 3.3,
+    "TP": -10.4
+   },
+   "gain_db": 11.8,
+   "target": -16.0
+  },
+  {
+   "scene": 3,
+   "file": "s3_a1.mp4",
+   "job": "9655df13",
+   "account": "B",
+   "source": {
+    "I": -30.9,
+    "LRA": 5.3,
+    "TP": -13.1
+   },
+   "gain_db": 12.4,
+   "target": -18.5
+  },
+  {
+   "scene": 4,
+   "file": "s4_a1.mp4",
+   "job": "9f1bc1ad",
+   "account": "A",
+   "source": {
+    "I": -23.5,
+    "LRA": 2.2,
+    "TP": 0.8
+   },
+   "gain_db": 6.5,
+   "target": -17.0
+  },
+  {
+   "scene": 5,
+   "file": "s5_a2.mp4",
+   "job": "fc509182",
+   "account": "B",
+   "source": {
+    "I": -25.0,
+    "LRA": 10.2,
+    "TP": -9.2
+   },
+   "gain_db": 9.0,
+   "target": -16.0
+  },
+  {
+   "scene": 6,
+   "file": "s6_a1.mp4",
+   "job": "420049df",
+   "account": "A",
+   "source": {
+    "I": -16.9,
+    "LRA": 9.9,
+    "TP": -0.9
+   },
+   "gain_db": 0.9,
+   "target": -16.0
+  }
+ ],
+ "plan": [
+  {
+   "scene": 0,
+   "starts_at": 0.0,
+   "used_s": 6.5
+  },
+  {
+   "scene": 1,
+   "starts_at": 5.9,
+   "used_s": 10.0
+  },
+  {
+   "scene": 2,
+   "starts_at": 15.4,
+   "used_s": 10.0
+  },
+  {
+   "scene": 3,
+   "starts_at": 24.9,
+   "used_s": 10.0
+  },
+  {
+   "scene": 4,
+   "starts_at": 34.4,
+   "used_s": 10.0
+  },
+  {
+   "scene": 5,
+   "starts_at": 43.9,
+   "used_s": 10.0
+  },
+  {
+   "scene": 6,
+   "starts_at": 53.4,
+   "used_s": 10.0
+  }
+ ],
+ "mix_before_master": {
+  "I": -17.3,
+  "LRA": 7.7,
+  "TP": -1.8
+ },
+ "master_gain_db": 2.8,
+ "final": {
+  "file": "muse4ai-friends-ep2-the-little-backpack.mp4",
+  "expected_s": 65.4,
+  "bytes": 31211016,
+  "loudness": {
+   "I": -14.6,
+   "LRA": 7.8,
+   "TP": -1.5
+  },
+  "sha256": "799cec3092e23d2a80a38dbbfedd29d77acbc966700090544f55cd3b16a12426"
+ },
+ "speech_check": {
+  "tool": "openai/gpt-transcribe on the film's sound",
+  "words_found": 0
+ }
+}

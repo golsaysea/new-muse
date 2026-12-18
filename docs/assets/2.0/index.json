@@ -1,0 +1,258 @@
+[
+ {
+  "file": "banner.en.jpg",
+  "w": 1600,
+  "h": 640,
+  "kb": 164,
+  "use": "README hero",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "one-person-company.en.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 145,
+  "use": "README: how the pieces fit",
+  "source": "diagram drawn by code; mascot portraits are AI-generated art"
+ },
+ {
+  "file": "employee-profile.en.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 187,
+  "use": "README: what an employee is",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "keep-the-employee.en.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 175,
+  "use": "README: switching accounts",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "teams.en.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 223,
+  "use": "README: teams you can build",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "task-flow.en.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 187,
+  "use": "README: how one task travels",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/x.en.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 167,
+  "use": "X / Twitter post image (16:9)",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/facebook.en.jpg",
+  "w": 1200,
+  "h": 630,
+  "kb": 105,
+  "use": "Facebook link/post image",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/linkedin.en.jpg",
+  "w": 1200,
+  "h": 627,
+  "kb": 106,
+  "use": "LinkedIn post image",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/release.en.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 160,
+  "use": "Release announcement artwork",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "demo-assign-task.en.gif",
+  "w": 1000,
+  "h": 625,
+  "kb": 1336,
+  "use": "README: assign a task, get the result",
+  "source": "real app screenshots (content/shots), captions set by code"
+ },
+ {
+  "file": "demo-switch-account.en.gif",
+  "w": 1000,
+  "h": 625,
+  "kb": 955,
+  "use": "README: change the account, keep the employee",
+  "source": "real app screenshots (content/shots), captions set by code"
+ },
+ {
+  "file": "banner.vi.jpg",
+  "w": 1600,
+  "h": 640,
+  "kb": 168,
+  "use": "README hero",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "one-person-company.vi.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 154,
+  "use": "README: how the pieces fit",
+  "source": "diagram drawn by code; mascot portraits are AI-generated art"
+ },
+ {
+  "file": "employee-profile.vi.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 192,
+  "use": "README: what an employee is",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "keep-the-employee.vi.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 180,
+  "use": "README: switching accounts",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "teams.vi.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 232,
+  "use": "README: teams you can build",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "task-flow.vi.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 195,
+  "use": "README: how one task travels",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/x.vi.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 171,
+  "use": "X / Twitter post image (16:9)",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/facebook.vi.jpg",
+  "w": 1200,
+  "h": 630,
+  "kb": 108,
+  "use": "Facebook link/post image",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/linkedin.vi.jpg",
+  "w": 1200,
+  "h": 627,
+  "kb": 109,
+  "use": "LinkedIn post image",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/release.vi.jpg",
+  "w": 1600,
+  "h": 900,
+  "kb": 161,
+  "use": "Release announcement artwork",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "demo-assign-task.vi.gif",
+  "w": 1000,
+  "h": 625,
+  "kb": 1340,
+  "use": "README: assign a task, get the result",
+  "source": "real app screenshots (content/shots), captions set by code"
+ },
+ {
+  "file": "demo-switch-account.vi.gif",
+  "w": 1000,
+  "h": 625,
+  "kb": 946,
+  "use": "README: change the account, keep the employee",
+  "source": "real app screenshots (content/shots), captions set by code"
+ },
+ {
+  "file": "social-preview.jpg",
+  "w": 1280,
+  "h": 640,
+  "kb": 113,
+  "use": "GitHub repository social preview (set by the owner in Settings)",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/producthunt-1.jpg",
+  "w": 1270,
+  "h": 760,
+  "kb": 125,
+  "use": "Product Hunt gallery 1",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/producthunt-2.jpg",
+  "w": 1270,
+  "h": 760,
+  "kb": 84,
+  "use": "Product Hunt gallery 2",
+  "source": "real app screenshot (content/shots) + text set by code"
+ },
+ {
+  "file": "social/producthunt-3.jpg",
+  "w": 1270,
+  "h": 760,
+  "kb": 92,
+  "use": "Product Hunt gallery 3",
+  "source": "real app screenshot (content/shots) + text set by code"
+ },
+ {
+  "file": "social/producthunt-4.jpg",
+  "w": 1270,
+  "h": 760,
+  "kb": 106,
+  "use": "Product Hunt gallery 4",
+  "source": "real app screenshot (content/shots) + text set by code"
+ },
+ {
+  "file": "social/producthunt-5.jpg",
+  "w": 1270,
+  "h": 760,
+  "kb": 136,
+  "use": "Product Hunt gallery 5",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/producthunt-6.jpg",
+  "w": 1270,
+  "h": 760,
+  "kb": 106,
+  "use": "Product Hunt gallery 6",
+  "source": "AI-generated felt-mascot art + text set by code"
+ },
+ {
+  "file": "social/producthunt-thumbnail.png",
+  "w": 240,
+  "h": 240,
+  "kb": 32,
+  "use": "Product Hunt thumbnail (240×240)",
+  "source": "the app's own logo (public/icon-512.png)"
+ }
+]

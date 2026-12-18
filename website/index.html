@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'" />
+    <title>New-muse — Holiday Edition · Isolated Muse Desktop &amp; MCP Bridge</title>
+    <meta name="description" content="New-muse is an open-source, security-hardened desktop bridge for Muse accounts with isolated proxy partitions, local MCP/API endpoints, and zero telemetry." />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <canvas id="snow-canvas" aria-hidden="true"></canvas>
+    <div class="garland-ribbon" aria-hidden="true"></div>
+
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#174636" stroke="#EBB95B" stroke-width="1.3" />
+            <path d="M16 5.5V26.5M6.9 10.75L25.1 21.25M25.1 10.75L6.9 21.25" stroke="#FFFDF9" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M13.5 8L16 10.4L18.5 8M13.5 24L16 21.6L18.5 24M9.5 14.5L11.5 13.4L10.3 11.4M22.5 17.5L20.5 18.6L21.7 20.6" stroke="#EBB95B" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="16" cy="16" r="2.7" fill="#CF3646" stroke="#FFFDF9" stroke-width="1.2" />
+          </svg>
+          <span>New-muse</span>
+          <span class="holiday-pill" data-i18n="pill">Holiday Edition</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#isolation" data-i18n="nav_isolation">安全隔离</a>
+          <a href="#connect" data-i18n="nav_connect">接入 Agent</a>
+          <a href="#download" data-i18n="nav_download">下载与构建</a>
+          <a href="#privacy" data-i18n="nav_privacy">无后台声明</a>
+        </nav>
+
+        <div class="nav-tools">
+          <button type="button" id="snow-toggle" class="chip-btn" aria-pressed="true">❄ <span data-i18n="snow_on">雪花: 开</span></button>
+          <select id="lang-select" class="lang-select" aria-label="Language">
+            <option value="zh">简体中文</option>
+            <option value="en">English</option>
+            <option value="vi">Tiếng Việt</option>
+            <option value="ja">日本語</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="wrap">
+      <section class="hero">
+        <div>
+          <span class="eyebrow">🎄 <span data-i18n="eyebrow">圣诞特别版 · 独立安全加固开源分支</span></span>
+          <h1 data-i18n="hero_title">你的本地 Muse 工作站，为每个账号独立隔离、安全过冬</h1>
+          <p class="lead" data-i18n="hero_lead">
+            基于审计加固架构重构的独立桌面端与 MCP/REST 桥接器。每个 Muse 账号运行在独立 Chromium 会话与专属代理中，零遥测、无作者外部后台，数据与密钥完全留在你的电脑。
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-crimson" href="#download" data-i18n="cta_build">下载与源码构建</a>
+            <a id="repo-link" class="btn btn-gold" href="https://github.com/golsaysea/new-muse" target="_blank" rel="noopener noreferrer" data-i18n="cta_github">访问 GitHub 仓库</a>
+          </div>
+          <div class="trust-line">
+            <span>✓ <span data-i18n="trust_1">零遥测 / 无第三方追踪</span></span>
+            <span>✓ <span data-i18n="trust_2">禁止直连漏流 (127.0.0.1:9 黑洞兜底)</span></span>
+            <span>✓ <span data-i18n="trust_3">本地默认仅监听 127.0.0.1</span></span>
+          </div>
+        </div>
+
+        <aside class="isolation-board" aria-label="Account isolation architecture preview">
+          <div class="board-head">
+            <span>❄ New-muse Partition Sandbox</span>
+            <span class="badge-ok" data-i18n="board_badge">会话严格隔离</span>
+          </div>
+          <div class="slot-list">
+            <div class="slot">
+              <div>
+                <strong>Account #1 · Pine Studio</strong>
+                <span>persist:acc-a1 · SOCKS5 + no-UDP</span>
+              </div>
+              <span class="slot-tag" data-i18n="slot_cookie">独立 Cookie</span>
+            </div>
+            <div class="slot">
+              <div>
+                <strong>Account #2 · Holly Lab</strong>
+                <span>persist:acc-a2 · HTTPS + no-DIRECT</span>
+              </div>
+              <span class="slot-tag" data-i18n="slot_webrtc">禁 WebRTC 泄露</span>
+            </div>
+            <div class="slot">
+              <div>
+                <strong>Local MCP / REST Bridge</strong>
+                <span>127.0.0.1:47821 · ES256 + 6-digit Pairing</span>
+              </div>
+              <span class="slot-tag" data-i18n="slot_key">系统钥匙串加密</span>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <section id="isolation">
+        <h2 class="section-title" data-i18n="sec_iso_title">为什么能防串号、防泄露、可放心托管？</h2>
+        <p class="section-sub" data-i18n="sec_iso_sub">从浏览器内核分区到 CLI 密钥传输，全链路围绕本地隔离与最小权限重构。</p>
+        <div class="grid-3">
+          <article class="frost-card">
+            <div class="card-kicker">Partition Isolation</div>
+            <h3 data-i18n="c1_t">独立会话分区 + 代理锁死</h3>
+            <p data-i18n="c1_b">每个账号分配独立 `persist:acc-*` 存储，代理缺失时自动定向至不可路由地址，开启 `<-loopback>` 与 `disable_non_proxied_udp` 严防直连与 WebRTC 漏 IP。</p>
+          </article>
+          <article class="frost-card">
+            <div class="card-kicker">Navigation Guard</div>
+            <h3 data-i18n="c2_t">防环境变量劫持与跳转锁</h3>
+            <p data-i18n="c2_b">打包版禁止开发地址环境变量覆盖，全部账号窗、弹窗与标签页强制拦截 `will-navigate` / `will-redirect` 非 Web 协议与设备授权，图标请求零 Cookie、无 Referer。</p>
+          </article>
+          <article class="frost-card">
+            <div class="card-kicker">Local Vault &amp; Auth</div>
+            <h3 data-i18n="c3_t">OS 钥匙串 + OAuth 6 位配对</h3>
+            <p data-i18n="c3_b">API Key 仅存 SHA-256 哈希；支持 S256 PKCE + ES256 + 窗口 6 位配对码授权，且未认证 `/oauth/*` 受真实 TCP IP 速率限制保护；CLI 默认拒绝非回环明文 HTTP。</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="connect">
+        <div class="panel-dark">
+          <h2 class="section-title" data-i18n="sec_conn_title">接入你常用的 AI 智能体与 CLI</h2>
+          <p class="section-sub" data-i18n="sec_conn_sub">先在 New-muse 桌面端开启 Settings → API &amp; agent，然后复制下方配置即可连接。</p>
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="claude">Claude Code</button>
+            <button type="button" class="tab-btn" data-tab="cursor">Cursor / VS Code</button>
+            <button type="button" class="tab-btn" data-tab="codex">Codex (TOML)</button>
+            <button type="button" class="tab-btn" data-tab="cli">New-muse CLI</button>
+          </div>
+          <div class="code-box">
+            <button type="button" id="copy-snippet" class="copy-btn" data-i18n="copy_btn">复制</button>
+            <pre><code id="snippet-code"></code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="download">
+        <h2 class="section-title" data-i18n="sec_dl_title">构建、下载与自有 GitHub Pages 部署</h2>
+        <p class="section-sub" data-i18n="sec_dl_sub">完全脱离上游作者个人域名：支持从源码本地打包安装包，也支持直接在你的 GitHub 仓库一键发布本站点与版本。</p>
+        <div class="release-grid">
+          <article class="frost-card">
+            <div class="card-kicker">Source Build (Node.js 24)</div>
+            <h3 data-i18n="dl_src_t">本地一键构建与全量自检</h3>
+            <p data-i18n="dl_src_b">推荐直接由你自己从公开仓库克隆代码并构建桌面安装包，所见即所得，无需信任第三方预编译二进制。</p>
+            <div class="code-box" style="margin-top: 14px;">
+              <pre><code>cd desktop
+npm ci
+npm run typecheck
+npm test
+npm run package:setup</code></pre>
+            </div>
+          </article>
+          <article class="frost-card">
+            <div class="card-kicker">Release Manifest</div>
+            <h3 data-i18n="dl_rel_t">版本发布清单状态 (`releases/latest.json`)</h3>
+            <p id="release-status" data-i18n="dl_rel_loading">正在读取本地清单 ./releases/latest.json…</p>
+            <div class="cta-row" style="margin-top: 16px; margin-bottom: 0;">
+              <a id="releases-link" class="btn btn-crimson" href="https://github.com/golsaysea/new-muse/releases" target="_blank" rel="noopener noreferrer" data-i18n="btn_releases">查看 GitHub Releases</a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="privacy">
+        <div class="panel-dark">
+          <h2 class="section-title" data-i18n="sec_priv_title">完全无外部“后台”的透明度承诺</h2>
+          <p class="section-sub" data-i18n="sec_priv_body">
+            本站点已彻底移除原上游个人域名，更新检查默认关闭；客户端绝不收集设备指纹、账号、Cookie、对话提示词或日志。除你主动开启的更新清单检查与必要代理测速外，所有流量仅流向 Meta 官方 Muse 域名与你自己配置的本机 Agent。
+          </p>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>❄ New-muse · Holiday Edition · MIT License (Adapted from Muse4AI)</span>
+        <span>
+          <a id="footer-repo" href="https://github.com/golsaysea/new-muse" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+          <a href="./releases/latest.json">latest.json</a>
+        </span>
+      </footer>
+    </main>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

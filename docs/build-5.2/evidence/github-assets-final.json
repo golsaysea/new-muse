@@ -1,0 +1,71 @@
+{
+  "tag": "v2.1.0-beta.4",
+  "draft": false,
+  "assets": [
+    {
+      "name": "Muse4AI-2.1.0-beta.4-linux-x64.tar.gz",
+      "bytes": 139543520,
+      "sha256": "2164ab0c7e3464a4c44f21c49ce06787cbcc87f290397975b1ca16ca66eaaf23",
+      "checksum": "PASS",
+      "archive_entries": 89
+    },
+    {
+      "name": "Muse4AI-2.1.0-beta.4-Setup-win-x64.exe",
+      "bytes": 176240355,
+      "sha256": "35dbedea0348bd9932027436d29d54da0096b059bcd06fdcfd938a64d9b19c28",
+      "checksum": "PASS"
+    },
+    {
+      "name": "Muse4AI-2.1.0-beta.4-win-x64.zip",
+      "bytes": 173793030,
+      "sha256": "39f3b47469de4fb6424053d0ab0832bb60130e48dada6760d712d0e616fe5f03",
+      "checksum": "PASS",
+      "payload_entries": 81,
+      "archive_entries": 9
+    }
+  ],
+  "runs": [
+    [
+      49577863114,
+      "Audit",
+      "completed",
+      "action_required",
+      "68bcc5e8e08f566b55034c609d08766302a1ed3c"
+    ],
+    [
+      49577439416,
+      "Audit",
+      "completed",
+      "success",
+      "ab0e0303ce84122b3f332220d14e3b5c0d8fb652"
+    ],
+    [
+      49575953608,
+      "Audit",
+      "completed",
+      "success",
+      "e964c16e8632643854497d0120855cfd886acde0"
+    ],
+    [
+      49574230324,
+      "Audit",
+      "completed",
+      "success",
+      "4ca56ae7509e7400c2ef94d7dabd026dfc020d37"
+    ],
+    [
+      49574230229,
+      "Windows EXE",
+      "completed",
+      "success",
+      "4ca56ae7509e7400c2ef94d7dabd026dfc020d37"
+    ],
+    [
+      49574203093,
+      "Windows EXE",
+      "completed",
+      "success",
+      "4ca56ae7509e7400c2ef94d7dabd026dfc020d37"
+    ]
+  ]
+}

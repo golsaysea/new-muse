@@ -1,0 +1,45 @@
+{
+ "lab": "linux-xvfb",
+ "profile": "synthetic",
+ "startedAt": "2026-12-05T11:51:19.223Z",
+ "finishedAt": "2026-12-05T11:53:50.055Z",
+ "revision": "d0d3b8fb8577b425de5d2c8db963abff17cd296b",
+ "os": "NixOS 26.05 (Yarara)",
+ "kernel": "6.12.119",
+ "display": "Xvfb 1440x900x24",
+ "capture": "desktop/scripts/docs-capture.js through the main-process inspector; 1440x900 CSS px at 2x",
+ "gateway": "fake Muse gateway of test mode (MUSE4AI_TEST=1); no Muse account, no network to Meta",
+ "runs": [
+  {
+   "locale": "en",
+   "phases": [
+    "N:en",
+    "L:en"
+   ],
+   "app": "2.0.0-beta.35",
+   "electron": "45.2.1",
+   "chrome": "156.0.8078.75",
+   "platform": "linux",
+   "arch": "x64",
+   "result": "done",
+   "shots": 12,
+   "error": null
+  },
+  {
+   "locale": "vi",
+   "phases": [
+    "N:vi",
+    "L:vi"
+   ],
+   "app": "2.0.0-beta.35",
+   "electron": "45.2.1",
+   "chrome": "156.0.8078.75",
+   "platform": "linux",
+   "arch": "x64",
+   "result": "done",
+   "shots": 12,
+   "error": null
+  }
+ ],
+ "errors": []
+}

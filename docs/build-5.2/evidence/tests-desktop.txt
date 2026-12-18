@@ -1,0 +1,241 @@
+
+> muse4ai@2.1.0-beta.4 test
+> vitest run --maxWorkers=2
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/dev-server/desktop[39m
+
+ [32m✓[39m test/employee-rules.test.ts [2m([22m[2m60 tests[22m[2m)[22m[32m 197[2mms[22m[39m
+ [32m✓[39m test/employee-tasks.test.ts [2m([22m[2m53 tests[22m[2m)[22m[33m 2479[2mms[22m[39m
+   [32m✓[39m AC-TSK-02 an employee works on many tasks at once, in the order given [2m(8)[22m
+     [33m[2m✓[22m[39m runs at most 10 at once when that is how many its account runs at once; the rest wait and start in the order given as places free up[33m 307[2mms[22m[39m
+     [33m[2m✓[22m[39m runs at most 20 at once when that is how many its account runs at once; the rest wait and start in the order given as places free up[33m 440[2mms[22m[39m
+ [32m✓[39m test/api-staff.test.ts [2m([22m[2m23 tests[22m[2m)[22m[33m 5608[2mms[22m[39m
+   [32m✓[39m AC-API-08 (fake Muse) the whole way through, over REST and again over MCP [2m(3)[22m
+     [33m[2m✓[22m[39m REST: employee from an account → backup → read IDENTITY.md → task → wait → result → follow-up → ZIP → move to the loose account → new task → history → delete[33m 604[2mms[22m[39m
+     [33m[2m✓[22m[39m MCP (official SDK): the same steps through the tools[33m 420[2mms[22m[39m
+   [32m✓[39m AC-TSK-12 waiting for the result [2m(2)[22m
+     [33m[2m✓[22m[39m answers at once for an ended task, as soon as a running one ends, and with the current state (200) when the time is up[33m 661[2mms[22m[39m
+   [32m✓[39m AC-TSK-11 what an employee's card says about its tasks [2m(1)[22m
+     [33m[2m✓[22m[39m names the task it is working on only to the key that gave it and to the staff permission; how busy it is, everyone may know[33m 1611[2mms[22m[39m
+ [32m✓[39m test/gw-client.test.ts [2m([22m[2m34 tests[22m[2m)[22m[33m 705[2mms[22m[39m
+ [32m✓[39m test/gw-flow.test.ts [2m([22m[2m35 tests[22m[2m)[22m[33m 23683[2mms[22m[39m
+   [32m✓[39m Build 2.0 — chat over the direct channel (R81–R85, R93–R95) [2m(14)[22m
+     [33m[2m✓[22m[39m R94: a files-only turn is not done while the conversation list says running; a list read failing only delays it[33m 431[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-CHAT-07/08: continuing a conversation sends into the same Muse conversation on its owner; a second unfinished turn is refused[33m 319[2mms[22m[39m
+     [33m[2m✓[22m[39m live 01/11: an image that shows up in history a moment after the turn looks done is still collected; one that never shows fails after the grace[33m 336[2mms[22m[39m
+     [33m[2m✓[22m[39m live 01/11: a ready-but-unfinished message (commentary preamble or first streamed words) never completes a chat; the final answer does[33m 649[2mms[22m[39m
+   [32m✓[39m Build 2.0 — images/videos over HTTP and path selection (R86–R92) [2m(4)[22m
+     [33m[2m✓[22m[39m AC-PATH-06: an http-only account whose HTTP is down never opens the UI path; its pinned job waits[33m 376[2mms[22m[39m
+   [32m✓[39m Build 2.0 R93 — never twice [2m(9)[22m
+     [33m[2m✓[22m[39m AC-GW-10: a turn still running at its time limit → needs_review “Muse chưa xong sau {n} phút”; partial text is never the answer; nothing resent[33m 444[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-GW-05: the connection drops 3 times while 5 turns are followed → reconnect, all 5 re-subscribed, all 5 done, none resent; idle → the app closes the connection (page kept) and the next job reopens it[33m 1282[2mms[22m[39m
+   [32m✓[39m Build 2.0 R113 — observability [2m(1)[22m
+     [33m[2m✓[22m[39m AC-OPS-05: a run with a reconnect, a reconcile, a switch to UI and a probe logs path.state/path.switch/path.probe/gw.reconnect/job.reconcile with codes; diagnostics carry 24 h counters and no prompt, answer or Muse id[33m 348[2mms[22m[39m
+   [32m✓[39m Build 2.0 R98/R101 — concurrency on one account [2m(5)[22m
+     [33m[2m✓[22m[39m AC-CC-01: max 10 and 15 chats for one account → at most 10 run at once, all complete, each sent once[33m 385[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-CC-07: 20 jobs piled on one account (production pacing) → every gap between two consecutive sends is 0.4–1.2 s (+ ≤ 0.2 s processing)[33m 15941[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-PATH-09: 8 HTTP jobs running, the account is switched to ui → the 8 finish on HTTP; a new job goes to the UI path[33m 472[2mms[22m[39m
+ [32m✓[39m test/employee-swap.test.ts [2m([22m[2m33 tests[22m[2m)[22m[33m 989[2mms[22m[39m
+ [32m✓[39m test/staff-docs.test.ts [2m([22m[2m21 tests[22m[2m)[22m[33m 541[2mms[22m[39m
+ [32m✓[39m test/employee-service.test.ts [2m([22m[2m31 tests[22m[2m)[22m[33m 720[2mms[22m[39m
+ [32m✓[39m test/cli.test.ts [2m([22m[2m25 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m[33m 40132[2mms[22m[39m
+   [32m✓[39m AC-API-06 the muse4ai command line: commands, --json, exit codes [2m(13)[22m
+     [33m[2m✓[22m[39m names the build it came with, lists every command of the spec in both languages, and answers wrong use with exit 1[33m 2036[2mms[22m[39m
+     [33m[2m✓[22m[39m status, employees, employee: words for a person, the app's own answer with --json; a key without the staff permission never learns the account[33m 1158[2mms[22m[39m
+     [33m[2m✓[22m[39m assign → wait → task → reply → tasks: the code on stdout, the answer on stdout, the rest on stderr, exit 0[33m 1624[2mms[22m[39m
+     [33m[2m✓[22m[39m a task still going: --timeout ends the waiting with exit 4 and the task goes on; cancel ends it and waiting then exits 3; rerun sends it again[33m 4534[2mms[22m[39m
+     [33m[2m✓[22m[39m --timeout bounds the waiting even when the app stops answering: no fresh minute per attempt, no second and third try past the time given[33m 12179[2mms[22m[39m
+     [33m[2m✓[22m[39m a task that failed: exit 3, with the reason[33m 612[2mms[22m[39m
+     [33m[2m✓[22m[39m the same --request-id gives the same task, never a second one (AC-TSK-07 from the command line)[33m 526[2mms[22m[39m
+     [33m[2m✓[22m[39m profile: sync, files, cat (the file's bytes and nothing else), export and import[33m 1650[2mms[22m[39m
+     [33m[2m✓[22m[39m accounts and swap: exit 0 when the employee moved, exit 3 with the step when the change stopped, exit 1 for an account that is not there[33m 509[2mms[22m[39m
+     [33m[2m✓[22m[39m permissions reach the command line as exit 1 with the app's reason (AC-API-02)[33m 800[2mms[22m[39m
+     [33m[2m✓[22m[39m exit 2 when the app cannot be reached or fails; a broken connection is tried again only where a second arrival is harmless[33m 6076[2mms[22m[39m
+     [33m[2m✓[22m[39m the idempotency key is the same on every attempt of one run and new on the next run[33m 2624[2mms[22m[39m
+   [32m✓[39m AC-API-07 where the key comes from, and that it is never shown [2m(8)[22m
+     [33m[2m✓[22m[39m login checks the key, saves address and key for this user only, and never prints the key; the saved file then serves every command[33m 717[2mms[22m[39m
+     [33m[2m✓[22m[39m login saves nothing for a key that is not one, a key the app refuses, or an app it cannot reach (unless told --no-check)[33m 1897[2mms[22m[39m
+     [33m[2m✓[22m[39m a saved key other users of the computer could read is closed to them before it is used[33m 302[2mms[22m[39m
+     [33m[2m✓[22m[39m the key never appears in what is printed, even when the other side sends it back[33m 404[2mms[22m[39m
+   [32m✓[39m the wrappers start the same file (AC-API-06: Windows and Linux) [2m(4)[22m
+     [33m[2m✓[22m[39m muse4ai (sh): passes arguments and the exit code through, also through a symlink; says what is missing without Node.js[33m 1588[2mms[22m[39m
+ [32m✓[39m test/vibes-flow.test.ts [2m([22m[2m31 tests[22m[2m)[22m[33m 10543[2mms[22m[39m
+   [32m✓[39m AC-VIB-02 .. AC-VIB-04 two-step login under one lease [2m(4)[22m
+     [33m[2m✓[22m[39m AC-VIB-02: Muse first, Vibes second; Muse is ready before the Vibes step but no job starts until both end[33m 341[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-VIB-04 (a)(b)(c): closing, skipping or timing out at Vibes keeps Muse ready, Vibes unchanged, no notice[33m 1373[2mms[22m[39m
+   [32m✓[39m AC-VIB-06 / 07 / 09 scheduling with one job per account [2m(3)[22m
+     [33m[2m✓[22m[39m AC-VIB-09: while A runs a Muse job its Vibes job waits; then it runs (never two at once)[33m 1235[2mms[22m[39m
+   [32m✓[39m AC-VIB-11 Vibes switch [2m(1)[22m
+     [33m[2m✓[22m[39m off: nothing is sent to Vibes (even while Muse works), Vibes jobs are held; on: exactly one check[33m 436[2mms[22m[39m
+   [32m✓[39m AC-EXT-04 .. 08 chains [2m(6)[22m
+     [33m[2m✓[22m[39m AC-EXT-05 / AC-EXT-14: 3 steps from 5 s → 10/15/20 s, one open step at a time, ≥ 5 s apart, files in Kéo dài/{chain}[33m 371[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-EXT-06: Đến khoảng 30 giây from 5 s stops after 5 steps[33m 518[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-EXT-07: growth under 1 s stops the chain and keeps the step's file[33m 307[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-EXT-08: the maximum caps a long target (20 steps) and 21 steps is refused[33m 1411[2mms[22m[39m
+   [32m✓[39m AC-EXT-11 / 12 / 13 owner rules [2m(4)[22m
+     [33m[2m✓[22m[39m AC-EXT-12: Vibes quota of the owner → chain waits until the reset time, Muse of A keeps working, never moves to B[33m 387[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-EXT-13: Dừng chuỗi stops without a new step; Tiếp tục continues from the longest output with the steps left[33m 730[2mms[22m[39m
+   [32m✓[39m AC-VIB-15 Vibes under-18 block during the login step [2m(2)[22m
+     [33m[2m✓[22m[39m a later 401 keeps it restricted; the user can still retry; a working session makes it ready[33m 347[2mms[22m[39m
+ [32m✓[39m test/employee-tasks-coordinator.test.ts [2m([22m[2m22 tests[22m[2m)[22m[33m 6272[2mms[22m[39m
+   [32m✓[39m AC-TSK-02 an employee works on many tasks at once, in the order given [2m(3)[22m
+     [33m[2m✓[22m[39m twenty tasks of one employee are with Muse at the same time on its own account — each in its own conversation, each with its own answer[33m 2277[2mms[22m[39m
+     [33m[2m✓[22m[39m never more at once than the account runs at once (10 as accounts are made): the rest wait and start in the order given as places free up[33m 630[2mms[22m[39m
+     [33m[2m✓[22m[39m an account set to one at a time: the second task is sent only after the first has ended, while another employee's task runs meanwhile[33m 366[2mms[22m[39m
+   [32m✓[39m AC-TSK-06 sent, but the result could not be fetched [2m(1)[22m
+     [33m[2m✓[22m[39m fails with exactly that reason after the coordinator's own reconciling, and nothing is sent again until someone asks[33m 533[2mms[22m[39m
+   [32m✓[39m AC-ROT-02 “Vẫn dùng để tạo ảnh/video” on an employee's account [2m(1)[22m
+     [33m[2m✓[22m[39m takes automatic image/video work while the employee is free, none while the employee has a task waiting or running — and never automatic “Hỏi đáp”[33m 541[2mms[22m[39m
+ [32m✓[39m test/oauth.test.ts [2m([22m[2m24 tests[22m[2m)[22m[33m 567[2mms[22m[39m
+ [32m✓[39m test/api-server.test.ts [2m([22m[2m24 tests[22m[2m)[22m[33m 5184[2mms[22m[39m
+   [32m✓[39m keys (R24) [2m(3)[22m
+     [33m[2m✓[22m[39m AC-API-03: no key / wrong key / revoked key → 401 invalid_api_key problem+json, delayed[33m 1253[2mms[22m[39m
+   [32m✓[39m jobs through the API (R25–R27) [2m(11)[22m
+     [33m[2m✓[22m[39m AC-API-09: wait returns on change; times out on the clock; outputs download with matching sha256 and Range[33m 2423[2mms[22m[39m
+   [32m✓[39m request log (R31) [2m(1)[22m
+     [33m[2m✓[22m[39m AC-API-20: one row per call with the right status; no key, canary prompt or signature; 14-day pruning[33m 407[2mms[22m[39m
+ [32m✓[39m test/employee-musefiles.test.ts [2m([22m[2m38 tests[22m[2m)[22m[32m 123[2mms[22m[39m
+ [32m✓[39m test/employee-store.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 258[2mms[22m[39m
+ [32m✓[39m test/api-trash-output.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 2743[2mms[22m[39m
+   [32m✓[39m AC-CLN-02 calling again is safe [2m(2)[22m
+     [33m[2m✓[22m[39m two calls at the same moment make exactly one trip to the OS trash and both answer 200[33m 366[2mms[22m[39m
+ [32m✓[39m test/api-chat.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 1655[2mms[22m[39m
+   [32m✓[39m AC-AGT-06 — MCP muse_chat [2m(2)[22m
+     [33m[2m✓[22m[39m wait 50 returns the final answer in one call; inline CSV is attached; 9 MiB inline → error; replay → same job; read key cannot see the tool[33m 490[2mms[22m[39m
+   [32m✓[39m AC-CHAT-02 — attachment limits and types over REST [2m(1)[22m
+     [33m[2m✓[22m[39m 10 accepted; 11 → 400 attachment_limit; 51 MiB in total → 400; three wrong documents → 415 unsupported_attachment; ..\..\a.csv is stored as a.csv[33m 315[2mms[22m[39m
+ [32m✓[39m test/b2-audit.test.ts [2m([22m[2m18 tests[22m[2m)[22m[33m 19779[2mms[22m[39m
+   [32m✓[39m AC-PATH-04/05/08 — switching paths (R88, R91, R96) [2m(4)[22m
+     [33m[2m✓[22m[39m AC-PATH-04: auto account, HTTP goes down with 4 accepted HTTP turns; UI cap 2; 5 new jobs → never more than 2 UI turns at once, one notice, the 4 finish over HTTP after reconnecting, nothing resent[33m 360[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-PATH-08: turning the direct channel off app-wide with 3 HTTP turns running → the 3 finish over HTTP (follow only), a new job goes to the UI path[33m 353[2mms[22m[39m
+   [32m✓[39m AC-CC-03/06 — app-wide caps and one send per job (R99, R100) [2m(2)[22m
+     [33m[2m✓[22m[39m AC-CC-03: 3 accounts × max 20, app total 40, 100 jobs → never more than 40 live turns; every job done, each sent once[33m 795[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-CC-06: 50 rounds of 30 jobs on 3 accounts over both paths, the scheduler re-entered while async steps wait → every job is sent exactly once in total[33m 12908[2mms[22m[39m
+   [32m✓[39m AC-CC-04 (I) — memory gate for an extra UI page (R99) [2m(1)[22m
+     [33m[2m✓[22m[39m 1.4 GB free → a second UI turn on the same account waits queued without error; 1.6 GB → it opens and runs (two pages simulated: production keeps one page per account, P5)[33m 412[2mms[22m[39m
+   [32m✓[39m AC-CC-08 — exclusive operations while HTTP and UI turns run (R102) [2m(4)[22m
+     [33m[2m✓[22m[39m takeover now: no new send on any path; the 6 HTTP turns finish by following; the UI turn follows the Build 1.0 takeover rule[33m 1109[2mms[22m[39m
+     [33m[2m✓[22m[39m proxy change: waits for the live turns (60 s, scaled), sends nothing meanwhile, then asks; “Dừng chờ” → sent turns need review and the proxy changes; closing the question keeps the old proxy[33m 1269[2mms[22m[39m
+     [33m[2m✓[22m[39m an unanswered “Dừng chờ” question stops holding the account after 2 minutes[33m 605[2mms[22m[39m
+   [32m✓[39m AC-CC-09 — Usage reads with concurrent turns (R103) [2m(1)[22m
+     [33m[2m✓[22m[39m a read runs while only HTTP turns are live; never while a UI turn holds the main page; Usage read as used up → no new send on either path while running turns finish[33m 674[2mms[22m[39m
+ [32m✓[39m test/acceptance-gaps.test.ts [2m([22m[2m20 tests[22m[2m)[22m[33m 1137[2mms[22m[39m
+   [32m✓[39m AC-BAT-03 — pause a 20-job batch with 5 done, 2 generating, 13 waiting [2m(1)[22m
+     [33m[2m✓[22m[39m 13 → held; the 2 generating still finish and download[33m 392[2mms[22m[39m
+ [32m✓[39m test/api-mcp.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 505[2mms[22m[39m
+[90mstdout[2m | test/quota-rules.test.ts[2m > [22m[2mAC-QTA-16 (lab): one scheduler pass, 1.000 queued × 10 accounts[2m > [22m[2mmedian ≤ 5 ms over 30 passes (lab timing, not INP)
+[22m[39m[AC-QTA-16] schedule() 1000×10: median 0.13 ms, p95 0.24 ms
+
+ [32m✓[39m test/quota-rules.test.ts [2m([22m[2m29 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m test/domain-api.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 9794[2mms[22m[39m
+   [32m✓[39m setDomain (AC-DOM-02, AC-DOM-03) [2m(3)[22m
+     [33m[2m✓[22m[39m refuses bad input and missing confirmation before saving anything; confirmed → saved and started[33m 1532[2mms[22m[39m
+   [32m✓[39m two ways in at once (AC-DOM-07, AC-DOM-08) [2m(1)[22m
+     [33m[2m✓[22m[39m same job through domain and tunnel; links follow the address called; one queue, one idempotency[33m 1747[2mms[22m[39m
+   [32m✓[39m independence (AC-DOM-09) and stop (AC-DOM-11a/b) [2m(2)[22m
+     [33m[2m✓[22m[39m domain waiting/turned off does not touch the tunnel; tunnel off does not touch Caddy[33m 1717[2mms[22m[39m
+     [33m[2m✓[22m[39m API off → Caddy and cloudflared stopped within 3 s, port closed; quit → same[33m 3053[2mms[22m[39m
+   [32m✓[39m no secrets in logs/diagnostics (AC-DOM-18) [2m(1)[22m
+     [33m[2m✓[22m[39m key, ingress marker never logged; diagnostics mask the domain and public IP[33m 1533[2mms[22m[39m
+ [32m✓[39m test/driver.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 43[2mms[22m[39m
+ [32m✓[39m test/domain-caddy.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 512[2mms[22m[39m
+ [32m✓[39m test/coordinator.test.ts [2m([22m[2m31 tests[22m[2m)[22m[33m 29544[2mms[22m[39m
+   [32m✓[39m happy path + media pipeline [2m(4)[22m
+     [33m[2m✓[22m[39m AC-JOB-05: download fails twice then succeeds → completed, not resubmitted, 3 download attempts[33m 20055[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-JOB-07: HTML saved as .mp4 is never completed → download_retry[33m 5070[2mms[22m[39m
+   [32m✓[39m errors and recovery [2m(9)[22m
+     [33m[2m✓[22m[39m AC-GEN-09: content refused → failed, never resent, never moved to another account[33m 367[2mms[22m[39m
+   [32m✓[39m batches [2m(5)[22m
+     [33m[2m✓[22m[39m AC-BAT-03: pause holds waiting jobs; jobs already generating finish[33m 357[2mms[22m[39m
+     [33m[2m✓[22m[39m AC-APP-04 (logic): a finished batch notifies exactly once[33m 372[2mms[22m[39m
+   [32m✓[39m accounts and proxies [2m(10)[22m
+     [33m[2m✓[22m[39m AC-ACC-05: takeover after the current job; no new work until handed back[33m 648[2mms[22m[39m
+ [32m✓[39m test/quota-coordinator.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 2275[2mms[22m[39m
+   [32m✓[39m AC-QTA-03: automatic reads between jobs (R71) [2m(5)[22m
+     [33m[2m✓[22m[39m 40 %: no read after 4 sent jobs, one read after the 5th; never while a job runs[33m 322[2mms[22m[39m
+ [32m✓[39m test/domain-rules.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m test/vibes-rules.test.ts [2m([22m[2m25 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m test/muse-reopen.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m test/muse-conversation-api.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1487[2mms[22m[39m
+ [32m✓[39m test/api-tunnel.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 2013[2mms[22m[39m
+   [32m✓[39m quick tunnel run [2m(5)[22m
+     [33m[2m✓[22m[39m a crashed child restarts with back-off; after 5 failures in a row it stops and waits for the user[33m 328[2mms[22m[39m
+     [33m[2m✓[22m[39m no hostname from Cloudflare within the time limit → retrying with a clear reason[33m 409[2mms[22m[39m
+     [33m[2m✓[22m[39m stderr: Cloudflare refusing the quick tunnel is reported in words[33m 410[2mms[22m[39m
+ [32m✓[39m test/extend-http.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 712[2mms[22m[39m
+ [32m✓[39m test/rules.test.ts [2m([22m[2m28 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m✓[39m test/guide.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 175[2mms[22m[39m
+ [32m✓[39m test/extra-pages.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m test/updater.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 88[2mms[22m[39m
+ [32m✓[39m test/muse-attribution.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m test/main-modules.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 69[2mms[22m[39m
+ [32m✓[39m test/installer-scripts.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m test/execution-rules.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m test/updates.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [2m[90m↓[39m[22m test/domain-caddy-real.test.ts [2m([22m[2m2 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m
+ [32m✓[39m test/scheduler-v2.test.ts [2m([22m[2m21 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m test/api-vibes.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 868[2mms[22m[39m
+   [32m✓[39m AC-EXT-15 REST: key × source × scope [2m(2)[22m
+     [33m[2m✓[22m[39m Vibes video, extend with idempotency, scoping errors, wait until completed, download matches[33m 413[2mms[22m[39m
+ [32m✓[39m test/gw-upload.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 88[2mms[22m[39m
+ [32m✓[39m test/migration-v8.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 108[2mms[22m[39m
+ [32m✓[39m test/i18n.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 36[2mms[22m[39m
+ [32m✓[39m test/employee-coordinator.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 885[2mms[22m[39m
+   [32m✓[39m AC-SWP-07 an account held for an employee's profile [2m(5)[22m
+     [33m[2m✓[22m[39m gets no image or video job — pinned or automatic — until the hold is released; then the queue moves on[33m 431[2mms[22m[39m
+     [33m[2m✓[22m[39m a change of account on the real coordinator: the destination is locked from the backup to the last read-back, and a job pinned to it runs only afterwards[33m 321[2mms[22m[39m
+ [32m✓[39m test/api-rules.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m test/self-check.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m test/secret-scan.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 1132[2mms[22m[39m
+   [32m✓[39m AC-GW-07 — Muse ids and workspace paths stay inside the store [2m(1)[22m
+     [33m[2m✓[22m[39m 20 HTTP jobs (chat with files, follow-ups, images, videos): 0 leaks in events, logs, REST, MCP or diagnostics[33m 1130[2mms[22m[39m
+ [32m✓[39m test/proxy-share.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 197[2mms[22m[39m
+ [32m✓[39m test/durability.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 371[2mms[22m[39m
+ [32m✓[39m test/api-review-fixes.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 3999[2mms[22m[39m
+   [32m✓[39m R28 wait: a client that disconnects frees its wait slot [2m(2)[22m
+     [33m[2m✓[22m[39m 8 abandoned waits do not block the next wait (no 429 too_many_waits)[33m 1368[2mms[22m[39m
+     [33m[2m✓[22m[39m a wait the client keeps open still lasts until the timeout (not cut short when the request body ends)[33m 2029[2mms[22m[39m
+ [32m✓[39m test/i18n-api.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 225[2mms[22m[39m
+ [32m✓[39m test/review-fixes.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 2061[2mms[22m[39m
+   [32m✓[39m scheduling and recovery [2m(3)[22m
+     [33m[2m✓[22m[39m AC-GEN-11: resuming an account after a proxy failure makes it schedulable again once its check passes[33m 397[2mms[22m[39m
+   [32m✓[39m batches [2m(2)[22m
+     [33m[2m✓[22m[39m AC-BAT-03: pausing holds a job that is still preparing; it is never sent[33m 725[2mms[22m[39m
+ [32m✓[39m test/i18n-catalog.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 578[2mms[22m[39m
+   [32m✓[39m AC-I18N-03 translation coverage [2m(9)[22m
+     [33m[2m✓[22m[39m a text without accents handed to t(), tc() or tl() has English too (Build 4.0 AC-UI-04)[33m 550[2mms[22m[39m
+ [32m✓[39m test/muse-presentation.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m test/video-edit.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 255[2mms[22m[39m
+ [32m✓[39m test/chat-rules.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m test/migration-v5.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 149[2mms[22m[39m
+ [32m✓[39m test/muse-extend-rules.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m test/proxy-bulk-login.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 134[2mms[22m[39m
+ [2m[90m↓[39m[22m test/oauth-chromium-real.test.ts [2m([22m[2m1 test[22m[2m | [22m[33m1 skipped[39m[2m)[22m
+ [32m✓[39m test/domain-monitor.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 58[2mms[22m[39m
+ [32m✓[39m test/migration-v7.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 31[2mms[22m[39m
+ [32m✓[39m test/api-quota.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 101[2mms[22m[39m
+ [32m✓[39m test/chat-ui-rules.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 157[2mms[22m[39m
+ [32m✓[39m test/release-published.test.ts [2m([22m[2m8 tests[22m[2m | [22m[33m1 skipped[39m[2m)[22m[32m 50[2mms[22m[39m
+ [32m✓[39m test/view-rules.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m test/multi-reference.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 134[2mms[22m[39m
+ [2m[90m↓[39m[22m test/api-tunnel-real.test.ts [2m([22m[2m1 test[22m[2m | [22m[33m1 skipped[39m[2m)[22m
+ [32m✓[39m test/ui-pages.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 268[2mms[22m[39m
+ [32m✓[39m test/brand.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m test/markdown.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m test/fixtures.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m✓[39m test/no-vibes.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 225[2mms[22m[39m
+ [32m✓[39m test/muse-source-store.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 38[2mms[22m[39m
+ [32m✓[39m test/api-selfcheck-log.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 118[2mms[22m[39m
+ [32m✓[39m test/build34-routing.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m✓[39m test/list-page.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 153[2mms[22m[39m
+ [32m✓[39m test/changelog.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m test/state-flags.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m test/release-policy.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m test/scheduler-single-run.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 581[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m82 passed[39m[22m[2m | [22m[33m3 skipped[39m[90m (85)[39m
+[2m      Tests [22m [1m[32m1263 passed[39m[22m[2m | [22m[33m7 skipped[39m[90m (1270)[39m
+[2m   Start at [22m 15:24:28
+[2m   Duration [22m 108.11s[2m (tests 89%, import 5%, transform 3%, setup 2%)[22m
+

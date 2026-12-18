@@ -1,0 +1,4 @@
+desktop unit tests · revision e773bbc5 · 2026-12-05T09:28:44Z · exit 0 after 98 s · replay: D=$(bash docs/build-4.0/evidence/lab/sandbox-mirror.sh | tail -1); cd "$D" && npx vitest run --maxWorkers=2
+[2m Test Files [22m [1m[32m78 passed[39m[22m[2m | [22m[33m3 skipped[39m[90m (81)[39m
+[2m      Tests [22m [1m[32m1160 passed[39m[22m[2m | [22m[33m5 skipped[39m[90m (1165)[39m
+[2m   Duration [22m 97.52s[2m (tests 92%, import 5%, transform 2%, setup 1%)[22m

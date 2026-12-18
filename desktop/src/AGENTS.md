@@ -1,0 +1,15 @@
+# Desktop source — store, start-up, language and renderer rules
+
+## Store and start-up
+- Every store open runs `quick_check`; a corrupt store is renamed aside (never deleted) and the newest backup that passes `quick_check` is offered, because library files live outside the store and must survive recovery.
+- Start-up creates the main window before opening the store; renderer commands wait for a core-ready gate (queue restored, API started) and the window is shown then. Work not needed for the first frame (backup, profile sweep, shortcut repair, session re-checks) runs after the renderer reports its first frame (5 s fallback), whose log carries main and renderer phase marks, because hidden account pages compete with first paint on GPU-less machines.
+- Before the synchronous store open the store file is read once asynchronously (size/time-capped), and `app://` has the V8 code-cache privilege, because the renderer bundle is served on the main thread.
+- A removed account's profile folder is deleted by a start-up sweep of unmatched `Partitions/acc-*` folders, because Windows Chromium locks partition files until exit.
+- Hidden idle account pages (not shown, previewed, logging in or busy) are throttled after a short quiet period and unloaded after a longer idle; any use lifts the throttle first, because account windows run unthrottled and idle pages cost CPU/GPU; the session keeps the login.
+
+## Language and renderer
+- UI text is written in Vietnamese and that text is the catalog key; English lives only in `src/shared/i18n/catalog/*`, every renderer/main string goes through `t`/`tc`/`tl`, and an AST coverage test fails on unwrapped or untranslated text, because one source string per message keeps the two languages from drifting.
+- App-generated messages are stored in Vietnamese and translated when shown or returned (template reverse match); prompts, Muse answers, names and file names are never translated, because records written before a language switch must follow the current language.
+- The UI language is a store setting mirrored to a `ui-locale` file read before the store opens (default from `DEFAULT_LOCALE`), because start-up dialogs run before the store. Native dialogs use `showMessageBoxSync` with the app name as caption and translated buttons, never `showErrorBox`, because Windows gives that one a fixed English “Error” caption and “OK” button. Every app-made word an API request returns (error `detail`, job `label`/`note`/`error.message`, chain `stop_reason`, MCP text) uses that request's `Accept-Language`, else the app language, carried by an AsyncLocalStorage scope around the request (`api/requestLocale.ts`), never the global UI locale, because concurrent agents may ask in different languages while views are built deep inside long waits.
+- Queue rows are memoised, only a running row's clock ticks, and quick previews read local files only, because a 10,000-row list must not re-render every second or touch the network on hover.
+- Desktop media (logos, avatars) ships inside the package under `src/renderer/assets`, never as web CDN pointers, because the app runs offline from `app://`.

@@ -1,0 +1,15 @@
+{
+  "product": "New-muse",
+  "version": "1.0.0",
+  "date": "2026-12-18",
+  "url": null,
+  "sha256": null,
+  "bytes": null,
+  "notes": [
+    {
+      "en": "New-muse Holiday Edition: independent MIT fork featuring Christmas winter styling, strict Electron navigation/redirect guards, Fail-Closed Origin checks, OAuth IP rate limits, and zero upstream author telemetry.",
+      "vi": "New-muse Phiên bản Giáng Sinh: giao diện Giáng Sinh mới, khoá chặt điều hướng/chuyển hướng Electron, kiểm tra Origin fail-closed, giới hạn tốc độ OAuth và không kết nối về máy chủ tác giả cũ."
+    }
+  ],
+  "page": "https://golsaysea.github.io/new-muse/#download"
+}

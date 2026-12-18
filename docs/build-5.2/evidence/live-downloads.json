@@ -1,0 +1,12 @@
+{
+  "version": "2.1.0-beta.4",
+  "windows": {
+    "bytes": 176240355,
+    "sha256": "35DBEDEA0348BD9932027436D29D54DA0096B059BCD06FDCFD938A64D9B19C28"
+  },
+  "linux": {
+    "bytes": 139543520,
+    "sha256": "2164ab0c7e3464a4c44f21c49ce06787cbcc87f290397975b1ca16ca66eaaf23"
+  },
+  "source": "downloaded from primary website, matched GitHub assets"
+}

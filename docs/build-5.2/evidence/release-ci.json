@@ -1,0 +1,10 @@
+{
+  "run": "https://github.com/andrew-babo/muse4ai/actions/runs/49573457894",
+  "tag": "v2.1.0-beta.4",
+  "windows": "success",
+  "linux": "success",
+  "checks": [
+    "2026-12-15T15:20:43.2456317Z PASS zh install, reinstall, language and data preservation, uninstall",
+    "2026-12-15T15:21:00.8883622Z PASS ja install, reinstall, language and data preservation, uninstall"
+  ]
+}

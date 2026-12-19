@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.4 — 2026-12-19
+
+- Add Mind-Map Group Builder & Multi-Member Group Chat: organize groups, leaders, and unassigned staff visually on an interactive mind map with cross-group linking, open group chat rooms with @all broadcast, @mention autocomplete, non-blocking shared notes, and one-click chat-to-memory sync.
+
 ## 1.0.3 — 2026-12-19
 
 - Add Employee Groups, Team Leaders & Cross-Group Collaboration: organize AI employees into teams, assign a Team Leader to facilitate bounded learning or task sessions with @mentions and turn caps, host cross-group meetings, and sync takeaways directly into every member's memory profile.

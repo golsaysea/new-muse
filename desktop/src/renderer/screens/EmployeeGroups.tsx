@@ -1,4 +1,4 @@
-import { BookOpen, Check, Crown, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Trash2, Users } from "lucide-react";
+import { AtSign, BookOpen, Check, Crown, GitBranch, List, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Trash2, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clampGroupRounds,
@@ -12,6 +12,7 @@ import {
   type Group,
   type GroupLearningSyncResult,
   type GroupMode,
+  type GroupPostAction,
   type GroupScope,
   type GroupSession,
   type GroupSessionState,
@@ -21,6 +22,7 @@ import type { StatusTone } from "@shared/accountMachine";
 import { formatNumber } from "@shared/format";
 import { t } from "@shared/i18n";
 import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBits";
+import { GroupMindMap } from "../components/GroupMindMap";
 import { Confirm, Dialog } from "../components/Overlay";
 import { Button, Empty, Field, IconButton, Pill, Segmented, Spinner, Stepper, TextInput } from "../components/ui";
 import { call } from "../lib/api";
@@ -62,11 +64,14 @@ export function EmployeeGroups() {
 
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [viewLayout, setViewLayout] = useState<"split" | "map" | "list">("split");
   const [viewPane, setViewPane] = useState<"chat" | "knowledge">("chat");
   const [editGroup, setEditGroup] = useState<Group | "new" | null>(null);
+  const [quickMembersGroup, setQuickMembersGroup] = useState<Group | null>(null);
   const [deleteGroup, setDeleteGroup] = useState<Group | null>(null);
-  const [newSession, setNewSession] = useState<{ scope: GroupScope; mode: GroupMode; groupId: string | null } | null>(null);
+  const [newSession, setNewSession] = useState<{ scope: GroupScope; mode: GroupMode; groupId: string | null; groupIds?: string[] } | null>(null);
   const [deleteSess, setDeleteSess] = useState<GroupSession | null>(null);
+  const [pendingMention, setPendingMention] = useState<{ seq: number; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const activeGroup = useMemo(() => groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null, [groups, selectedGroupId]);
@@ -113,6 +118,59 @@ export function EmployeeGroups() {
     }
   };
 
+  const setGroupLeaderNow = async (g: Group, empId: string) => {
+    try {
+      const nextMembers = g.memberIds.includes(empId) ? g.memberIds : [empId, ...g.memberIds];
+      await call("group.update", { id: g.id, leaderId: empId, memberIds: nextMembers }, { quiet: true });
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const removeMemberNow = async (g: Group, empId: string) => {
+    try {
+      const nextMembers = g.memberIds.filter((x) => x !== empId);
+      const nextLeader = g.leaderId === empId ? (nextMembers[0] ?? null) : g.leaderId;
+      await call("group.update", { id: g.id, leaderId: nextLeader, memberIds: nextMembers }, { quiet: true });
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const assignToGroupNow = async (groupId: string, empId: string) => {
+    const g = groups.find((x) => x.id === groupId);
+    if (!g) return;
+    try {
+      const nextMembers = [...new Set([...g.memberIds, empId])];
+      const nextLeader = g.leaderId ?? empId;
+      await call("group.update", { id: g.id, leaderId: nextLeader, memberIds: nextMembers }, { quiet: true });
+      pushToast({ tone: "ok", title: t("Đã thêm vào nhóm {name}", { name: g.name }) }, 2500);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const openChatForGroups = (targetIds: string[], mode: "chat" | "study" | "task") => {
+    const ids = targetIds.filter((id) => groups.some((g) => g.id === id));
+    if (ids.length === 0) return;
+    setSelectedGroupId(ids[0]!);
+    if (viewLayout === "map") setViewLayout("split");
+    if (mode === "chat" && ids.length === 1) {
+      const existing = sessions.find((s) => s.mode === "chat" && s.scope === "group" && s.primaryGroupId === ids[0]);
+      if (existing) {
+        setSelectedSessionId(existing.id);
+        setViewPane("chat");
+        return;
+      }
+    }
+    setNewSession({
+      scope: ids.length >= 2 ? "cross" : "group",
+      mode,
+      groupId: ids[0]!,
+      groupIds: ids,
+    });
+  };
+
   if (employees.length === 0) {
     return (
       <div className="min-h-0 flex-1">
@@ -131,23 +189,87 @@ export function EmployeeGroups() {
   }
 
   return (
-    <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4 pb-6 lg:flex-row">
-      {/* Left rail: Groups & Sessions */}
-      <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-[350px]">
+    <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 pb-5">
+      {/* Top Workspace Toolbar: Quick actions + Mind-Map / Split / List switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" size="sm" icon={<Plus className="size-4" />} onClick={() => setEditGroup("new")}>
             {t("Tạo nhóm")}
           </Button>
           {groups.length > 0 && (
-            <Button
-              size="sm"
-              icon={<MessagesSquare className="size-4" />}
-              onClick={() => setNewSession({ scope: groups.length >= 2 ? "cross" : "group", mode: "chat", groupId: activeGroup?.id ?? groups[0]?.id ?? null })}
-            >
-              {t("Họp liên nhóm")}
-            </Button>
+            <>
+              <Button
+                size="sm"
+                icon={<MessagesSquare className="size-4" />}
+                onClick={() =>
+                  setNewSession({
+                    scope: "group",
+                    mode: "chat",
+                    groupId: activeGroup?.id ?? groups[0]?.id ?? null,
+                  })
+                }
+              >
+                {t("Tạo nhóm chat")}
+              </Button>
+              <Button
+                size="sm"
+                icon={<BookOpen className="size-4" />}
+                onClick={() =>
+                  setNewSession({
+                    scope: groups.length >= 2 ? "cross" : "group",
+                    mode: groups.length >= 2 ? "chat" : "study",
+                    groupId: activeGroup?.id ?? groups[0]?.id ?? null,
+                  })
+                }
+              >
+                {groups.length >= 2 ? t("Họp liên nhóm") : t("Tổ chức học")}
+              </Button>
+            </>
           )}
         </div>
+
+        <Segmented<"split" | "map" | "list">
+          label={t("Chế độ hiển thị")}
+          size="sm"
+          value={viewLayout}
+          onChange={setViewLayout}
+          options={[
+            { value: "split", label: t("Sơ đồ + Chat"), icon: <GitBranch className="size-3.5" aria-hidden /> },
+            { value: "map", label: t("Chỉ sơ đồ"), icon: <Users className="size-3.5" aria-hidden /> },
+            { value: "list", label: t("Danh sách"), icon: <List className="size-3.5" aria-hidden /> },
+          ]}
+        />
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+        {/* Left side: Either Mind-Map canvas (split / map) OR traditional sidebar list */}
+        {viewLayout !== "list" ? (
+          <div className={cx("flex min-h-[340px] flex-col", viewLayout === "map" ? "min-w-0 flex-1" : "min-w-0 flex-[1.15]")}>
+            <GroupMindMap
+              groups={groups}
+              employees={employees}
+              sessions={sessions}
+              selectedGroupId={selectedGroupId}
+              activeSession={detail?.session ?? null}
+              onSelectGroup={(gid) => setSelectedGroupId(gid)}
+              onCreateGroup={() => setEditGroup("new")}
+              onEditGroup={(g) => setEditGroup(g)}
+              onDeleteGroup={(g) => setDeleteGroup(g)}
+              onQuickAddMembers={(g) => setQuickMembersGroup(g)}
+              onSetLeader={setGroupLeaderNow}
+              onRemoveMember={removeMemberNow}
+              onAssignUnassigned={assignToGroupNow}
+              onStartChat={openChatForGroups}
+              onSelectEmployeeHandle={(emp, gid) => {
+                if (gid) setSelectedGroupId(gid);
+                if (viewLayout === "map") setViewLayout("split");
+                setViewPane("chat");
+                setPendingMention({ seq: Date.now(), text: `@${emp.handle} ` });
+              }}
+            />
+          </div>
+        ) : (
+          <aside className="flex w-full shrink-0 flex-col gap-3 lg:w-[340px]">
 
         {/* Groups list */}
         <section className="glass-card flex flex-col gap-2 rounded-lg p-3">
@@ -306,21 +428,49 @@ export function EmployeeGroups() {
           )}
         </section>
       </aside>
+        )}
 
       {/* Right workspace: Session Room or Group Shared Knowledge */}
-      <main className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
-        {(activeGroup || resolvedSessionId) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
-            <Segmented<"chat" | "knowledge">
-              label={t("Chế độ xem nhóm")}
-              size="sm"
-              value={viewPane}
-              onChange={(v) => setViewPane(v)}
-              options={[
-                { value: "chat", label: t("Phòng trao đổi"), icon: <MessagesSquare className="size-3.5" aria-hidden /> },
-                { value: "knowledge", label: t("Kiến thức nhóm"), icon: <BookOpen className="size-3.5" aria-hidden />, disabled: !activeGroup },
-              ]}
-            />
+      {viewLayout !== "map" && (
+      <main className="glass-card flex min-h-[360px] min-w-0 flex-1 flex-col overflow-hidden rounded-lg">
+        {(activeGroup || resolvedSessionId || filteredSessions.length > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented<"chat" | "knowledge">
+                label={t("Chế độ xem nhóm")}
+                size="sm"
+                value={viewPane}
+                onChange={(v) => setViewPane(v)}
+                options={[
+                  { value: "chat", label: t("Phòng chat"), icon: <MessagesSquare className="size-3.5" aria-hidden /> },
+                  { value: "knowledge", label: t("Kiến thức nhóm"), icon: <BookOpen className="size-3.5" aria-hidden />, disabled: !activeGroup },
+                ]}
+              />
+              {viewLayout === "split" && filteredSessions.length > 0 && (
+                <div className="flex items-center gap-1">
+                  <Select
+                    aria-label={t("Chọn phòng chat")}
+                    value={resolvedSessionId ?? ""}
+                    onChange={(e) => {
+                      setSelectedSessionId(e.target.value || null);
+                      setViewPane("chat");
+                    }}
+                    className="h-8 w-auto max-w-[200px] text-xs"
+                  >
+                    {filteredSessions.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.title} ({s.round})
+                      </option>
+                    ))}
+                  </Select>
+                  {detail?.session && (
+                    <IconButton label={t("Xoá phiên trao đổi")} size="sm" onClick={() => setDeleteSess(detail.session)}>
+                      <Trash2 className="size-3.5" />
+                    </IconButton>
+                  )}
+                </div>
+              )}
+            </div>
             {activeGroup && (
               <span className="text-xs text-ink-2">
                 {t("Nhóm đang chọn:")} <strong className="text-ink">{activeGroup.name}</strong>
@@ -332,7 +482,7 @@ export function EmployeeGroups() {
         {viewPane === "knowledge" && activeGroup ? (
           <GroupKnowledgePane key={activeGroup.id} group={activeGroup} employees={employees} />
         ) : resolvedSessionId && detail ? (
-          <GroupSessionRoom detail={detail} groups={groups} onReload={reload} />
+          <GroupSessionRoom detail={detail} groups={groups} onReload={reload} pendingMention={pendingMention} />
         ) : loadingDetail ? (
           <div className="flex flex-1 items-center justify-center">
             <Spinner label={t("Đang tải")} />
@@ -348,14 +498,16 @@ export function EmployeeGroups() {
                   {t("Tạo nhóm đầu tiên")}
                 </Button>
               ) : (
-                <Button variant="primary" icon={<MessagesSquare className="size-4" />} onClick={() => setNewSession({ scope: "group", mode: "study", groupId: activeGroup?.id ?? groups[0]!.id })}>
-                  {t("Tổ chức học hoặc giao việc")}
+                <Button variant="primary" icon={<MessagesSquare className="size-4" />} onClick={() => setNewSession({ scope: "group", mode: "chat", groupId: activeGroup?.id ?? groups[0]!.id })}>
+                  {t("Tạo nhóm chat")}
                 </Button>
               )
             }
           />
         )}
       </main>
+      )}
+      </div>
 
       <GroupEditDialog
         open={editGroup !== null}
@@ -364,6 +516,12 @@ export function EmployeeGroups() {
         groups={groups}
         onCreated={(g) => setSelectedGroupId(g.id)}
         onClose={() => setEditGroup(null)}
+      />
+
+      <QuickGroupMembersDialog
+        group={quickMembersGroup}
+        employees={employees}
+        onClose={() => setQuickMembersGroup(null)}
       />
 
       <StartGroupSessionDialog
@@ -406,19 +564,69 @@ export function EmployeeGroups() {
 
 // ---------------------------------------------------------------- Session Room
 
-function GroupSessionRoom({ detail, groups, onReload }: { detail: NonNullable<ReturnType<typeof useGroupSessionDetail>["detail"]>; groups: Group[]; onReload: () => void }) {
+function GroupSessionRoom({
+  detail,
+  groups,
+  onReload,
+  pendingMention,
+}: {
+  detail: NonNullable<ReturnType<typeof useGroupSessionDetail>["detail"]>;
+  groups: Group[];
+  onReload: () => void;
+  pendingMention: { seq: number; text: string } | null;
+}) {
   const { session, messages, participants } = detail;
   const now = useNow(10_000);
   const [text, setText] = useState("");
-  const [action, setAction] = useState<"leader" | "employee" | "note">("leader");
+  const [action, setAction] = useState<GroupPostAction>(() => (session.mode === "chat" ? "all" : "leader"));
   const [targetId, setTargetId] = useState("");
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [mentionIdx, setMentionIdx] = useState(0);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const primaryGroup = useMemo(() => groups.find((g) => g.id === session.primaryGroupId) ?? groups.find((g) => session.groupIds.includes(g.id)) ?? null, [groups, session]);
   const activeEmp = useMemo(() => participants.find((p) => p.employeeId === session.activeEmployeeId) ?? null, [participants, session.activeEmployeeId]);
   const resolvedTarget = participants.some((p) => p.employeeId === targetId) ? targetId : (participants[0]?.employeeId ?? "");
+
+  useEffect(() => {
+    setAction(session.mode === "chat" ? "all" : "leader");
+  }, [session.id, session.mode]);
+
+  useEffect(() => {
+    if (!pendingMention) return;
+    setText((cur) => (cur ? (cur.endsWith(" ") ? `${cur}${pendingMention.text}` : `${cur} ${pendingMention.text}`) : pendingMention.text));
+    setTimeout(() => inputRef.current?.focus(), 20);
+  }, [pendingMention?.seq]);
+
+  const mentionMatch = useMemo(() => {
+    const m = /(?:^|\s)@([a-z0-9_-]*)$/i.exec(text);
+    if (!m) return null;
+    const q = (m[1] ?? "").toLowerCase();
+    const list: { key: string; label: string; handle: string; avatar?: number; isAll?: boolean }[] = [
+      { key: "__all__", label: t("Tất cả thành viên"), handle: "all", isAll: true },
+      ...participants.map((p) => ({
+        key: p.employeeId,
+        label: p.name,
+        handle: p.handle,
+        avatar: p.avatar,
+      })),
+    ].filter((x) => !q || x.handle.toLowerCase().includes(q) || x.label.toLowerCase().includes(q));
+    return list.length > 0 ? { prefixLen: m[0].length - (m[0].startsWith("@") ? 0 : 1), items: list } : null;
+  }, [text, participants]);
+
+  const insertMentionHandle = (handle: string, replaceMatch = false) => {
+    setText((cur) => {
+      if (replaceMatch && mentionMatch) {
+        const cut = cur.slice(0, cur.length - mentionMatch.prefixLen);
+        return `${cut}@${handle} `;
+      }
+      return cur ? (cur.endsWith(" ") ? `${cur}@${handle} ` : `${cur} @${handle} `) : `@${handle} `;
+    });
+    setMentionIdx(0);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -449,7 +657,8 @@ function GroupSessionRoom({ detail, groups, onReload }: { detail: NonNullable<Re
   };
 
   const sendMsg = async () => {
-    if (!text.trim() || busy) return;
+    const composerLocked = session.state === "running" && action !== "note";
+    if (!text.trim() || busy || composerLocked) return;
     setBusy(true);
     try {
       await call(
@@ -463,6 +672,25 @@ function GroupSessionRoom({ detail, groups, onReload }: { detail: NonNullable<Re
       pushToast({ tone: "danger", title: errText(err) }, 4500);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const syncChatToMembers = async () => {
+    setSyncing(true);
+    try {
+      const res = await call<GroupLearningSyncResult>("group.syncSessionMemory", { sessionId: session.id }, { quiet: true });
+      pushToast(
+        {
+          tone: res.failed.length ? "attention" : "ok",
+          title: t("Đã đồng bộ ký ức cho {written} thành viên", { written: formatNumber(res.written) }),
+          body: res.failed.length ? res.failed.map((f) => `${f.name}: ${f.error}`).join("; ") : res.path,
+        },
+        5500,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -535,7 +763,12 @@ function GroupSessionRoom({ detail, groups, onReload }: { detail: NonNullable<Re
             ))}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {participants.length > 0 && (messages.length > 0 || session.goal.trim().length > 0) && (
+            <Button size="sm" icon={<RefreshCw className="size-3.5" />} loading={syncing} onClick={() => void syncChatToMembers()}>
+              {t("Đồng bộ chat vào ký ức")}
+            </Button>
+          )}
           {session.state === "running" ? (
             <>
               <Button size="sm" icon={<Pause className="size-3.5" />} loading={busy} onClick={() => void pauseNow(false)}>
@@ -553,8 +786,13 @@ function GroupSessionRoom({ detail, groups, onReload }: { detail: NonNullable<Re
         </div>
       </div>
 
-      {/* Live status / Error / Summary */}
+      {/* Live status / Error / Group Capture Tip / Summary */}
       <div className="flex flex-col gap-2 px-5 pt-3">
+        {session.mode === "chat" && messages.length <= 2 && (
+          <div className="rounded-[10px] border border-line bg-surface/65 px-3 py-2 text-xs text-ink-2">
+            {t("Mọi tin nhắn và ghi chú bạn gửi trong nhóm đều được toàn bộ thành viên đọc và nắm bắt ở lượt trả lời kế tiếp. Dùng @tên để gọi riêng từng người, @all để cả nhóm cùng trả lời, hoặc bấm «Đồng bộ chat vào ký ức».")}
+          </div>
+        )}
         {session.state === "running" && activeEmp && (
           <Band tone="accent" icon={<Spinner />}>
             {t("{name} (@{handle}) đang xử lý lượt {round}/{maxRounds}…", {
@@ -649,13 +887,61 @@ function GroupSessionRoom({ detail, groups, onReload }: { detail: NonNullable<Re
         <div ref={bottomRef} />
       </div>
 
-      {/* Bottom composer */}
-      <div className="border-t border-line bg-surface/50 px-5 py-3">
+      {/* Bottom composer with @mention popup & broadcast options */}
+      <div className="relative border-t border-line bg-surface/50 px-5 py-3">
+        {mentionMatch && (
+          <div className="absolute right-5 bottom-full left-5 z-20 mb-1.5 max-h-44 overflow-y-auto rounded-[12px] border border-line bg-surface p-1 shadow-lg">
+            {mentionMatch.items.map((item, idx) => (
+              <button
+                key={item.key}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  insertMentionHandle(item.handle, true);
+                }}
+                className={cx(
+                  "flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-xs",
+                  idx === mentionIdx % mentionMatch.items.length ? "bg-accent-soft text-accent-ink" : "text-ink hover:bg-ink/5",
+                )}
+              >
+                {item.isAll ? <Users className="size-4 text-accent-ink" /> : <EmployeeAvatar avatar={item.avatar ?? 1} size={18} />}
+                <span className="font-medium">{item.label}</span>
+                <span className="font-mono text-[11px] opacity-75">@{item.handle}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-1.5 pb-2">
+          <button
+            type="button"
+            onClick={() => {
+              setAction("all");
+              insertMentionHandle("all");
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent-soft/50 px-2 py-0.5 text-[11px] font-medium text-accent-ink hover:bg-accent-soft"
+          >
+            <AtSign className="size-3" />
+            <span>all</span>
+          </button>
+          {participants.map((p) => (
+            <button
+              key={p.employeeId}
+              type="button"
+              onClick={() => insertMentionHandle(p.handle)}
+              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] text-ink-2 hover:border-accent hover:text-ink"
+            >
+              <span>@{p.handle}</span>
+            </button>
+          ))}
+        </div>
+
         <div className="flex flex-wrap items-center gap-2 pb-2">
-          <Select aria-label={t("Cách phản hồi")} value={action} onChange={(e) => setAction(e.target.value as "leader" | "employee" | "note")} className="w-auto min-w-[200px]">
-            <option value="leader">{t("Gửi và để trưởng nhóm điều phối")}</option>
+          <Select aria-label={t("Cách phản hồi")} value={action} onChange={(e) => setAction(e.target.value as GroupPostAction)} className="w-auto min-w-[230px]">
+            <option value="all">{t("Gửi và để cả nhóm lần lượt đọc & trả lời")}</option>
+            <option value="leader">{t("Gửi và trả lời theo @nhắc tên / trưởng nhóm")}</option>
             <option value="employee">{t("Gửi và chỉ định thành viên trả lời")}</option>
-            <option value="note">{t("Chỉ ghi vào cuộc trao đổi")}</option>
+            <option value="note">{t("Chỉ ghi vào nhóm (cả nhóm đều đọc được)")}</option>
           </Select>
           {action === "employee" && participants.length > 0 && (
             <Select aria-label={t("Chọn thành viên")} value={resolvedTarget} onChange={(e) => setTargetId(e.target.value)} className="w-auto min-w-[200px]">
@@ -669,19 +955,47 @@ function GroupSessionRoom({ detail, groups, onReload }: { detail: NonNullable<Re
         </div>
         <div className="flex items-end gap-2">
           <TextArea
+            ref={inputRef}
             rows={2}
             value={text}
-            placeholder={t("Nhắn cho nhóm, bổ sung tài liệu học tập hoặc đặt câu hỏi mới…")}
-            onChange={(e) => setText(e.target.value)}
+            placeholder={t("Nhắn cho nhóm (@all gọi cả nhóm, @tên gọi riêng) hoặc dán tài liệu chung…")}
+            onChange={(e) => {
+              setText(e.target.value);
+              setMentionIdx(0);
+            }}
             onKeyDown={(e) => {
+              if (mentionMatch) {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setMentionIdx((i) => (i + 1) % mentionMatch.items.length);
+                  return;
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setMentionIdx((i) => (i - 1 + mentionMatch.items.length) % mentionMatch.items.length);
+                  return;
+                }
+                if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+                  e.preventDefault();
+                  const chosen = mentionMatch.items[mentionIdx % mentionMatch.items.length];
+                  if (chosen) insertMentionHandle(chosen.handle, true);
+                  return;
+                }
+              }
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 void sendMsg();
               }
             }}
-            disabled={busy || session.state === "running"}
+            disabled={busy || (session.state === "running" && action !== "note")}
           />
-          <Button variant="primary" icon={<Send className="size-4" />} loading={busy} disabled={!text.trim() || session.state === "running"} onClick={() => void sendMsg()}>
+          <Button
+            variant="primary"
+            icon={<Send className="size-4" />}
+            loading={busy}
+            disabled={!text.trim() || (session.state === "running" && action !== "note")}
+            onClick={() => void sendMsg()}
+          >
             {t("Gửi")}
           </Button>
         </div>
@@ -914,6 +1228,104 @@ function GroupEditDialog({
   );
 }
 
+// ---------------------------------------------------------------- Quick Add / Leader Picker Dialog (from Mind Map)
+
+function QuickGroupMembersDialog({
+  group,
+  employees,
+  onClose,
+}: {
+  group: Group | null;
+  employees: EmployeeView[];
+  onClose: () => void;
+}) {
+  const [memberIds, setMemberIds] = useState<string[]>([]);
+  const [leaderId, setLeaderId] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!group) return;
+    setMemberIds(group.memberIds);
+    setLeaderId(group.leaderId ?? "");
+    setBusy(false);
+  }, [group?.id]);
+
+  const toggle = (id: string) => {
+    setMemberIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      if (leaderId === id && !next.includes(id)) setLeaderId(next[0] ?? "");
+      return next;
+    });
+  };
+
+  const save = async () => {
+    if (!group || busy) return;
+    setBusy(true);
+    try {
+      const nextLeader = leaderId || memberIds[0] || null;
+      const nextMembers = [...new Set([...(nextLeader ? [nextLeader] : []), ...memberIds])];
+      await call("group.update", { id: group.id, leaderId: nextLeader, memberIds: nextMembers }, { quiet: true });
+      pushToast({ tone: "ok", title: t("Đã cập nhật nhóm {name}", { name: group.name }) }, 2500);
+      onClose();
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={group !== null}
+      onClose={busy ? () => undefined : onClose}
+      dismissable={!busy}
+      title={t("Thành viên nhóm {name}", { name: group?.name ?? "" })}
+      width={500}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            {t("Huỷ")}
+          </Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>
+            {t("Lưu thành viên")}
+          </Button>
+        </>
+      }
+    >
+      <div className="scroll-area grid max-h-72 grid-cols-1 gap-1.5">
+        {employees.map((e) => {
+          const checked = memberIds.includes(e.id);
+          const isLeader = leaderId === e.id;
+          return (
+            <div key={e.id} className={cx("flex items-center gap-2 rounded-[10px] border px-2.5 py-2", checked ? "border-accent bg-accent-soft/35" : "border-line bg-surface")}>
+              <button type="button" onClick={() => toggle(e.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
+                <span className={cx("flex size-4 shrink-0 items-center justify-center rounded border", checked ? "border-accent bg-accent text-on-ink" : "border-line-strong")}>
+                  {checked && <Check className="size-3" />}
+                </span>
+                <EmployeeAvatar avatar={e.avatar} size={22} />
+                <span className="min-w-0 flex-1 truncate font-medium text-ink">{e.name}</span>
+                <span className="font-mono text-[11px] text-ink-2">@{e.handle}</span>
+              </button>
+              <Button
+                size="sm"
+                variant={isLeader ? "primary" : "ghost"}
+                className="h-7 px-2 text-xs"
+                icon={<Crown className="size-3" />}
+                onClick={() => {
+                  if (!checked) setMemberIds((prev) => [...prev, e.id]);
+                  setLeaderId(e.id);
+                }}
+              >
+                {t("Trưởng nhóm")}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+    </Dialog>
+  );
+}
+
 // ---------------------------------------------------------------- Start Group Session Dialog
 
 function StartGroupSessionDialog({
@@ -924,7 +1336,7 @@ function StartGroupSessionDialog({
   onClose,
 }: {
   open: boolean;
-  initial: { scope: GroupScope; mode: GroupMode; groupId: string | null } | null;
+  initial: { scope: GroupScope; mode: GroupMode; groupId: string | null; groupIds?: string[] } | null;
   groups: Group[];
   onCreated: (sessionId: string) => void;
   onClose: () => void;
@@ -935,6 +1347,7 @@ function StartGroupSessionDialog({
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [goal, setGoal] = useState("");
+  const [initialAction, setInitialAction] = useState<"leader" | "all">("all");
   const [maxRounds, setMaxRounds] = useState(GROUP_ROUNDS_DEFAULT);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -943,8 +1356,11 @@ function StartGroupSessionDialog({
     if (!open || !initial) return;
     setScope(initial.scope);
     setMode(initial.mode);
-    setCrossMode("leaders");
-    if (initial.scope === "cross") {
+    setCrossMode(initial.mode === "chat" ? "all" : "leaders");
+    setInitialAction("all");
+    if (initial.groupIds && initial.groupIds.length > 0) {
+      setGroupIds(initial.groupIds);
+    } else if (initial.scope === "cross") {
       setGroupIds(groups.slice(0, 4).map((g) => g.id));
     } else {
       const gid = initial.groupId ?? groups[0]?.id;
@@ -966,7 +1382,8 @@ function StartGroupSessionDialog({
     }
   };
 
-  const canSubmit = groupIds.length >= (scope === "cross" ? 2 : 1) && goal.trim().length > 0 && [...goal].length <= GROUP_GOAL_MAX && !busy;
+  const canOpenBlankChat = mode === "chat" && goal.trim().length === 0;
+  const canSubmit = groupIds.length >= (scope === "cross" ? 2 : 1) && (mode === "chat" || goal.trim().length > 0) && [...goal].length <= GROUP_GOAL_MAX && !busy;
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -984,7 +1401,8 @@ function StartGroupSessionDialog({
           primaryGroupId: groupIds[0] ?? null,
           goal,
           maxRounds: clampGroupRounds(maxRounds),
-          startNow: true,
+          startNow: !canOpenBlankChat,
+          ...(mode === "chat" ? { initialAction } : {}),
         },
         { quiet: true },
       );
@@ -1002,7 +1420,7 @@ function StartGroupSessionDialog({
       open={open}
       onClose={busy ? () => undefined : onClose}
       dismissable={!busy}
-      title={scope === "cross" ? t("Mở phiên giao tiếp liên nhóm") : mode === "study" ? t("Trưởng nhóm tổ chức học") : t("Giao việc cho nhóm")}
+      title={mode === "chat" ? t("Tạo nhóm chat mới") : scope === "cross" ? t("Mở phiên giao tiếp liên nhóm") : mode === "study" ? t("Trưởng nhóm tổ chức học") : t("Giao việc cho nhóm")}
       width={600}
       footer={
         <>
@@ -1010,7 +1428,7 @@ function StartGroupSessionDialog({
             {t("Huỷ")}
           </Button>
           <Button variant="primary" icon={<Play className="size-4" />} loading={busy} disabled={!canSubmit} onClick={() => void submit()}>
-            {t("Bắt đầu điều phối")}
+            {canOpenBlankChat ? t("Mở phòng chat ngay") : t("Bắt đầu điều phối")}
           </Button>
         </>
       }
@@ -1094,22 +1512,45 @@ function StartGroupSessionDialog({
         </Field>
 
         <Field
-          label={mode === "study" ? t("Chủ đề hoặc tài liệu học tập") : t("Mục tiêu nhiệm vụ / nội dung trao đổi")}
+          label={
+            mode === "study"
+              ? t("Chủ đề hoặc tài liệu học tập")
+              : mode === "chat"
+                ? t("Lời mở đầu (tuỳ chọn — bỏ trống để vào chat ngay)")
+                : t("Mục tiêu nhiệm vụ / nội dung trao đổi")
+          }
           htmlFor="gs-goal"
         >
           <TextArea
             id="gs-goal"
-            rows={4}
+            rows={mode === "chat" ? 3 : 4}
             value={goal}
             placeholder={
               mode === "study"
                 ? t("Ví dụ: Học cách viết kịch bản video ngắn 15s theo phong cách mới, từng thành viên nêu ví dụ và trưởng nhóm đúc kết thành quy chuẩn…")
-                : t("Ví dụ: Nhóm Kịch bản bàn bạc dàn ý 5 video Giáng sinh rồi chuyển trưởng nhóm Thiết kế lên bố cục hình ảnh…")
+                : mode === "chat"
+                  ? t("Có thể bỏ trống để mở phòng chat ngay, hoặc gõ câu chào / tài liệu mở đầu…")
+                  : t("Ví dụ: Nhóm Kịch bản bàn bạc dàn ý 5 video Giáng sinh rồi chuyển trưởng nhóm Thiết kế lên bố cục hình ảnh…")
             }
             onChange={(e) => setGoal(e.target.value)}
             autoFocus
           />
         </Field>
+
+        {mode === "chat" && goal.trim().length > 0 && (
+          <Field label={t("Ai trả lời câu mở đầu?")}>
+            <Segmented<"all" | "leader">
+              label={t("Ai trả lời câu mở đầu?")}
+              size="sm"
+              value={initialAction}
+              onChange={setInitialAction}
+              options={[
+                { value: "all", label: t("Cả nhóm lần lượt đọc & trả lời") },
+                { value: "leader", label: t("Chỉ trưởng nhóm (hoặc người được @)") },
+              ]}
+            />
+          </Field>
+        )}
 
         <Field label={t("Giới hạn số lượt tối đa")} hint={t("Tránh các nhân viên trao đổi quá dài gây tốn hạn mức.")}>
           <Stepper value={maxRounds} onChange={setMaxRounds} min={GROUP_ROUNDS_MIN} max={GROUP_ROUNDS_MAX} label={t("Số lượt tối đa")} />

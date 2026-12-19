@@ -22,6 +22,7 @@ export type GroupMode = "study" | "task" | "chat";
 export type CrossMode = "leaders" | "all";
 export type GroupSessionState = "idle" | "running" | "paused" | "done" | "failed";
 export type GroupSenderType = "user" | "leader" | "member" | "system";
+export type GroupPostAction = "note" | "leader" | "employee" | "all";
 
 export interface Group {
   id: string;
@@ -164,6 +165,25 @@ export function teamLearningDocument(group: Pick<Group, "name" | "description">,
   return `${lines.join("\n")}\n`;
 }
 
+export function sessionMemoryDigest(
+  session: Pick<GroupSession, "title" | "goal" | "summary">,
+  messages: readonly Pick<GroupMessage, "senderType" | "senderName" | "senderRole" | "content">[],
+): string {
+  if (session.summary?.trim()) return session.summary.trim().slice(0, GROUP_NOTES_MAX);
+  const lines: string[] = [`## ${session.title}`];
+  if (session.goal.trim()) lines.push("", `**Mục tiêu:** ${session.goal.trim()}`);
+  const relevant = messages.filter((m) => m.senderType !== "system").slice(-16);
+  if (relevant.length > 0) {
+    lines.push("");
+    for (const m of relevant) {
+      const label = m.senderType === "user" ? (m.senderRole === "user:note" ? "Ghi chú của bạn" : "Bạn") : m.senderName;
+      const body = m.content.trim().slice(0, 600);
+      lines.push(`- **${label}:** ${body}`);
+    }
+  }
+  return lines.join("\n").slice(0, GROUP_NOTES_MAX);
+}
+
 type EmployeeLike = Pick<EmployeeView, "id" | "name" | "handle" | "avatar" | "description" | "accountId">;
 
 export function buildGroupParticipants(
@@ -213,14 +233,18 @@ export interface ParsedDirectives {
   doneRequested: boolean;
   explicitNextId: string | null;
   mentionedIds: string[];
+  mentionAll: boolean;
 }
 
 const DONE_RE = /(?:【\s*(?:总结完成|汇总完成|TỔNG KẾT XONG|FINAL SUMMARY)\s*】|\[\s*(?:FINAL SUMMARY|DONE)\s*\])/i;
 const NEXT_RE = /(?:【\s*(?:点名下一位|下一位|TIẾP THEO|NEXT)\s*[:：]\s*@?([a-z0-9-]+)\s*】|\[\s*NEXT\s*[:：]\s*@?([a-z0-9-]+)\s*\])/i;
+const MENTION_ALL_RE =
+  /(?:@(?:all|everyone|tất[\s-]?cả|tat[\s-]?ca|mọi[\s-]?người|moi[\s-]?nguoi|所有人|全员|全員)(?=$|[\s,.;:!?，。！？])|【\s*(?:全员抓取|全员回答|TẤT CẢ)\s*】)/i;
 
 export function parseControlDirectives(text: string, participants: readonly GroupParticipant[]): ParsedDirectives {
   const byHandle = new Map(participants.map((p) => [p.handle.toLowerCase(), p.employeeId]));
   const doneRequested = DONE_RE.test(text);
+  const mentionAll = MENTION_ALL_RE.test(text);
   const nextM = NEXT_RE.exec(text);
   const explicitHandle = (nextM?.[1] ?? nextM?.[2] ?? "").toLowerCase();
   const explicitNextId = explicitHandle ? (byHandle.get(explicitHandle) ?? null) : null;
@@ -229,7 +253,7 @@ export function parseControlDirectives(text: string, participants: readonly Grou
     const id = byHandle.get(m[1].toLowerCase());
     if (id && !mentionedIds.includes(id)) mentionedIds.push(id);
   }
-  return { doneRequested, explicitNextId, mentionedIds };
+  return { doneRequested, explicitNextId, mentionedIds, mentionAll };
 }
 
 export function stripControlDirectives(text: string): string {
@@ -244,12 +268,13 @@ export type SpeakerReason = "leader_open" | "mentioned" | "round_robin" | "leade
 
 export type NextTurnDecision =
   | { action: "ask"; participant: GroupParticipant; reason: SpeakerReason }
+  | { action: "wait_user"; summary?: string }
   | { action: "finish"; summary: string };
 
 export function pickNextSpeaker(opts: {
   session: Pick<GroupSession, "mode" | "round" | "maxRounds" | "primaryGroupId">;
   participants: readonly GroupParticipant[];
-  messages: readonly Pick<GroupMessage, "senderType" | "senderId" | "content">[];
+  messages: readonly (Pick<GroupMessage, "senderType" | "senderId" | "content"> & { senderRole?: string })[];
 }): NextTurnDecision | null {
   const { session, participants, messages } = opts;
   if (!participants.length) return null;
@@ -259,27 +284,96 @@ export function pickNextSpeaker(opts: {
     participants.find((p) => p.isLeader) ??
     participants[0]!;
 
-  // Messages since the latest user intervention define the current wave of responses.
+  // Messages since the latest active user message (ignoring passive `user:note` drops) define the current wave.
   let waveStart = 0;
+  let waveUser: (Pick<GroupMessage, "senderType" | "senderId" | "content"> & { senderRole?: string }) | null = null;
   for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i]!.senderType === "user") {
+    const m = messages[i]!;
+    if (m.senderType === "user" && m.senderRole !== "user:note") {
+      waveUser = m;
       waveStart = i + 1;
       break;
     }
   }
   const aiMsgs = messages.filter((m) => m.senderType === "leader" || m.senderType === "member");
   const lastAi = aiMsgs[aiMsgs.length - 1] ?? null;
-  const lastMsg = messages[messages.length - 1] ?? null;
+  const lastMsg = [...messages].reverse().find((m) => m.senderType !== "system" && m.senderRole !== "user:note") ?? null;
   const waveAiMsgs = messages.slice(waveStart).filter((m) => m.senderType === "leader" || m.senderType === "member");
   const spokenInWave = new Set(waveAiMsgs.map((m) => m.senderId).filter((x): x is string => !!x));
 
   if (lastAi && lastMsg?.senderType !== "user") {
     const dir = parseControlDirectives(lastAi.content, participants);
     if (dir.doneRequested && (lastAi.senderId === primaryLeader.employeeId || participants.length === 1)) {
-      return { action: "finish", summary: stripControlDirectives(lastAi.content) };
+      const sum = stripControlDirectives(lastAi.content);
+      return session.mode === "chat" ? { action: "wait_user", summary: sum } : { action: "finish", summary: sum };
     }
   }
 
+  // Group Chat (`mode === "chat"`): wave-based so every member or all @mentioned members reply once, then pause for the user cleanly.
+  if (session.mode === "chat") {
+    if (waveAiMsgs.length >= session.maxRounds) {
+      return { action: "wait_user" };
+    }
+    const waveDir = waveUser ? parseControlDirectives(waveUser.content, participants) : null;
+    const waveRole = waveUser?.senderRole ?? "";
+
+    // 1. Broadcast mode (`@all`/`@所有人`, or `user:all` when the message didn't narrow to specific `@handle`s): everyone speaks once in order, then waits for user.
+    if (waveDir?.mentionAll || (waveRole === "user:all" && (waveDir?.mentionedIds.length ?? 0) === 0)) {
+      const next = participants.find((p) => !spokenInWave.has(p.employeeId));
+      if (next) return { action: "ask", participant: next, reason: spokenInWave.size === 0 ? "leader_open" : "round_robin" };
+      return { action: "wait_user" };
+    }
+
+    // 2. Direct single employee selection (`user:employee:<id>`, unless overridden by explicit `@handle`s): that member replies once cleanly.
+    if (waveRole.startsWith("user:employee:") && (waveDir?.mentionedIds.length ?? 0) === 0) {
+      const targetId = waveRole.slice("user:employee:".length);
+      const target = participants.find((p) => p.employeeId === targetId);
+      if (target && !spokenInWave.has(target.employeeId)) {
+        return { action: "ask", participant: target, reason: "mentioned" };
+      }
+      if (lastAi && lastMsg?.senderType !== "user") {
+        const dir = parseControlDirectives(lastAi.content, participants);
+        const chainedId = [dir.explicitNextId, ...dir.mentionedIds].find(
+          (id): id is string => !!id && id !== lastAi.senderId && !spokenInWave.has(id),
+        );
+        const chained = chainedId ? participants.find((p) => p.employeeId === chainedId) : null;
+        if (chained) return { action: "ask", participant: chained, reason: "mentioned" };
+      }
+      return { action: "wait_user" };
+    }
+
+    // 3. Explicit `@handle` mentions in user's message: run each mentioned employee once, then wait for user.
+    if (waveDir && waveDir.mentionedIds.length > 0) {
+      const nextMentionedId = waveDir.mentionedIds.find((id) => !spokenInWave.has(id));
+      const target = nextMentionedId ? participants.find((p) => p.employeeId === nextMentionedId) : null;
+      if (target) return { action: "ask", participant: target, reason: "mentioned" };
+      if (lastAi && lastMsg?.senderType !== "user") {
+        const dir = parseControlDirectives(lastAi.content, participants);
+        const chainedId = [dir.explicitNextId, ...dir.mentionedIds].find(
+          (id): id is string => !!id && id !== lastAi.senderId && !spokenInWave.has(id),
+        );
+        const chained = chainedId ? participants.find((p) => p.employeeId === chainedId) : null;
+        if (chained) return { action: "ask", participant: chained, reason: "mentioned" };
+      }
+      return { action: "wait_user" };
+    }
+
+    // 4. Default group chat routing: Leader opens/responds cleanly; follows explicit AI handoff once; otherwise waits for user!
+    if (waveAiMsgs.length === 0) {
+      return { action: "ask", participant: primaryLeader, reason: session.round === 0 ? "leader_open" : "mentioned" };
+    }
+    if (lastAi && lastMsg?.senderType !== "user") {
+      const dir = parseControlDirectives(lastAi.content, participants);
+      const chainedId = [dir.explicitNextId, ...dir.mentionedIds].find(
+        (id): id is string => !!id && id !== lastAi.senderId && !spokenInWave.has(id),
+      );
+      const chained = chainedId ? participants.find((p) => p.employeeId === chainedId) : null;
+      if (chained) return { action: "ask", participant: chained, reason: "mentioned" };
+    }
+    return { action: "wait_user" };
+  }
+
+  // Structured Study & Task modes (`study` / `task`): Leader-led full group orchestration -> synthesis -> `done`.
   if (session.round >= session.maxRounds) {
     const summarySrc =
       [...aiMsgs].reverse().find((m) => m.senderId === primaryLeader.employeeId)?.content ??
@@ -288,7 +382,6 @@ export function pickNextSpeaker(opts: {
     return { action: "finish", summary: stripControlDirectives(summarySrc) };
   }
 
-  // First round in a fresh session/wave opens with the Leader (unless the user explicitly addressed someone).
   if (session.round === 0 && lastMsg?.senderType !== "user") {
     return { action: "ask", participant: primaryLeader, reason: "leader_open" };
   }
@@ -296,14 +389,16 @@ export function pickNextSpeaker(opts: {
   const upcomingRound = session.round + 1;
   const lastSenderId = lastMsg?.senderType === "leader" || lastMsg?.senderType === "member" ? lastMsg.senderId : null;
 
-  // On the last allowed round of structured study/task modes, return to the Leader for synthesis.
-  if (upcomingRound === session.maxRounds && session.mode !== "chat" && participants.length > 1 && lastSenderId !== primaryLeader.employeeId) {
+  if (upcomingRound === session.maxRounds && participants.length > 1 && lastSenderId !== primaryLeader.employeeId) {
     return { action: "ask", participant: primaryLeader, reason: "leader_summary" };
   }
 
-  // Inspect explicit @mentions on the latest message (user or AI).
   if (lastMsg) {
     const dir = parseControlDirectives(lastMsg.content, participants);
+    if (dir.mentionAll) {
+      const nextAll = participants.find((p) => !spokenInWave.has(p.employeeId) && p.employeeId !== lastSenderId);
+      if (nextAll) return { action: "ask", participant: nextAll, reason: "round_robin" };
+    }
     const candidates = [dir.explicitNextId, ...dir.mentionedIds].filter((id): id is string => !!id && id !== lastSenderId);
     const preferred = candidates.find((id) => !spokenInWave.has(id)) ?? candidates[0];
     if (preferred) {
@@ -316,12 +411,10 @@ export function pickNextSpeaker(opts: {
     return { action: "ask", participant: primaryLeader, reason: session.round === 0 ? "leader_open" : "mentioned" };
   }
 
-  // Otherwise rotate to a participant who hasn't spoken in this wave yet.
   const silent = participants.find((p) => !spokenInWave.has(p.employeeId) && p.employeeId !== lastSenderId);
   if (silent) return { action: "ask", participant: silent, reason: "round_robin" };
 
-  // Everyone has spoken in this wave: return to the Leader to summarize in study/task mode, or continue round-robin in chat.
-  if (session.mode !== "chat" && lastSenderId !== primaryLeader.employeeId) {
+  if (lastSenderId !== primaryLeader.employeeId) {
     return { action: "ask", participant: primaryLeader, reason: "leader_summary" };
   }
 
@@ -350,27 +443,30 @@ export function buildGroupTurnPrompt(opts: {
     .map((g) => `【${g.name} 共享共识】\n${g.sharedNotes.trim().slice(0, 1500)}`)
     .join("\n\n");
 
-  const recent = messages
-    .filter((m) => m.senderType !== "system")
-    .slice(-10)
-    .map((m) => {
+  const windowMsgs = messages.filter((m) => m.senderType !== "system").slice(-24);
+  const recent = windowMsgs
+    .map((m, idx) => {
       const who =
         m.senderType === "user"
-          ? "主管(用户)"
+          ? m.senderRole === "user:note"
+            ? "主管补充资料(群内全员可见，务必抓取)"
+            : "主管(用户)"
           : `${m.senderName}${m.senderHandle ? ` (@${m.senderHandle})` : ""}${m.groupName ? ` [${m.groupName}${m.senderType === "leader" ? "·组长" : ""}]` : ""}`;
-      return `${who}:\n${m.content}`;
+      const text = idx < windowMsgs.length - 4 && m.content.length > 1200 ? `${m.content.slice(0, 1200)}…` : m.content;
+      return `${who}:\n${text}`;
     })
     .join("\n\n---\n\n");
 
-  const modeLabel = session.mode === "study" ? "小组学习" : session.mode === "task" ? "协同任务" : "跨组/自由讨论";
+  const modeLabel = session.mode === "study" ? "小组学习" : session.mode === "task" ? "协同任务" : "群聊协作";
   let instruction = "";
-  if (reason === "leader_open") {
+  if (session.mode === "chat") {
+    instruction =
+      "你正在「多人协同群聊」中，已完整接收上方主管发送的所有消息、补充资料以及其他群成员的发言。请结合群聊上下文、你的专业职责与团队共识直接回复；如需点名其他成员补充，可使用 @handle。";
+  } else if (reason === "leader_open") {
     instruction =
       session.mode === "study"
         ? "你是本场组织学习的组长。请先制定清晰的学习要点/思考问题，结合小组目标给出初始引导，并在末尾用 `【点名下一位：@成员handle】` 指定第一位发言交流的成员。"
-        : session.mode === "task"
-          ? "你是本任务的组长。请拆解总目标为具体分工，明确指出哪位成员负责什么，并在末尾用 `【点名下一位：@成员handle】` 指定下一位执行或汇报的成员。"
-          : "请作为组长主持本轮讨论，给出你的观点，并可通过 `【点名下一位：@成员handle】` 邀请下一位成员沟通。";
+        : "你是本任务的组长。请拆解总目标为具体分工，明确指出哪位成员负责什么，并在末尾用 `【点名下一位：@成员handle】` 指定下一位执行或汇报的成员。";
   } else if (reason === "leader_summary") {
     instruction =
       session.mode === "study"
@@ -379,18 +475,18 @@ export function buildGroupTurnPrompt(opts: {
   } else {
     instruction =
       session.mode === "study"
-        ? "请结合组长的安排和其他成员的观点，发表你的学习理解、实操建议或疑问。如需指定某位同事或交回组长总结，请在末尾写 `【点名下一位：@handle】`。"
-        : "请根据你的职责与小组/跨组需要，直接输出你负责部分的执行结果、方案或对接回复。如需下一位同事或组长接手，请在末尾写 `【点名下一位：@handle】`。";
+        ? "请结合组长的安排、主管在群内发布的资料和其他成员的观点，发表你的学习理解、实操建议或疑问。如需指定某位同事或交回组长总结，请在末尾写 `【点名下一位：@handle】`。"
+        : "请根据你的职责与小组/跨组需要，完整参考群内全部沟通记录和主管补充信息，直接输出你负责部分的执行结果、方案或对接回复。如需下一位同事或组长接手，请在末尾写 `【点名下一位：@handle】`。";
   }
 
   return [
-    `[协作频道: ${session.title} · 模式: ${modeLabel} · 第 ${session.round + 1}/${session.maxRounds} 轮]`,
+    `[协作频道: ${session.title} · 模式: ${modeLabel} · 第 ${session.round + 1} 轮]`,
     `你的身份: ${participant.name} (@${participant.handle}) · 所属小组: ${participant.groupName}${participant.isLeader ? " · 角色: 组长" : " · 角色: 组员"}`,
     myGroup?.description ? `本组职责: ${myGroup.description}` : "",
     session.goal ? `核心目标/议题:\n${session.goal}` : "",
-    `参与成员:\n${roster}`,
-    notesBlock ? `已有知识共识:\n${notesBlock}` : "",
-    recent ? `最近沟通记录:\n${recent}` : "",
+    `群内全员名单(所有发言均在本地群聊中同步流转):\n${roster}`,
+    notesBlock ? `已有团队知识共识:\n${notesBlock}` : "",
+    recent ? `群聊沟通记录(含主管消息与补充资料，请全部抓取理解):\n${recent}` : "",
     `本轮要求:\n${instruction}`,
   ]
     .filter(Boolean)

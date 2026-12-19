@@ -102,7 +102,17 @@ for (const arch of arches) {
 
   const dmgName = `New-muse-${version}-mac-${arch}.dmg`;
   const dmgPath = path.join(out, dmgName);
-  execFileSync("hdiutil", ["create", "-volname", "New-muse", "-srcfolder", dmgStage, "-ov", "-format", "UDZO", dmgPath], { stdio: "inherit" });
+  // Spotlight (`mds`) on macOS runners can briefly lock freshly copied .app files; retry transient hdiutil busy errors.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      execFileSync("hdiutil", ["create", "-volname", "New-muse", "-srcfolder", dmgStage, "-ov", "-format", "UDZO", dmgPath], { stdio: "inherit" });
+      break;
+    } catch (err) {
+      if (attempt >= 3) throw err;
+      fs.rmSync(dmgPath, { force: true });
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500 * attempt);
+    }
+  }
 
   const sha = createHash("sha256").update(fs.readFileSync(dmgPath)).digest("hex");
   fs.writeFileSync(`${dmgPath}.sha256`, `${sha}  ${dmgName}\n`);

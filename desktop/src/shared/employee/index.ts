@@ -12,3 +12,4 @@ export * from "./types";
 export * from "./views";
 export * from "./text";
 export * from "./groups";
+export * from "./mindmap";

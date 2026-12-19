@@ -5,7 +5,9 @@ import {
   GROUP_ROUNDS_MAX,
   GROUP_SESSION_TITLE_MAX,
   nameKey,
+  parseControlDirectives,
   pickNextSpeaker,
+  sessionMemoryDigest,
   TASK_ENDED,
   taskCode,
   teamLearningDocument,
@@ -19,6 +21,7 @@ import {
   type GroupLearningSyncResult,
   type GroupMode,
   type GroupParticipant,
+  type GroupPostAction,
   type GroupScope,
   type GroupSession,
   type GroupSessionDetail,
@@ -180,6 +183,33 @@ export class GroupService {
     return { path: memPath, written, failed };
   }
 
+  async syncSessionMemory(sessionId: string, targetGroupId?: string): Promise<GroupLearningSyncResult> {
+    const s = this.mustSession(sessionId);
+    const messages = this.store.listGroupMessages(sessionId);
+    const digest = sessionMemoryDigest(s, messages);
+    const targetIds = targetGroupId
+      ? [this.mustGroup(targetGroupId).id]
+      : s.groupIds.filter((gid) => !!this.store.getGroup(gid));
+    if (targetIds.length === 0) throw new CommandError("Chọn ít nhất một nhóm hợp lệ", "not_found");
+
+    let firstPath = "";
+    let totalWritten = 0;
+    const allFailed: GroupLearningSyncResult["failed"] = [];
+    for (const gid of targetIds) {
+      const g = this.store.getGroup(gid);
+      if (!g || g.memberIds.length === 0) continue;
+      const mergedNotes = g.sharedNotes.trim() && !s.summary
+        ? `${g.sharedNotes.trim()}\n\n${digest}`.slice(0, 32_000)
+        : digest;
+      const res = await this.syncLearning(gid, mergedNotes);
+      if (!firstPath) firstPath = res.path;
+      totalWritten += res.written;
+      allFailed.push(...res.failed);
+    }
+    if (!firstPath) throw new CommandError("Nhóm chưa có thành viên nào để đồng bộ", "empty");
+    return { path: firstPath, written: totalWritten, failed: allFailed };
+  }
+
   private participantsFor(s: Pick<GroupSession, "scope" | "groupIds" | "primaryGroupId" | "crossMode">): GroupParticipant[] {
     return buildGroupParticipants(this.store.listGroups(), this.employees.list(), s);
   }
@@ -203,18 +233,20 @@ export class GroupService {
     goal: unknown;
     maxRounds?: unknown;
     startNow?: boolean;
+    initialAction?: "leader" | "all";
   }): GroupSessionDetail {
     const validGroupIds = [...new Set(input.groupIds.filter((gid) => !!this.store.getGroup(gid)))];
     if (validGroupIds.length === 0) throw new CommandError("Chọn ít nhất một nhóm hợp lệ", "validation");
     const primaryGroupId = input.primaryGroupId && validGroupIds.includes(input.primaryGroupId) ? input.primaryGroupId : validGroupIds[0]!;
     const crossMode: CrossMode = input.crossMode === "all" ? "all" : "leaders";
-    const vg = validateSessionGoal(input.goal, true);
+    const allowEmptyGoal = input.mode === "chat" && input.startNow === false;
+    const vg = validateSessionGoal(input.goal, !allowEmptyGoal);
     if (!vg.ok) throw new CommandError(vg.reason, "validation");
     const participants = this.participantsFor({ scope: input.scope, groupIds: validGroupIds, primaryGroupId, crossMode });
     if (participants.length === 0) throw new CommandError("Các nhóm đã chọn chưa có thành viên nào", "empty");
 
     const rawTitle = typeof input.title === "string" ? input.title.normalize("NFC").replace(/\s+/g, " ").trim() : "";
-    const autoTitle = vg.value.replace(/\s+/g, " ").slice(0, 60);
+    const autoTitle = vg.value ? vg.value.replace(/\s+/g, " ").slice(0, 60) : this.store.getGroup(primaryGroupId)?.name ?? "Thảo luận nhóm";
     const title = (rawTitle || autoTitle || "Thảo luận nhóm").slice(0, GROUP_SESSION_TITLE_MAX);
     const maxRounds = clampGroupRounds(input.maxRounds);
     const now = this.now();
@@ -233,24 +265,26 @@ export class GroupService {
       },
       now,
     );
-    const msg = this.store.appendGroupMessage(
-      {
-        sessionId: session.id,
-        senderType: "user",
-        senderId: null,
-        senderName: "Bạn",
-        senderHandle: null,
-        senderRole: "user",
-        groupId: null,
-        groupName: null,
-        content: vg.value,
-      },
-      now,
-    );
     this.host.emit("group.session", session);
-    this.host.emit("group.message", msg);
+    if (vg.value) {
+      const msg = this.store.appendGroupMessage(
+        {
+          sessionId: session.id,
+          senderType: "user",
+          senderId: null,
+          senderName: "Bạn",
+          senderHandle: null,
+          senderRole: input.initialAction === "all" ? "user:all" : "user:leader",
+          groupId: null,
+          groupName: null,
+          content: vg.value,
+        },
+        now,
+      );
+      this.host.emit("group.message", msg);
+    }
 
-    if (input.startNow !== false) this.startSession(session.id);
+    if (input.startNow !== false && vg.value) this.startSession(session.id);
     return this.sessionDetail(session.id);
   }
 
@@ -261,8 +295,10 @@ export class GroupService {
     if (participants.length === 0) throw new CommandError("Các nhóm đã chọn chưa có thành viên nào", "empty");
 
     let maxRounds = opts.maxRounds !== undefined ? clampGroupRounds(opts.maxRounds) : s.maxRounds;
-    if (s.round >= maxRounds) maxRounds = Math.min(GROUP_ROUNDS_MAX, s.round + 4);
-    if (s.round >= maxRounds) throw new CommandError("Cuộc trao đổi đã đạt giới hạn tối đa lượt chạy", "limit");
+    if (s.mode !== "chat") {
+      if (s.round >= maxRounds) maxRounds = Math.min(GROUP_ROUNDS_MAX, s.round + 4);
+      if (s.round >= maxRounds) throw new CommandError("Cuộc trao đổi đã đạt giới hạn tối đa lượt chạy", "limit");
+    }
 
     s = this.store.updateGroupSession(id, { state: "running", maxRounds, error: null }, this.now())!;
     this.host.emit("group.session", s);
@@ -288,14 +324,23 @@ export class GroupService {
   postMessage(
     id: string,
     content: unknown,
-    opts: { action?: "note" | "leader" | "employee"; targetEmployeeId?: string | null } = {},
+    opts: { action?: GroupPostAction; targetEmployeeId?: string | null } = {},
   ): GroupSessionDetail {
     const s = this.mustSession(id);
-    if (s.state === "running" && s.activeTaskSeq !== null) {
+    const action: GroupPostAction = opts.action ?? "leader";
+    if (action !== "note" && s.state === "running" && s.activeTaskSeq !== null) {
       throw new CommandError("Nhóm đang chờ thành viên trả lời — tạm dừng trước khi gửi tiếp", "busy");
     }
     const vg = validateSessionGoal(content, true);
     if (!vg.ok) throw new CommandError(vg.reason, "validation");
+    const senderRole =
+      action === "note"
+        ? "user:note"
+        : action === "all"
+          ? "user:all"
+          : action === "employee" && opts.targetEmployeeId
+            ? `user:employee:${opts.targetEmployeeId}`
+            : "user:leader";
     const msg = this.store.appendGroupMessage(
       {
         sessionId: id,
@@ -303,7 +348,7 @@ export class GroupService {
         senderId: null,
         senderName: "Bạn",
         senderHandle: null,
-        senderRole: "user",
+        senderRole,
         groupId: null,
         groupName: null,
         content: vg.value,
@@ -311,9 +356,14 @@ export class GroupService {
       this.now(),
     );
     this.host.emit("group.message", msg);
-    const action = opts.action ?? "leader";
     if (action === "note") return this.sessionDetail(id);
-    return this.startSession(id, { targetEmployeeId: action === "employee" ? opts.targetEmployeeId ?? null : null });
+    const participants = this.participantsFor(s);
+    const userDir = parseControlDirectives(vg.value, participants);
+    const forced =
+      action === "employee" && !userDir.mentionAll && userDir.mentionedIds.length === 0
+        ? (opts.targetEmployeeId ?? null)
+        : null;
+    return this.startSession(id, { targetEmployeeId: forced });
   }
 
   deleteSession(id: string): void {
@@ -368,6 +418,22 @@ export class GroupService {
     if (!decision) {
       const paused = this.store.updateGroupSession(sessionId, { state: "paused", error: "Không chọn được thành viên tiếp theo" }, this.now())!;
       this.host.emit("group.session", paused);
+      return;
+    }
+
+    if (decision.action === "wait_user") {
+      const waiting = this.store.updateGroupSession(
+        sessionId,
+        {
+          state: "idle",
+          ...(decision.summary ? { summary: decision.summary } : {}),
+          activeTaskSeq: null,
+          activeEmployeeId: null,
+          error: null,
+        },
+        this.now(),
+      )!;
+      this.host.emit("group.session", waiting);
       return;
     }
 

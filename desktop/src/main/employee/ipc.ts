@@ -13,6 +13,7 @@ import {
   type FileText,
   type FileView,
   type GroupMode,
+  type GroupPostAction,
   type GroupScope,
   type ProfileCard,
   type TaskPage,
@@ -227,6 +228,11 @@ export class StaffIpc {
         return null;
       case "group.syncLearning":
         return this.mustGroups().syncLearning(a.id, a.notes);
+      case "group.syncSessionMemory":
+        return this.mustGroups().syncSessionMemory(
+          String(a.sessionId),
+          typeof a.groupId === "string" ? a.groupId : undefined,
+        );
       case "group.sessionList":
         return this.mustGroups().listSessions(typeof a.groupId === "string" ? a.groupId : undefined);
       case "group.sessionDetail":
@@ -242,6 +248,7 @@ export class StaffIpc {
           goal: a.goal,
           maxRounds: a.maxRounds,
           startNow: typeof a.startNow === "boolean" ? a.startNow : undefined,
+          initialAction: a.initialAction === "all" ? "all" : undefined,
         });
       case "group.sessionStart":
         return this.mustGroups().startSession(a.id, {
@@ -252,7 +259,7 @@ export class StaffIpc {
         return this.mustGroups().pauseSession(a.id, { cancelActive: typeof a.cancelActive === "boolean" ? a.cancelActive : undefined });
       case "group.sessionPost":
         return this.mustGroups().postMessage(a.id, a.content, {
-          action: a.action as "note" | "leader" | "employee" | undefined,
+          action: a.action as GroupPostAction | undefined,
           targetEmployeeId: a.targetEmployeeId as string | null | undefined,
         });
       case "group.sessionRemove":

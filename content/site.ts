@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.4",
+    date: "2026-12-19",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add Mind-Map Group Builder & Multi-Member Group Chat: organize groups, leaders, and unassigned staff visually on an interactive mind map with cross-group linking, open group chat rooms with @all broadcast, @mention autocomplete, non-blocking shared notes, and one-click chat-to-memory sync.",
+        vi: "Bổ sung Sơ đồ tư duy chia nhóm & Phòng chat nhiều thành viên: trực quan hoá nhóm, trưởng nhóm và nhân viên tự do trên sơ đồ tư duy kèm nối liên nhóm, mở phòng chat hỗ trợ @all để cả nhóm cùng nắm bắt ngữ cảnh, gợi ý @tên, ghi chú không ngắt quãng và đồng bộ nhanh vào ký ức.",
+        zh: "新增「思维导图式建组 + 多人协同群聊抓取」：在可视化思维导图画布上直接建组、调配成员、任命组长与跨组连线建群；支持随时创建群聊，@all 让全员依次抓取上下文并回复、@点名联想、群内随时粘贴共享资料不阻塞以及一键同步群聊重点进全员记忆档案。",
+        ja: "「マインドマップ式グループ編成＋マルチメンバーグループチャット」を追加：組織マップ上でグループ作成・リーダー指定・グループ間連携を直感的に操作でき、@all による全員一巡返信・@メンション補完・共有メモ追記・ワンクリック記憶同期に対応しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.3",
     date: "2026-12-19",
     bytes: null,

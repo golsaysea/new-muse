@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
-import { openDatabase, readSchemaVersion } from "../src/main/db";
+import { openDatabase, readSchemaVersion, SCHEMA_VERSION } from "../src/main/db";
 import { EmployeeStore } from "../src/main/employee/store";
 import { Repo } from "../src/main/repo";
 import { sqlite } from "./helpers";
@@ -11,9 +11,11 @@ it("upgrades v9 database with backup, preserves employees and tasks, adds group 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "muse-v10-"));
   const file = path.join(dir, "store.sqlite");
   const backups = path.join(dir, "backups");
+  const dbs: { close(): void }[] = [];
 
   try {
     const v9 = openDatabase(sqlite, file, backups, { targetVersion: 9 });
+    dbs.push(v9.db);
     v9.db
       .prepare("INSERT INTO employees(id,name,name_key,handle,avatar,description,account_id,created_at,updated_at,rev) VALUES('emp_1','Linh','linh','linh',1,'Writer',NULL,10,10,1)")
       .run();
@@ -29,12 +31,14 @@ it("upgrades v9 database with backup, preserves employees and tasks, adds group 
     v9.db.close();
 
     const v10 = openDatabase(sqlite, file, backups);
+    dbs.push(v10.db);
     expect(v10.migratedFrom).toBe(9);
     expect(v10.backupPath).toBeTruthy();
     const bak = new sqlite.DatabaseSync(v10.backupPath!, { readOnly: true });
+    dbs.push(bak);
     expect(readSchemaVersion(bak)).toBe(9);
     bak.close();
-    expect(readSchemaVersion(v10.db)).toBe(10);
+    expect(readSchemaVersion(v10.db)).toBe(SCHEMA_VERSION);
 
     let repo = new Repo(v10.db);
     let store = new EmployeeStore(repo);
@@ -75,7 +79,8 @@ it("upgrades v9 database with backup, preserves employees and tasks, adds group 
     v10.db.close();
 
     const again = openDatabase(sqlite, file, backups);
-    expect(readSchemaVersion(again.db)).toBe(10);
+    dbs.push(again.db);
+    expect(readSchemaVersion(again.db)).toBe(SCHEMA_VERSION);
     repo = new Repo(again.db);
     store = new EmployeeStore(repo);
     expect(store.getGroup(grp.id)).toMatchObject({
@@ -93,6 +98,13 @@ it("upgrades v9 database with backup, preserves employees and tasks, adds group 
     expect(store.listGroupMessages(ses.id)).toHaveLength(1);
     again.db.close();
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    for (const d of dbs) {
+      try {
+        d.close();
+      } catch {
+        /* ignore already-closed handle */
+      }
+    }
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });

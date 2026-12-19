@@ -17,6 +17,8 @@ import { installSkill, SkillInstallError, skillTargetInfo } from "./skillInstall
 import { UpdateError, type Updater } from "./updater";
 import { StaffIpc } from "./employee/ipc";
 import type { Staff } from "./employee/wire";
+import { PortalIpc } from "./portal/ipc";
+import type { PortalService } from "./portal/service";
 
 // Command dispatcher: schema-validated input → coordinator/services (AC-SEC-02). Unknown commands are rejected.
 
@@ -79,11 +81,15 @@ export class IpcDispatcher {
       updater?: Updater;
       /** Build 4.0 — employees and their tasks (the same services the agent API uses). */
       staff?: Staff | null;
+      /** Build 5.2 — Cloudflare Client Portal integration. */
+      portal?: PortalService | null;
     },
   ) {
     this.staffIpc = opts.staff ? new StaffIpc(opts.staff, sh) : null;
+    this.portalIpc = new PortalIpc(opts.portal);
   }
   private readonly staffIpc: StaffIpc | null;
+  private readonly portalIpc: PortalIpc;
   /** `__test.ipc`: per command, how many more calls answer late or with an error, and how often it was called. */
   private readonly testIpc = new Map<string, { left: number; delayMs: number; fail: string | null; hits: number }>();
 
@@ -153,6 +159,9 @@ export class IpcDispatcher {
       if (!this.staffIpc) throw new CommandError("Nhân viên chưa sẵn sàng", "unavailable");
       return this.staffIpc.run(name, a);
     }
+    if (PortalIpc.handles(name)) {
+      return this.portalIpc.run(name, a);
+    }
     switch (name) {
       case "app.snapshot":
         return {
@@ -163,6 +172,8 @@ export class IpcDispatcher {
           employees: this.opts.staff?.employees.list() ?? [],
           groups: this.opts.staff?.groups?.listGroups() ?? [],
           groupSessions: this.opts.staff?.groups?.listSessions() ?? [],
+          portalConfig: this.opts.portal?.getConfig(),
+          portalOrders: this.opts.portal?.listOrders() ?? [],
         };
       case "app.ping":
         return { t: Date.now() };

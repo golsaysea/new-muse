@@ -14,8 +14,8 @@ export type RouteMatch =
   | { name: "accounts"; id?: string; panel?: "preview" | "takeover" | "login" }
   | { name: "settings"; tab: string }
   | { name: "guide"; slug?: string }
-  /** Build 4.0/5.0 — /employees · /employees/groups · /employees/tasks[/:code] · /employees/:id[/tasks/:code]. */
-  | { name: "employees"; id?: string; tab?: "tasks" | "groups"; taskCode?: string };
+  /** Build 4.0/5.0 — /employees · /employees/groups · /employees/portal · /employees/tasks[/:code] · /employees/:id[/tasks/:code]. */
+  | { name: "employees"; id?: string; tab?: "tasks" | "groups" | "portal"; taskCode?: string };
 
 export const NAV = [
   { route: "/studio", label: "Studio", key: "1" },
@@ -57,6 +57,7 @@ export function match(route: string): RouteMatch {
       // An employee id starts with `em_`, so "tasks" / "groups" in its place selects the tab.
       if (b === "tasks") return { name: "employees", tab: "tasks", taskCode: c };
       if (b === "groups") return { name: "employees", tab: "groups" };
+      if (b === "portal") return { name: "employees", tab: "portal" };
       return { name: "employees", id: b, taskCode: c === "tasks" ? d : undefined };
     default:
       return { name: "studio" };

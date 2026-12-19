@@ -35,6 +35,8 @@ import { EmployeeStore } from "./employee/store";
 import { GroupService } from "./employee/groups";
 import { TaskService } from "./employee/tasks";
 import { staffHooks, taskHost, type Staff } from "./employee/wire";
+import { PortalService } from "./portal/service";
+import { PortalStore } from "./portal/store";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
 import { MediaStore } from "./media";
@@ -571,6 +573,13 @@ async function boot(): Promise<void> {
   const tasks = new TaskService(employeeStore, employees, taskHost(coord, repo, { now: () => Date.now(), emit, notify: (n) => notify(n), log: (l, s, m, d) => logger.log(l, s, m, d) }));
   const groups = new GroupService(employeeStore, employees, tasks, { now: () => Date.now(), emit, notify: (n) => notify(n), log: (l, s, m, d) => logger.log(l, s, m, d) });
   staff = { employees, tasks, groups };
+  const portal = new PortalService(new PortalStore(repo), employeeStore, groups, vault, {
+    now: () => Date.now(),
+    emit,
+    notify: (n) => notify(n),
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+    fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
+  });
   // Test mode only: capabilities "verified" from the first tick, so a restart E2E does not race `__test.setVerified` (B37).
   if (TEST && process.env.NEW_MUSE_TEST_VERIFIED) {
     coord.testSetVerified(Object.fromEntries(process.env.NEW_MUSE_TEST_VERIFIED.split(",").map((k) => [k.trim(), true])) as Partial<Record<CapabilityKey, boolean>>);
@@ -852,6 +861,7 @@ async function boot(): Promise<void> {
     quitting = true;
     logger.log("info", "app", "quit", { inFlight: coord.inFlightCount() });
     updater.stop();
+    portal.stop();
     tasks.stop();
     employees.stop();
     api.killNow();
@@ -1040,6 +1050,7 @@ async function boot(): Promise<void> {
     onFirstFrame: () => setImmediate(() => afterFirstFrame("first frame")),
     updater,
     staff,
+    portal,
   });
 
   // Windows without a working COM activator relaunches the exe with the toast's launch argument; the
@@ -1077,6 +1088,7 @@ async function boot(): Promise<void> {
   employees.recover();
   tasks.recover();
   groups.recover();
+  portal.start();
   mark("queue");
   setTimeout(() => afterFirstFrame("timer"), AFTER_FIRST_FRAME_MS);
   try {

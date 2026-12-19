@@ -254,6 +254,32 @@ export const COMMANDS = {
   "group.sessionPause": z.object({ id, cancelActive: z.boolean().optional() }),
   "group.sessionPost": z.object({ id, content: z.string().max(40_000), action: z.enum(["note", "leader", "employee", "all"]).optional(), targetEmployeeId: id.nullable().optional() }),
   "group.sessionRemove": z.object({ id }),
+  // Build 5.2 — Cloudflare Client Portal orders & delivery workflow.
+  "portal.getConfig": z.object({}),
+  "portal.saveConfig": z.object({
+    enabled: z.boolean().optional(),
+    baseUrl: z.string().max(300).optional(),
+    token: z.string().max(500).nullable().optional(),
+    pollSeconds: z.number().int().min(10).max(300).optional(),
+    autoDispatch: z.boolean().optional(),
+    autoDeliver: z.boolean().optional(),
+    studioName: z.string().max(80).optional(),
+    serviceRoutes: z.record(z.string(), z.string().max(120)).optional(),
+  }),
+  "portal.testConnection": z.object({ baseUrl: z.string().max(300).optional(), token: z.string().max(500).optional() }),
+  "portal.syncNow": z.object({}),
+  "portal.orderList": z.object({}),
+  "portal.orderDetail": z.object({ id }),
+  "portal.dispatch": z.object({
+    id,
+    groupId: id,
+    mode: z.enum(["task", "study", "chat"]).optional(),
+    crossMode: z.enum(["leaders", "all"]).optional(),
+    maxRounds: z.number().int().min(1).max(24).optional(),
+  }),
+  "portal.reply": z.object({ id, content: z.string().max(16_000) }),
+  "portal.deliver": z.object({ id, deliveryText: z.string().max(24_000) }),
+  "portal.removeOrder": z.object({ id }),
   "__test.freeze": z.object({ ms: z.number().int().min(1).max(30000) }),
   /**
    * Build 4.0 E2E: the next `times` calls of one command answer late and/or with an error, so the screens' slow and

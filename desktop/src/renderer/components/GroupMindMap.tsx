@@ -1,9 +1,11 @@
 import {
+  ArrowRightLeft,
   BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
   Crown,
+  Globe,
   Link2,
   Maximize2,
   MessagesSquare,
@@ -26,6 +28,7 @@ import {
   type MindMapLeafNode,
 } from "@shared/employee/mindmap";
 import type { EmployeeView } from "@shared/employee/types";
+import type { ClientOrder } from "@shared/portal/types";
 import { formatNumber } from "@shared/format";
 import { t } from "@shared/i18n";
 import { EmployeeAvatar } from "./EmployeeBits";
@@ -106,9 +109,14 @@ export interface GroupMindMapProps {
   onQuickAddMembers: (group: Group) => void;
   onSetLeader: (group: Group, employeeId: string) => Promise<void> | void;
   onRemoveMember: (group: Group, employeeId: string) => Promise<void> | void;
+  onMoveMember?: (fromGroup: Group, toGroupId: string, employeeId: string) => Promise<void> | void;
   onAssignUnassigned: (groupId: string, employeeId: string) => Promise<void> | void;
   onStartChat: (groupIds: string[], mode: "chat" | "study" | "task") => void;
   onSelectEmployeeHandle: (employee: EmployeeView, groupId: string | null) => void;
+  activeMessages?: readonly { senderId: string | null; content: string }[];
+  portalOrders?: readonly ClientOrder[];
+  portalConnected?: boolean;
+  onOpenPortal?: (orderId?: string) => void;
 }
 
 export function GroupMindMap({
@@ -124,9 +132,14 @@ export function GroupMindMap({
   onQuickAddMembers,
   onSetLeader,
   onRemoveMember,
+  onMoveMember,
   onAssignUnassigned,
   onStartChat,
   onSelectEmployeeHandle,
+  activeMessages = [],
+  portalOrders = [],
+  portalConnected = false,
+  onOpenPortal,
 }: GroupMindMapProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(0.92);
@@ -180,6 +193,24 @@ export function GroupMindMap({
   };
 
   const activeSessionGroups = useMemo(() => new Set(activeSession?.groupIds ?? []), [activeSession]);
+  const lastReplyByEmp = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const msg of activeMessages) {
+      if (msg.senderId && msg.content.trim()) m.set(msg.senderId, msg.content.trim());
+    }
+    return m;
+  }, [activeMessages]);
+  const ordersByGroup = useMemo(() => {
+    const m = new Map<string, ClientOrder>();
+    for (const o of portalOrders) {
+      if (o.assignedGroupId && o.status !== "delivered" && !m.has(o.assignedGroupId)) m.set(o.assignedGroupId, o);
+    }
+    return m;
+  }, [portalOrders]);
+  const pendingOrdersCount = useMemo(
+    () => portalOrders.filter((o) => o.status === "submitted" || o.status === "followup" || o.status === "ready_review").length,
+    [portalOrders],
+  );
 
   return (
     <div className="glass-card relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
@@ -324,7 +355,31 @@ export function GroupMindMap({
                     {formatNumber(groups.length)}/{formatNumber(employees.length)}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-ink-2">{t("Bấm + để tạo nhóm hoặc nối chat")}</p>
+                {onOpenPortal ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenPortal()}
+                    className={cx(
+                      "mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors",
+                      pendingOrdersCount > 0
+                        ? "bg-attention-soft text-attention-ink hover:bg-attention/20"
+                        : portalConnected
+                          ? "bg-ok-soft text-ok-ink hover:bg-ok/20"
+                          : "bg-ink/6 text-ink-2 hover:bg-ink/10",
+                    )}
+                  >
+                    <Globe className="size-3" />
+                    <span>
+                      {pendingOrdersCount > 0
+                        ? t("Đơn khách chờ: {n}", { n: formatNumber(pendingOrdersCount) })
+                        : portalConnected
+                          ? t("Trang khách 24/7 đang bật")
+                          : t("Gắn trang khách Cloudflare")}
+                    </span>
+                  </button>
+                ) : (
+                  <p className="mt-0.5 text-xs text-ink-2">{t("Bấm + để tạo nhóm hoặc nối chat")}</p>
+                )}
               </div>
               <div className="flex items-center gap-1.5">
                 <Button size="sm" variant="primary" className="h-7 flex-1 px-2 text-xs" icon={<Plus className="size-3.5" />} onClick={onCreateGroup}>
@@ -352,6 +407,8 @@ export function GroupMindMap({
                 selected={!!br.group && selectedGroupId === br.group.id}
                 inActiveSession={!!br.group && activeSessionGroups.has(br.group.id)}
                 runningSession={br.group ? runningByGroup.get(br.group.id) ?? null : null}
+                assignedOrder={br.group ? ordersByGroup.get(br.group.id) ?? null : null}
+                onOpenOrder={(oid) => onOpenPortal?.(oid)}
                 linkMode={linkMode}
                 linked={!!br.group && linkedIds.includes(br.group.id)}
                 onSelect={() => {
@@ -435,9 +492,12 @@ export function GroupMindMap({
                     leaf={leaf}
                     emp={emp}
                     group={br.group!}
+                    otherGroups={groups.filter((x) => x.id !== br.group?.id)}
+                    lastSnippet={lastReplyByEmp.get(emp.id) ?? null}
                     speaking={activeSession?.state === "running" && activeSession.activeEmployeeId === emp.id}
                     onClick={() => onSelectEmployeeHandle(emp, br.group?.id ?? null)}
                     onMakeLeader={() => br.group && void onSetLeader(br.group, emp.id)}
+                    onMove={(toGroupId) => br.group && onMoveMember && void onMoveMember(br.group, toGroupId, emp.id)}
                     onRemove={() => br.group && void onRemoveMember(br.group, emp.id)}
                   />
                 );
@@ -455,6 +515,8 @@ function MindMapBranchCard({
   selected,
   inActiveSession,
   runningSession,
+  assignedOrder,
+  onOpenOrder,
   linkMode,
   linked,
   onSelect,
@@ -468,6 +530,8 @@ function MindMapBranchCard({
   selected: boolean;
   inActiveSession: boolean;
   runningSession: GroupSession | null;
+  assignedOrder: ClientOrder | null;
+  onOpenOrder: (orderId: string) => void;
   linkMode: boolean;
   linked: boolean;
   onSelect: () => void;
@@ -541,8 +605,20 @@ function MindMapBranchCard({
             </span>
           </div>
           <p className="mt-0.5 truncate text-[11px] text-ink-2">
-            {runningSession ? `● ${t("Đang chạy")}: ${runningSession.title}` : g.description || t("Nhấp để chọn nhóm hoặc mở chat")}
+            {runningSession ? `● ${t("Đang chạy")}: ${runningSession.title}` : assignedOrder ? `📦 ${assignedOrder.orderCode}: ${assignedOrder.title}` : g.description || t("Nhấp để chọn nhóm hoặc mở chat")}
           </p>
+          {assignedOrder && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenOrder(assignedOrder.id);
+              }}
+              className="mt-0.5 inline-flex max-w-full items-center gap-1 rounded bg-attention-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-attention-ink hover:underline"
+            >
+              <span>{assignedOrder.orderCode}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
@@ -576,27 +652,34 @@ function MindMapBranchCard({
 function MindMapEmployeeLeaf({
   leaf,
   emp,
+  otherGroups,
+  lastSnippet,
   speaking,
   onClick,
   onMakeLeader,
+  onMove,
   onRemove,
 }: {
   leaf: MindMapLeafNode;
   emp: EmployeeView;
   group: Group;
+  otherGroups: Group[];
+  lastSnippet: string | null;
   speaking: boolean;
   onClick: () => void;
   onMakeLeader: () => void;
+  onMove: (toGroupId: string) => void;
   onRemove: () => void;
 }) {
   const st = TONE_STYLE[leaf.tone];
   const ready = emp.accountId !== null && emp.accountTrouble === null;
+  const [moving, setMoving] = useState(false);
   return (
     <div
       data-map-node
       onClick={onClick}
       style={{ left: leaf.x, top: leaf.y, width: leaf.w, height: leaf.h }}
-      title={t("Bấm để @nhắc {name} trong phòng chat", { name: emp.name })}
+      title={lastSnippet ? `${emp.name}: ${lastSnippet.slice(0, 140)}` : t("Bấm để @nhắc {name} trong phòng chat", { name: emp.name })}
       className={cx(
         "group absolute flex cursor-pointer items-center gap-2 rounded-[12px] border bg-surface/95 px-2.5 shadow-xs transition-all hover:border-accent",
         speaking
@@ -621,13 +704,43 @@ function MindMapEmployeeLeaf({
           {leaf.isLeader && <Crown className="size-3 shrink-0 text-attention-ink" aria-label={t("Trưởng nhóm")} />}
           <span className="truncate text-xs font-semibold text-ink">{emp.name}</span>
         </div>
-        <div className="truncate font-mono text-[10px] text-ink-2">@{emp.handle}</div>
+        {moving && otherGroups.length > 0 ? (
+          <select
+            aria-label={t("Chuyển {name} sang nhóm", { name: emp.name })}
+            defaultValue=""
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              const target = e.target.value;
+              setMoving(false);
+              if (target) onMove(target);
+            }}
+            onBlur={() => setMoving(false)}
+            autoFocus
+            className="mt-0.5 h-5 w-full rounded border border-accent bg-surface px-1 text-[10px] text-ink"
+          >
+            <option value="">{t("Chọn nhóm chuyển tới…")}</option>
+            {otherGroups.map((og) => (
+              <option key={og.id} value={og.id}>
+                {og.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <div className="truncate font-mono text-[10px] text-ink-2">
+            {lastSnippet ? `“${lastSnippet.slice(0, 26)}”` : `@${emp.handle}`}
+          </div>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 opacity-80 group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
         {!leaf.isLeader && (
           <IconButton label={t("Đặt làm trưởng nhóm")} size="sm" onClick={onMakeLeader}>
             <Crown className="size-3" />
+          </IconButton>
+        )}
+        {otherGroups.length > 0 && (
+          <IconButton label={t("Chuyển sang nhóm khác")} size="sm" onClick={() => setMoving((v) => !v)}>
+            <ArrowRightLeft className="size-3" />
           </IconButton>
         )}
         <IconButton label={t("Gỡ khỏi nhóm")} size="sm" onClick={onRemove}>

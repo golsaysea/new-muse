@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.5",
+    date: "2026-12-19",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add Cloudflare 24/7 Client Portal & Advanced Mind-Map Workflow: self-deploy a custom-domain client intake & renewal web portal on Cloudflare Workers + D1 with one-click Worker code export, collect client contacts and compressed reference images, auto/manually dispatch orders to AI groups on the Mind Map (including live member group-switching & message previews), and review before publishing back to clients.",
+        vi: "Bổ sung Cổng khách hàng Cloudflare 24/7 & Sơ đồ tư duy nâng cao: tự triển khai trang tiếp nhận & nối bài trên tên miền Cloudflare + D1 với nút sao chép mã Worker, thu thập liên hệ & ảnh tham khảo, giao đơn về nhóm AI trên sơ đồ tư duy (hỗ trợ chuyển nhóm trực tiếp và xem nhanh tin nhắn), duyệt kết quả trước khi gửi lại trang khách.",
+        zh: "新增「Cloudflare 永久在线客户网页门户 + 高级思维导图联动闭环」：提供 0 元免费版可用的单文件 Worker+D1 部署代码一键复制，绑上您自己的域名即可让客户 7×24 提交续贴/新需求并留联系方式；支持思维导图节点间直接调组和预览最新回复、客户单自动/手动派给 AI 小组处理，AI 组做好后待您一键审核发布给客户并生成话术卡片。",
+        ja: "「Cloudflare 24時間クライアント窓口＆高度マインドマップ連携」を追加：独自ドメイン向け Worker＋D1 コードをアプリ内からワンクリック複製して自己配備でき、連絡先・参考画像付きの追加依頼を取り込み、AIグループへの自動／手動割り振りや確認後の納品公開まで一気通貫で行えます。",
+      },
+    ],
+  },
+  {
     version: "1.0.4",
     date: "2026-12-19",
     bytes: null,

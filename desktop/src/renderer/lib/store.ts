@@ -6,6 +6,7 @@ import type { Account, ApiStatus, Asset, Batch, CapabilityKey, EngineStatus, Ext
 import type { UpdateStatus } from "@shared/updates";
 import type { Group, GroupSession } from "@shared/employee/groups";
 import type { EmployeeProgress, EmployeeView } from "@shared/employee/types";
+import type { ClientOrder, PortalConfig } from "@shared/portal/types";
 import { t } from "@shared/i18n";
 
 // Renderer state: one snapshot from the main process + batched events (spec §4.6). The renderer never owns business data.
@@ -92,7 +93,7 @@ export function useUi<T>(sel: (s: UiState) => T): T {
 // ---------------------------------------------------------------- entity event bus (job/asset lists live in screens)
 type EntityListener = (type: string, payload: unknown) => void;
 /** Events the screens' own paged lists and detail panels follow (the snapshot does not hold these records). */
-const ENTITY_EVENTS: ReadonlySet<string> = new Set(["job", "asset", "chain", "employee", "employee.deleted", "employee.swap", "task", "task.deleted", "task.event", "group", "group.deleted", "group.session", "group.session.deleted", "group.message"]);
+const ENTITY_EVENTS: ReadonlySet<string> = new Set(["job", "asset", "chain", "employee", "employee.deleted", "employee.swap", "task", "task.deleted", "task.event", "group", "group.deleted", "group.session", "group.session.deleted", "group.message", "portal.config", "portal.order", "portal.order.deleted"]);
 const entitySubs = new Set<EntityListener>();
 export function onEntity(cb: EntityListener): () => void {
   entitySubs.add(cb);
@@ -201,6 +202,17 @@ export function applyEvents(batch: { type: string; payload: unknown; rev: number
       case "group.session.deleted": {
         const sid = (p as { id: string }).id;
         patchSnap((s) => ({ ...s, groupSessions: (s.groupSessions ?? []).filter((x) => x.id !== sid) }));
+        break;
+      }
+      case "portal.config":
+        patchSnap((s) => ({ ...s, portalConfig: p as PortalConfig }));
+        break;
+      case "portal.order":
+        patchSnap((s) => ({ ...s, portalOrders: upsert(s.portalOrders ?? [], p as ClientOrder) }));
+        break;
+      case "portal.order.deleted": {
+        const oid = (p as { id: string }).id;
+        patchSnap((s) => ({ ...s, portalOrders: (s.portalOrders ?? []).filter((x) => x.id !== oid) }));
         break;
       }
       case "snapshotCaps":

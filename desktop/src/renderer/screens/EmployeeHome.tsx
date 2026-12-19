@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FileArchive, IdCard, ListChecks, Search, Send, UserPlus, Users } from "lucide-react";
+import { FileArchive, Globe, IdCard, ListChecks, Search, Send, UserPlus, Users } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { TaskState } from "@shared/employee/tasks";
 import type { EmployeeView } from "@shared/employee/types";
@@ -9,8 +9,10 @@ import { Band, EmployeeAvatar, Select, useMeasure } from "../components/Employee
 import { Button, Empty, Pill, SectionTitle, Segmented, Spinner, TextInput } from "../components/ui";
 import { EMPLOYEE_TONE, employeeStatusLabel, formatAgo, useEmployees, useTaskList } from "../lib/employees";
 import { useDebounced, useNow } from "../lib/hooks";
+import { usePortalOrders } from "../lib/portal";
 import { navigate } from "../lib/router";
 import { cx } from "../lib/ui";
+import { ClientPortal } from "./ClientPortal";
 import { AssignTaskDialog, CreateEmployeeDialog, type CreateSource } from "./EmployeeDialogs";
 import { EmployeeGroups } from "./EmployeeGroups";
 import { TASK_ROW_H, TaskRow } from "./TaskRow";
@@ -42,11 +44,13 @@ export function showTasksOf(employeeId: string): void {
 /** Lower case without accents, so “bien kich” finds “Biên kịch”. */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
-export function EmployeeHome({ tab }: { tab: "team" | "groups" | "tasks" }) {
+export function EmployeeHome({ tab }: { tab: "team" | "groups" | "portal" | "tasks" }) {
   const employees = useEmployees();
+  const portalOrders = usePortalOrders();
   const [creating, setCreating] = useState<CreateSource | null>(null);
   const [assigning, setAssigning] = useState(false);
   const working = employees.filter((e) => e.runningTasks > 0).length;
+  const portalActionCount = portalOrders.filter((o) => o.status === "submitted" || o.status === "followup" || o.status === "ready_review").length;
   return (
     <div className="flex h-full flex-col px-8 pt-6">
       <SectionTitle
@@ -70,18 +74,31 @@ export function EmployeeHome({ tab }: { tab: "team" | "groups" | "tasks" }) {
         {tc("nav", "Nhân viên")}
       </SectionTitle>
       <div className="mt-4">
-        <Segmented<"team" | "groups" | "tasks">
+        <Segmented<"team" | "groups" | "portal" | "tasks">
           label={t("Xem theo")}
           value={tab}
-          onChange={(v) => navigate(v === "tasks" ? "/employees/tasks" : v === "groups" ? "/employees/groups" : "/employees")}
+          onChange={(v) => navigate(v === "tasks" ? "/employees/tasks" : v === "groups" ? "/employees/groups" : v === "portal" ? "/employees/portal" : "/employees")}
           options={[
             { value: "team", label: t("Đội"), icon: <IdCard className="size-4" aria-hidden /> },
             { value: "groups", label: t("Nhóm & Giao tiếp"), icon: <Users className="size-4" aria-hidden /> },
+            {
+              value: "portal",
+              label: portalActionCount > 0 ? `${t("Khách hàng")} (${formatNumber(portalActionCount)})` : t("Khách hàng"),
+              icon: <Globe className="size-4" aria-hidden />,
+            },
             { value: "tasks", label: t("Tất cả việc"), icon: <ListChecks className="size-4" aria-hidden /> },
           ]}
         />
       </div>
-      {tab === "team" ? <Team employees={employees} onCreate={() => setCreating("account")} /> : tab === "groups" ? <EmployeeGroups /> : <AllTasks employees={employees} onAssign={() => setAssigning(true)} />}
+      {tab === "team" ? (
+        <Team employees={employees} onCreate={() => setCreating("account")} />
+      ) : tab === "groups" ? (
+        <EmployeeGroups />
+      ) : tab === "portal" ? (
+        <ClientPortal onJumpToSession={() => navigate("/employees/groups")} />
+      ) : (
+        <AllTasks employees={employees} onAssign={() => setAssigning(true)} />
+      )}
       <CreateEmployeeDialog open={creating !== null} source={creating ?? "account"} onClose={() => setCreating(null)} />
       <AssignTaskDialog open={assigning} onClose={() => setAssigning(false)} />
     </div>

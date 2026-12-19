@@ -28,6 +28,7 @@ import { Button, Empty, Field, IconButton, Pill, Segmented, Spinner, Stepper, Te
 import { call } from "../lib/api";
 import { formatAgo, useEmployees, useGroups, useGroupSessionDetail, useGroupSessions } from "../lib/employees";
 import { useNow } from "../lib/hooks";
+import { usePortalConfig, usePortalOrders } from "../lib/portal";
 import { navigate } from "../lib/router";
 import { pushToast } from "../lib/store";
 import { cx } from "../lib/ui";
@@ -60,6 +61,8 @@ export function EmployeeGroups() {
   const employees = useEmployees();
   const groups = useGroups();
   const sessions = useGroupSessions();
+  const portalCfg = usePortalConfig();
+  const portalOrders = usePortalOrders();
   const now = useNow(30_000);
 
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -145,6 +148,21 @@ export function EmployeeGroups() {
       const nextLeader = g.leaderId ?? empId;
       await call("group.update", { id: g.id, leaderId: nextLeader, memberIds: nextMembers }, { quiet: true });
       pushToast({ tone: "ok", title: t("Đã thêm vào nhóm {name}", { name: g.name }) }, 2500);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const moveMemberNow = async (fromGroup: Group, toGroupId: string, empId: string) => {
+    const toGroup = groups.find((x) => x.id === toGroupId);
+    if (!toGroup || fromGroup.id === toGroup.id) return;
+    try {
+      const fromNext = fromGroup.memberIds.filter((x) => x !== empId);
+      const fromLeader = fromGroup.leaderId === empId ? (fromNext[0] ?? null) : fromGroup.leaderId;
+      await call("group.update", { id: fromGroup.id, leaderId: fromLeader, memberIds: fromNext }, { quiet: true });
+      const toNext = [...new Set([...toGroup.memberIds, empId])];
+      await call("group.update", { id: toGroup.id, leaderId: toGroup.leaderId ?? empId, memberIds: toNext }, { quiet: true });
+      pushToast({ tone: "ok", title: t("Đã chuyển sang nhóm {name}", { name: toGroup.name }) }, 2500);
     } catch (err) {
       pushToast({ tone: "danger", title: errText(err) }, 4000);
     }
@@ -258,8 +276,13 @@ export function EmployeeGroups() {
               onQuickAddMembers={(g) => setQuickMembersGroup(g)}
               onSetLeader={setGroupLeaderNow}
               onRemoveMember={removeMemberNow}
+              onMoveMember={moveMemberNow}
               onAssignUnassigned={assignToGroupNow}
               onStartChat={openChatForGroups}
+              activeMessages={detail?.messages}
+              portalOrders={portalOrders}
+              portalConnected={portalCfg.enabled && !!portalCfg.baseUrl && portalCfg.hasToken}
+              onOpenPortal={() => navigate("/employees/portal")}
               onSelectEmployeeHandle={(emp, gid) => {
                 if (gid) setSelectedGroupId(gid);
                 if (viewLayout === "map") setViewLayout("split");

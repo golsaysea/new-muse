@@ -43,6 +43,7 @@ export interface GroupHost {
 
 export class GroupService {
   private readonly handlingTasks = new Set<number>();
+  private readonly sessionListeners = new Set<(session: GroupSession) => void>();
 
   constructor(
     private readonly store: EmployeeStore,
@@ -52,6 +53,22 @@ export class GroupService {
   ) {
     employees.onRemoved((empId) => this.onEmployeeRemoved(empId));
     tasks.onTaskChanged((t) => this.onTaskChanged(t));
+  }
+
+  onSessionChanged(fn: (session: GroupSession) => void): () => void {
+    this.sessionListeners.add(fn);
+    return () => this.sessionListeners.delete(fn);
+  }
+
+  private emitSession(s: GroupSession): void {
+    this.host.emit("group.session", s);
+    for (const fn of [...this.sessionListeners]) {
+      try {
+        fn(s);
+      } catch {
+        /* isolate listener error */
+      }
+    }
   }
 
   private now(): number {
@@ -265,7 +282,7 @@ export class GroupService {
       },
       now,
     );
-    this.host.emit("group.session", session);
+    this.emitSession( session);
     if (vg.value) {
       const msg = this.store.appendGroupMessage(
         {
@@ -301,7 +318,7 @@ export class GroupService {
     }
 
     s = this.store.updateGroupSession(id, { state: "running", maxRounds, error: null }, this.now())!;
-    this.host.emit("group.session", s);
+    this.emitSession( s);
     this.advance(id, opts.targetEmployeeId ?? null);
     return this.sessionDetail(id);
   }
@@ -310,7 +327,7 @@ export class GroupService {
     const s = this.mustSession(id);
     const activeSeq = s.activeTaskSeq;
     const next = this.store.updateGroupSession(id, { state: "paused", activeTaskSeq: null, activeEmployeeId: null }, this.now())!;
-    this.host.emit("group.session", next);
+    this.emitSession( next);
     if (opts.cancelActive && activeSeq !== null) {
       try {
         this.tasks.cancel(taskCode(activeSeq));
@@ -386,7 +403,7 @@ export class GroupService {
         const t = this.store.getTask(s.activeTaskSeq);
         if (!t) {
           const paused = this.store.updateGroupSession(s.id, { state: "paused", activeTaskSeq: null, activeEmployeeId: null, error: "Không còn lượt chạy đang chờ" }, this.now())!;
-          this.host.emit("group.session", paused);
+          this.emitSession( paused);
           continue;
         }
         if (TASK_ENDED.has(t.state)) {
@@ -404,7 +421,7 @@ export class GroupService {
     const participants = this.participantsFor(s);
     if (participants.length === 0) {
       const paused = this.store.updateGroupSession(sessionId, { state: "paused", error: "Các nhóm đã chọn chưa có thành viên nào" }, this.now())!;
-      this.host.emit("group.session", paused);
+      this.emitSession( paused);
       return;
     }
     const messages = this.store.listGroupMessages(sessionId);
@@ -417,7 +434,7 @@ export class GroupService {
 
     if (!decision) {
       const paused = this.store.updateGroupSession(sessionId, { state: "paused", error: "Không chọn được thành viên tiếp theo" }, this.now())!;
-      this.host.emit("group.session", paused);
+      this.emitSession( paused);
       return;
     }
 
@@ -433,7 +450,7 @@ export class GroupService {
         },
         this.now(),
       )!;
-      this.host.emit("group.session", waiting);
+      this.emitSession( waiting);
       return;
     }
 
@@ -443,7 +460,7 @@ export class GroupService {
         { state: "done", summary: decision.summary || null, activeTaskSeq: null, activeEmployeeId: null, error: null },
         this.now(),
       )!;
-      this.host.emit("group.session", done);
+      this.emitSession( done);
       this.host.notify?.({ kind: "info", title: `${done.title} đã hoàn tất`, body: "Trưởng nhóm đã tổng hợp xong kết quả trao đổi", route: "/employees/groups" });
       return;
     }
@@ -473,7 +490,7 @@ export class GroupService {
         { round: nextRound, activeTaskSeq: task.seq, activeEmployeeId: participant.employeeId, error: null },
         now,
       )!;
-      this.host.emit("group.session", updated);
+      this.emitSession( updated);
       if (TASK_ENDED.has(task.state)) queueMicrotask(() => this.onTaskChanged(task));
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -482,7 +499,7 @@ export class GroupService {
         { state: "paused", activeTaskSeq: null, activeEmployeeId: null, error: msg },
         this.now(),
       )!;
-      this.host.emit("group.session", failed);
+      this.emitSession( failed);
     }
   }
 
@@ -523,7 +540,7 @@ export class GroupService {
           );
           const cleared = this.store.updateGroupSession(s.id, { activeTaskSeq: null, activeEmployeeId: null, error: null }, now)!;
           this.host.emit("group.message", msg);
-          this.host.emit("group.session", cleared);
+          this.emitSession( cleared);
           this.advance(s.id, null);
         } else {
           const reason = task.error || "Lượt chạy không hoàn thành";
@@ -549,7 +566,7 @@ export class GroupService {
             now,
           )!;
           this.host.emit("group.message", sys);
-          this.host.emit("group.session", paused);
+          this.emitSession( paused);
         }
       }
     } finally {
@@ -567,7 +584,7 @@ export class GroupService {
           { state: "paused", activeTaskSeq: null, activeEmployeeId: null, error: "Nhân viên đang trả lời đã bị xoá" },
           this.now(),
         )!;
-        this.host.emit("group.session", paused);
+        this.emitSession( paused);
       }
     }
   }

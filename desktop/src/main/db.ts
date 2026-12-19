@@ -6,7 +6,7 @@ import path from "node:path";
 export type SqliteModule = typeof import("node:sqlite");
 export type Database = import("node:sqlite").DatabaseSync;
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 /** WAL + synchronous=NORMAL: a committed write survives the app process being killed (AC-JOB-04). */
 export const CONNECTION_PRAGMAS = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF; PRAGMA busy_timeout=5000;";
@@ -314,6 +314,57 @@ CREATE TABLE group_messages(
   created_at INTEGER NOT NULL
 );
 CREATE INDEX group_messages_session ON group_messages(session_id, seq);
+`,
+  11: `
+CREATE TABLE portal_config(
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  enabled INTEGER NOT NULL DEFAULT 0,
+  base_url TEXT NOT NULL DEFAULT '',
+  poll_seconds INTEGER NOT NULL DEFAULT 20,
+  auto_dispatch INTEGER NOT NULL DEFAULT 0,
+  auto_deliver INTEGER NOT NULL DEFAULT 0,
+  studio_name TEXT NOT NULL DEFAULT 'New-muse Studio',
+  service_routes_json TEXT NOT NULL DEFAULT '{}',
+  last_sync_at INTEGER,
+  last_error TEXT
+);
+CREATE TABLE client_orders(
+  id TEXT PRIMARY KEY,
+  order_code TEXT NOT NULL,
+  client_url TEXT NOT NULL DEFAULT '',
+  pin_code TEXT NOT NULL DEFAULT '',
+  service_type TEXT NOT NULL DEFAULT 'renew',
+  customer_name TEXT NOT NULL DEFAULT '',
+  contact_channel TEXT NOT NULL DEFAULT '',
+  contact_value TEXT NOT NULL DEFAULT '',
+  ref_code TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  brief TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'submitted',
+  assigned_group_id TEXT,
+  group_session_id TEXT,
+  draft_delivery TEXT NOT NULL DEFAULT '',
+  delivered_text TEXT NOT NULL DEFAULT '',
+  delivered_at INTEGER,
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+);
+CREATE INDEX client_orders_status ON client_orders(status, updated_at DESC);
+CREATE INDEX client_orders_session ON client_orders(group_session_id);
+CREATE TABLE client_order_messages(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  remote_id INTEGER,
+  order_id TEXT NOT NULL,
+  sender TEXT NOT NULL,
+  sender_name TEXT NOT NULL,
+  content TEXT NOT NULL,
+  attachments_json TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX client_order_msgs_remote ON client_order_messages(order_id, remote_id) WHERE remote_id IS NOT NULL;
+CREATE INDEX client_order_msgs_order ON client_order_messages(order_id, id ASC);
 `,
 };
 

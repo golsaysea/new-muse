@@ -69,7 +69,7 @@ export function defaultSettings(libraryDir: string): Settings {
     concurrencyUiPages: DEFAULT_UI_PAGES,
     language: DEFAULT_LOCALE,
     updateCheck: true,
-    allowSystemNetwork: false,
+    allowSystemNetwork: true,
   };
 }
 

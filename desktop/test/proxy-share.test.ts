@@ -60,7 +60,7 @@ describe("coordinator with shared proxies", () => {
     expect(h.repo.accountsOnProxy(p01).map((a) => a.alias).sort()).toEqual(["Gió", "Mây"]);
   });
 
-  it("AC-PRXS-03: without a choice the app picks the fastest unused proxy, and refuses rather than share", async () => {
+  it("AC-PRXS-03: without a choice the app picks the fastest unused proxy, and falls back to system network unless strict proxy mode is enabled", async () => {
     h = makeHarness();
     h.coord.importProxies(["10.0.1.1:8080", "10.0.1.2:8080", "10.0.1.3:8080"].join("\n"));
     const [p1, p2, p3] = h.repo.listProxies();
@@ -69,8 +69,13 @@ describe("coordinator with shared proxies", () => {
     expect(may.proxyId).toBe(p1.id);
     expect(h.coord.addAccount({ alias: "Gió", avatar: 0 }).proxyId).toBe(p3.id);
     expect(h.coord.addAccount({ alias: "Nắng", avatar: 0 }).proxyId).toBe(p2.id);
-    expect(() => h.coord.addAccount({ alias: "Mưa", avatar: 0 })).toThrow("Chưa có proxy khoẻ nào trống — nhập proxy trước");
-    expect(h.repo.listAccounts().map((a) => a.alias)).toEqual(["Mây", "Gió", "Nắng"]);
+    // When all healthy proxies are occupied and allowSystemNetwork is on (default), uses system network instead of silently sharing.
+    const mua = h.coord.addAccount({ alias: "Mưa", avatar: 0 });
+    expect(mua.proxyId).toBeNull();
+    // With strict proxy mode (allowSystemNetwork = false), refuses rather than share without explicit choice.
+    await h.coord.setSetting("allowSystemNetwork", false);
+    expect(() => h.coord.addAccount({ alias: "Thu", avatar: 0 })).toThrow("Chưa có proxy khoẻ nào trống — nhập proxy trước");
+    expect(h.repo.listAccounts().map((a) => a.alias)).toEqual(["Mây", "Gió", "Nắng", "Mưa"]);
   });
 
   it("a shared proxy still has to be healthy to start a new account", async () => {

@@ -437,7 +437,7 @@ export interface Settings {
   language: Locale;
   /** Build 3.3 AC-UPD-02 — check the website for a newer version at start and every 12 hours. */
   updateCheck: boolean;
-  /** Optional direct system/VPN routing for accounts without an explicit proxy (off by default). */
+  /** Optional direct local proxy / system VPN routing for accounts without an explicit proxy (on by default). */
   allowSystemNetwork: boolean;
 }
 

@@ -327,8 +327,10 @@ describe("accounts and proxies", () => {
     expect(h.repo.getProxy(h.repo.getAccount(A)!.proxyId!)!.health).toBe("healthy");
   });
 
-  it("AC-ACC-02: no healthy free proxy → cannot add account", async () => {
+  it("AC-ACC-02: no healthy free proxy → cannot add account when system/local proxy mode is off", async () => {
     h = makeHarness();
+    expect(h.coord.settings().allowSystemNetwork).toBe(true);
+    await h.coord.setSetting("allowSystemNetwork", false);
     expect(() => h.coord.addAccount({ alias: "Mây", avatar: 0 })).toThrow(/proxy/i);
   });
 
@@ -428,14 +430,10 @@ describe("accounts and proxies", () => {
     expect(h.coord.proxyCreds(p.id).password).toBe("CANARY-PX-7731");
   });
 
-  it("System/VPN mode (allowSystemNetwork) is off by default and safely enables proxy-free batch accounts when toggled on", async () => {
+  it("System/VPN mode (allowSystemNetwork) is on by default, enables proxy-free batch accounts out of the box, and enforces strict proxy when toggled off", async () => {
     h = makeHarness();
-    expect(h.coord.settings().allowSystemNetwork).toBe(false);
-    expect(h.coord.settings().updateCheck).toBe(true);
-    expect(() => h.coord.addAccount({ alias: "NoVpn", avatar: 0 })).toThrow(/proxy/i);
-
-    await h.coord.setSetting("allowSystemNetwork", true);
     expect(h.coord.settings().allowSystemNetwork).toBe(true);
+    expect(h.coord.settings().updateCheck).toBe(true);
 
     const acc = h.coord.addAccount({ alias: "Surfshark1", avatar: 1, proxyId: null });
     expect(acc.proxyId).toBeNull();
@@ -464,5 +462,13 @@ describe("accounts and proxies", () => {
     await h.coord.setSetting("allowSystemNetwork", false);
     expect(h.coord.usesSystemNetwork(acc.id)).toBe(false);
     expect(() => h.coord.addAccount({ alias: "BlockedAgain", avatar: 2, proxyId: null })).toThrow(/VPN|proxy/i);
+
+    await h.coord.setSetting("allowSystemNetwork", true);
+    expect(h.coord.usesSystemNetwork(acc.id)).toBe(true);
+    // An unused healthy proxy is preferred first, then additional proxy-free accounts fall back to system/local network.
+    const acc2 = h.coord.addAccount({ alias: "LocalProxy2", avatar: 3 });
+    expect(acc2.proxyId).toBe(p.id);
+    const acc3 = h.coord.addAccount({ alias: "LocalProxy3", avatar: 4 });
+    expect(acc3.proxyId).toBeNull();
   });
 });

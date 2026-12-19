@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.6 — 2026-12-19
+
+- Enable System / Local Proxy & VPN mode (allowSystemNetwork) by default in Settings > Proxy while keeping dedicated healthy proxies prioritized when available.
+
 ## 1.0.5 — 2026-12-19
 
 - Add Cloudflare 24/7 Client Portal & Advanced Mind-Map Workflow: self-deploy a custom-domain client intake & renewal web portal on Cloudflare Workers + D1 with one-click Worker code export, collect client contacts and compressed reference images, auto/manually dispatch orders to AI groups on the Mind Map (including live member group-switching & message previews), and review before publishing back to clients.

@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.6",
+    date: "2026-12-19",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Enable System / Local Proxy & VPN mode (allowSystemNetwork) by default in Settings > Proxy while keeping dedicated healthy proxies prioritized when available.",
+        vi: "Bật sẵn chế độ Mạng hệ thống / Proxy cục bộ (VPN) trong Cài đặt > Proxy, đồng thời vẫn ưu tiên chọn proxy riêng khoẻ chưa dùng trước khi rơi về mạng máy.",
+        zh: "设置 > 代理 默认开启“允许使用本地代理 / 系统网络（本机 VPN）”模式，无需手动开关即可直接使用本机代理或 Surfshark VPN；若导入了可用独立代理仍会优先分配。",
+        ja: "設定 > プロキシ でローカルプロキシ / システムネットワーク（VPN）モードをデフォルト有効化。専用プロキシが登録済みの場合は引き続き優先割り当てされます。",
+      },
+    ],
+  },
+  {
     version: "1.0.5",
     date: "2026-12-19",
     bytes: null,

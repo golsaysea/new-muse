@@ -10,10 +10,10 @@ import { TaskDrawer } from "./TaskDrawer";
 export function Employees() {
   const r = useRoute();
   if (r.name !== "employees") return null;
-  const parent = r.id ? `/employees/${r.id}` : r.tab === "tasks" ? "/employees/tasks" : "/employees";
+  const parent = r.id ? `/employees/${r.id}` : r.tab === "tasks" ? "/employees/tasks" : r.tab === "groups" ? "/employees/groups" : "/employees";
   return (
     <>
-      {r.id ? <EmployeeDetail key={r.id} id={r.id} /> : <EmployeeHome tab={r.tab === "tasks" ? "tasks" : "team"} />}
+      {r.id ? <EmployeeDetail key={r.id} id={r.id} /> : <EmployeeHome tab={r.tab === "tasks" ? "tasks" : r.tab === "groups" ? "groups" : "team"} />}
       <TaskDrawer code={r.taskCode ?? null} onClose={() => navigate(parent)} />
     </>
   );

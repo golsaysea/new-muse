@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FileArchive, IdCard, ListChecks, Search, Send, UserPlus } from "lucide-react";
+import { FileArchive, IdCard, ListChecks, Search, Send, UserPlus, Users } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { TaskState } from "@shared/employee/tasks";
 import type { EmployeeView } from "@shared/employee/types";
@@ -12,6 +12,7 @@ import { useDebounced, useNow } from "../lib/hooks";
 import { navigate } from "../lib/router";
 import { cx } from "../lib/ui";
 import { AssignTaskDialog, CreateEmployeeDialog, type CreateSource } from "./EmployeeDialogs";
+import { EmployeeGroups } from "./EmployeeGroups";
 import { TASK_ROW_H, TaskRow } from "./TaskRow";
 
 // Build 4.0 S1 (the team) and S5 (every task). Both lists are virtual: 200 employees and 2 000 tasks scroll like ten
@@ -41,7 +42,7 @@ export function showTasksOf(employeeId: string): void {
 /** Lower case without accents, so “bien kich” finds “Biên kịch”. */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
-export function EmployeeHome({ tab }: { tab: "team" | "tasks" }) {
+export function EmployeeHome({ tab }: { tab: "team" | "groups" | "tasks" }) {
   const employees = useEmployees();
   const [creating, setCreating] = useState<CreateSource | null>(null);
   const [assigning, setAssigning] = useState(false);
@@ -69,17 +70,18 @@ export function EmployeeHome({ tab }: { tab: "team" | "tasks" }) {
         {tc("nav", "Nhân viên")}
       </SectionTitle>
       <div className="mt-4">
-        <Segmented<"team" | "tasks">
+        <Segmented<"team" | "groups" | "tasks">
           label={t("Xem theo")}
           value={tab}
-          onChange={(v) => navigate(v === "tasks" ? "/employees/tasks" : "/employees")}
+          onChange={(v) => navigate(v === "tasks" ? "/employees/tasks" : v === "groups" ? "/employees/groups" : "/employees")}
           options={[
             { value: "team", label: t("Đội"), icon: <IdCard className="size-4" aria-hidden /> },
+            { value: "groups", label: t("Nhóm & Giao tiếp"), icon: <Users className="size-4" aria-hidden /> },
             { value: "tasks", label: t("Tất cả việc"), icon: <ListChecks className="size-4" aria-hidden /> },
           ]}
         />
       </div>
-      {tab === "team" ? <Team employees={employees} onCreate={() => setCreating("account")} /> : <AllTasks employees={employees} onAssign={() => setAssigning(true)} />}
+      {tab === "team" ? <Team employees={employees} onCreate={() => setCreating("account")} /> : tab === "groups" ? <EmployeeGroups /> : <AllTasks employees={employees} onAssign={() => setAssigning(true)} />}
       <CreateEmployeeDialog open={creating !== null} source={creating ?? "account"} onClose={() => setCreating(null)} />
       <AssignTaskDialog open={assigning} onClose={() => setAssigning(false)} />
     </div>

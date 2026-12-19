@@ -6,7 +6,7 @@ import path from "node:path";
 export type SqliteModule = typeof import("node:sqlite");
 export type Database = import("node:sqlite").DatabaseSync;
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 /** WAL + synchronous=NORMAL: a committed write survives the app process being killed (AC-JOB-04). */
 export const CONNECTION_PRAGMAS = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF; PRAGMA busy_timeout=5000;";
@@ -256,6 +256,64 @@ ALTER TABLE jobs ADD COLUMN choices TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE employee_tasks ADD COLUMN autonomous INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE employee_tasks ADD COLUMN auto_reply_count INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE employee_task_turns ADD COLUMN origin TEXT NOT NULL DEFAULT 'user';
+`,
+  10: `
+CREATE TABLE employee_groups(
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL DEFAULT '',
+  leader_id TEXT,
+  shared_notes TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+);
+CREATE TABLE employee_group_members(
+  group_id TEXT NOT NULL,
+  employee_id TEXT NOT NULL,
+  joined_at INTEGER NOT NULL,
+  PRIMARY KEY(group_id, employee_id)
+);
+CREATE INDEX employee_group_members_emp ON employee_group_members(employee_id);
+CREATE TABLE group_sessions(
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  cross_mode TEXT NOT NULL DEFAULT 'leaders',
+  group_ids TEXT NOT NULL DEFAULT '[]',
+  primary_group_id TEXT,
+  goal TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL,
+  round INTEGER NOT NULL DEFAULT 0,
+  max_rounds INTEGER NOT NULL DEFAULT 8,
+  summary TEXT,
+  active_task_seq INTEGER,
+  active_employee_id TEXT,
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+);
+CREATE INDEX group_sessions_state ON group_sessions(state);
+CREATE TABLE group_messages(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  sender_type TEXT NOT NULL,
+  sender_id TEXT,
+  sender_name TEXT NOT NULL,
+  sender_handle TEXT,
+  sender_role TEXT NOT NULL,
+  group_id TEXT,
+  group_name TEXT,
+  content TEXT NOT NULL,
+  task_seq INTEGER,
+  task_code TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX group_messages_session ON group_messages(session_id, seq);
 `,
 };
 

@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.3",
+    date: "2026-12-19",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add Employee Groups, Team Leaders & Cross-Group Collaboration: organize AI employees into teams, assign a Team Leader to facilitate bounded learning or task sessions with @mentions and turn caps, host cross-group meetings, and sync takeaways directly into every member's memory profile.",
+        vi: "Bổ sung Nhóm nhân viên, Trưởng nhóm & Giao tiếp liên nhóm: chia nhân viên AI thành các nhóm chuyên trách, chỉ định trưởng nhóm tổ chức học tập hoặc giao việc có kiểm soát số lượt, họp liên nhóm và đồng bộ kiến thức vào ký ức của toàn nhóm.",
+        zh: "新增「员工分组、组长组织学习与跨组协作」功能：可将 AI 员工划分至不同职责小组，指定组长发起带上限控制的组长带学与小组任务、统筹成员 @点名协作、支持跨组沟通会议，并将团队共识一键同步至全组成员的记忆档案。",
+        ja: "「社員グループ・リーダー進行・グループ間連携」機能を追加しました。AI社員を専門グループに編成し、ターン上限付きでリーダー主導の学習会やタスク分割・グループ間会議を実施し、まとめを全メンバーのメモリへ同期できます。",
+      },
+    ],
+  },
+  {
     version: "1.0.2",
     date: "2026-12-19",
     bytes: null,

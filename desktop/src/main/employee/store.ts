@@ -2,12 +2,22 @@ import { randomUUID } from "node:crypto";
 import {
   comparePaths,
   EMPLOYEE_ID_PREFIX,
+  GROUP_ID_PREFIX,
+  GROUP_SESSION_ID_PREFIX,
   nameKey,
   TASK_OPEN,
   taskCode,
   type ApplyMode,
+  type CrossMode,
   type Employee,
   type FileRef,
+  type Group,
+  type GroupMessage,
+  type GroupMode,
+  type GroupScope,
+  type GroupSenderType,
+  type GroupSession,
+  type GroupSessionState,
   type LocalEntry,
   type SkippedFile,
   type Snapshot,
@@ -268,6 +278,8 @@ export class EmployeeStore {
    */
   deleteEmployee(id: string): void {
     this.tx(() => {
+      this.db.prepare("DELETE FROM employee_group_members WHERE employee_id=?").run(id);
+      this.db.prepare("UPDATE employee_groups SET leader_id=NULL WHERE leader_id=?").run(id);
       this.db.prepare("DELETE FROM employee_files WHERE employee_id=?").run(id);
       this.db.prepare("DELETE FROM employee_snapshots WHERE employee_id=?").run(id);
       this.db.prepare("DELETE FROM employee_swaps WHERE employee_id=?").run(id);
@@ -600,5 +612,230 @@ export class EmployeeStore {
       kind: r.kind as TaskEventKind,
       data: J<TaskEventData>(r.data, {}),
     }));
+  }
+
+  // ---------------------------------------------------------------- groups & sessions (Build 5.0)
+  private memberIdsFor(groupId: string): string[] {
+    return (this.db.prepare("SELECT employee_id FROM employee_group_members WHERE group_id=? ORDER BY joined_at, rowid").all(groupId) as Row[]).map((r) => String(r.employee_id));
+  }
+
+  private mapGroup = (r: Row): Group => {
+    const id = String(r.id);
+    return {
+      id,
+      name: String(r.name),
+      description: String(r.description ?? ""),
+      leaderId: S(r.leader_id),
+      memberIds: this.memberIdsFor(id),
+      sharedNotes: String(r.shared_notes ?? ""),
+      createdAt: Number(r.created_at),
+      updatedAt: Number(r.updated_at),
+      rev: Number(r.rev),
+    };
+  };
+
+  listGroups(): Group[] {
+    return (this.db.prepare("SELECT * FROM employee_groups ORDER BY created_at, rowid").all() as Row[]).map(this.mapGroup);
+  }
+  getGroup(id: string): Group | null {
+    const r = this.db.prepare("SELECT * FROM employee_groups WHERE id=?").get(id) as Row | undefined;
+    return r ? this.mapGroup(r) : null;
+  }
+  groupByName(name: string): Group | null {
+    const r = this.db.prepare("SELECT * FROM employee_groups WHERE name_key=?").get(nameKey(name)) as Row | undefined;
+    return r ? this.mapGroup(r) : null;
+  }
+  groupsOfEmployee(employeeId: string): Group[] {
+    const ids = new Set<string>();
+    for (const r of this.db.prepare("SELECT group_id FROM employee_group_members WHERE employee_id=?").all(employeeId) as Row[]) ids.add(String(r.group_id));
+    for (const r of this.db.prepare("SELECT id FROM employee_groups WHERE leader_id=?").all(employeeId) as Row[]) ids.add(String(r.id));
+    return [...ids].map((id) => this.getGroup(id)).filter((g): g is Group => g !== null);
+  }
+
+  insertGroup(g: { name: string; description?: string; leaderId?: string | null; memberIds?: readonly string[]; sharedNotes?: string }, now: number): Group {
+    const id = `${GROUP_ID_PREFIX}${randomUUID()}`;
+    const leaderId = g.leaderId ?? null;
+    const members = [...new Set([...(leaderId ? [leaderId] : []), ...(g.memberIds ?? [])])];
+    this.tx(() => {
+      this.db
+        .prepare("INSERT INTO employee_groups(id,name,name_key,description,leader_id,shared_notes,created_at,updated_at,rev) VALUES(?,?,?,?,?,?,?,?,?)")
+        .run(id, g.name, nameKey(g.name), g.description ?? "", leaderId, g.sharedNotes ?? "", now, now, this.repo.nextRev());
+      const ins = this.db.prepare("INSERT OR IGNORE INTO employee_group_members(group_id,employee_id,joined_at) VALUES(?,?,?)");
+      for (const mid of members) ins.run(id, mid, now);
+    });
+    return this.getGroup(id)!;
+  }
+
+  updateGroup(
+    id: string,
+    patch: Partial<Pick<Group, "name" | "description" | "leaderId" | "sharedNotes">> & { memberIds?: readonly string[] },
+    now: number,
+  ): Group | null {
+    return this.tx(() => {
+      const cur = this.getGroup(id);
+      if (!cur) return null;
+      const setsArr: string[] = [];
+      const vals: Array<string | number | null> = [];
+      if (patch.name !== undefined) {
+        setsArr.push("name=?", "name_key=?");
+        vals.push(patch.name, nameKey(patch.name));
+      }
+      if (patch.description !== undefined) {
+        setsArr.push("description=?");
+        vals.push(patch.description);
+      }
+      if (patch.leaderId !== undefined) {
+        setsArr.push("leader_id=?");
+        vals.push(patch.leaderId);
+      }
+      if (patch.sharedNotes !== undefined) {
+        setsArr.push("shared_notes=?");
+        vals.push(patch.sharedNotes);
+      }
+      setsArr.push("updated_at=?", "rev=?");
+      vals.push(now, this.repo.nextRev(), id);
+      this.db.prepare(`UPDATE employee_groups SET ${setsArr.join(",")} WHERE id=?`).run(...vals);
+
+      const nextLeader = patch.leaderId !== undefined ? patch.leaderId : cur.leaderId;
+      if (patch.memberIds !== undefined || (nextLeader && !cur.memberIds.includes(nextLeader))) {
+        const nextMembers = [...new Set([...(nextLeader ? [nextLeader] : []), ...(patch.memberIds ?? cur.memberIds)])];
+        this.db.prepare("DELETE FROM employee_group_members WHERE group_id=?").run(id);
+        const ins = this.db.prepare("INSERT OR IGNORE INTO employee_group_members(group_id,employee_id,joined_at) VALUES(?,?,?)");
+        for (const mid of nextMembers) ins.run(id, mid, now);
+      }
+      return this.getGroup(id);
+    });
+  }
+
+  deleteGroup(id: string): void {
+    this.tx(() => {
+      this.db.prepare("DELETE FROM employee_group_members WHERE group_id=?").run(id);
+      this.db.prepare("DELETE FROM employee_groups WHERE id=?").run(id);
+    });
+  }
+
+  private mapGroupSession = (r: Row): GroupSession => ({
+    id: String(r.id),
+    title: String(r.title),
+    scope: r.scope === "cross" ? "cross" : "group",
+    mode: r.mode === "study" || r.mode === "task" ? r.mode : "chat",
+    crossMode: r.cross_mode === "all" ? "all" : "leaders",
+    groupIds: J<string[]>(r.group_ids, []),
+    primaryGroupId: S(r.primary_group_id),
+    goal: String(r.goal ?? ""),
+    state: (r.state as GroupSessionState) || "idle",
+    round: Number(r.round ?? 0),
+    maxRounds: Number(r.max_rounds ?? 8),
+    summary: S(r.summary),
+    activeTaskSeq: N(r.active_task_seq),
+    activeEmployeeId: S(r.active_employee_id),
+    error: S(r.error),
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+    rev: Number(r.rev),
+  });
+
+  listGroupSessions(groupId?: string): GroupSession[] {
+    const all = (this.db.prepare("SELECT * FROM group_sessions ORDER BY updated_at DESC, rowid DESC").all() as Row[]).map(this.mapGroupSession);
+    return groupId ? all.filter((s) => s.groupIds.includes(groupId) || s.primaryGroupId === groupId) : all;
+  }
+  getGroupSession(id: string): GroupSession | null {
+    const r = this.db.prepare("SELECT * FROM group_sessions WHERE id=?").get(id) as Row | undefined;
+    return r ? this.mapGroupSession(r) : null;
+  }
+  sessionsByActiveTask(taskSeq: number): GroupSession[] {
+    return (this.db.prepare("SELECT * FROM group_sessions WHERE active_task_seq=?").all(taskSeq) as Row[]).map(this.mapGroupSession);
+  }
+  insertGroupSession(
+    s: { title: string; scope: GroupScope; mode: GroupMode; crossMode: CrossMode; groupIds: readonly string[]; primaryGroupId: string | null; goal: string; maxRounds: number; state?: GroupSessionState },
+    now: number,
+  ): GroupSession {
+    const id = `${GROUP_SESSION_ID_PREFIX}${randomUUID()}`;
+    this.db
+      .prepare(
+        `INSERT INTO group_sessions(id,title,scope,mode,cross_mode,group_ids,primary_group_id,goal,state,round,max_rounds,created_at,updated_at,rev)
+         VALUES(?,?,?,?,?,?,?,?,?,0,?,?,?,?)`,
+      )
+      .run(id, s.title, s.scope, s.mode, s.crossMode, JSON.stringify(s.groupIds), s.primaryGroupId, s.goal, s.state ?? "idle", s.maxRounds, now, now, this.repo.nextRev());
+    return this.getGroupSession(id)!;
+  }
+  updateGroupSession(
+    id: string,
+    patch: Partial<Pick<GroupSession, "title" | "goal" | "state" | "round" | "maxRounds" | "summary" | "activeTaskSeq" | "activeEmployeeId" | "error">>,
+    now: number,
+  ): GroupSession | null {
+    const colMap: Record<string, string> = {
+      title: "title",
+      goal: "goal",
+      state: "state",
+      round: "round",
+      maxRounds: "max_rounds",
+      summary: "summary",
+      activeTaskSeq: "active_task_seq",
+      activeEmployeeId: "active_employee_id",
+      error: "error",
+    };
+    const { sql, vals } = sets(colMap, patch as Record<string, unknown>);
+    if (!sql.length) return this.getGroupSession(id);
+    sql.push("updated_at=?", "rev=?");
+    vals.push(now, this.repo.nextRev(), id);
+    this.db.prepare(`UPDATE group_sessions SET ${sql.join(",")} WHERE id=?`).run(...vals);
+    return this.getGroupSession(id);
+  }
+  deleteGroupSession(id: string): void {
+    this.tx(() => {
+      this.db.prepare("DELETE FROM group_messages WHERE session_id=?").run(id);
+      this.db.prepare("DELETE FROM group_sessions WHERE id=?").run(id);
+    });
+  }
+
+  private mapGroupMessage = (r: Row): GroupMessage => ({
+    id: Number(r.id),
+    sessionId: String(r.session_id),
+    seq: Number(r.seq),
+    senderType: (r.sender_type as GroupSenderType) || "member",
+    senderId: S(r.sender_id),
+    senderName: String(r.sender_name),
+    senderHandle: S(r.sender_handle),
+    senderRole: String(r.sender_role ?? ""),
+    groupId: S(r.group_id),
+    groupName: S(r.group_name),
+    content: String(r.content ?? ""),
+    taskSeq: N(r.task_seq),
+    taskCode: S(r.task_code),
+    createdAt: Number(r.created_at),
+  });
+
+  listGroupMessages(sessionId: string): GroupMessage[] {
+    return (this.db.prepare("SELECT * FROM group_messages WHERE session_id=? ORDER BY seq, id").all(sessionId) as Row[]).map(this.mapGroupMessage);
+  }
+  appendGroupMessage(
+    m: {
+      sessionId: string;
+      senderType: GroupSenderType;
+      senderId: string | null;
+      senderName: string;
+      senderHandle: string | null;
+      senderRole: string;
+      groupId: string | null;
+      groupName: string | null;
+      content: string;
+      taskSeq?: number | null;
+      taskCode?: string | null;
+    },
+    now: number,
+  ): GroupMessage {
+    return this.tx(() => {
+      const row = this.db.prepare("SELECT COALESCE(MAX(seq),0)+1 AS next_seq FROM group_messages WHERE session_id=?").get(m.sessionId) as { next_seq: number };
+      const seq = Number(row.next_seq);
+      const r = this.db
+        .prepare(
+          `INSERT INTO group_messages(session_id,seq,sender_type,sender_id,sender_name,sender_handle,sender_role,group_id,group_name,content,task_seq,task_code,created_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        )
+        .run(m.sessionId, seq, m.senderType, m.senderId, m.senderName, m.senderHandle, m.senderRole, m.groupId, m.groupName, m.content, m.taskSeq ?? null, m.taskCode ?? null, now);
+      const inserted = this.db.prepare("SELECT * FROM group_messages WHERE id=?").get(Number(r.lastInsertRowid)) as Row;
+      return this.mapGroupMessage(inserted);
+    });
   }
 }

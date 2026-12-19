@@ -4,6 +4,7 @@ import { mergeResync, upsertByRev } from "@shared/resync";
 import { nextBusyConversations } from "@shared/chat";
 import type { Account, ApiStatus, Asset, Batch, CapabilityKey, EngineStatus, ExtendChain, Job, Proxy, Settings, Snapshot } from "@shared/types";
 import type { UpdateStatus } from "@shared/updates";
+import type { Group, GroupSession } from "@shared/employee/groups";
 import type { EmployeeProgress, EmployeeView } from "@shared/employee/types";
 import { t } from "@shared/i18n";
 
@@ -91,7 +92,7 @@ export function useUi<T>(sel: (s: UiState) => T): T {
 // ---------------------------------------------------------------- entity event bus (job/asset lists live in screens)
 type EntityListener = (type: string, payload: unknown) => void;
 /** Events the screens' own paged lists and detail panels follow (the snapshot does not hold these records). */
-const ENTITY_EVENTS: ReadonlySet<string> = new Set(["job", "asset", "chain", "employee", "employee.deleted", "employee.swap", "task", "task.deleted", "task.event"]);
+const ENTITY_EVENTS: ReadonlySet<string> = new Set(["job", "asset", "chain", "employee", "employee.deleted", "employee.swap", "task", "task.deleted", "task.event", "group", "group.deleted", "group.session", "group.session.deleted", "group.message"]);
 const entitySubs = new Set<EntityListener>();
 export function onEntity(cb: EntityListener): () => void {
   entitySubs.add(cb);
@@ -184,6 +185,22 @@ export function applyEvents(batch: { type: string; payload: unknown; rev: number
       case "employee.progress": {
         const { employeeId, progress } = p as { employeeId: string; progress: EmployeeProgress | null };
         patchSnap((s) => ({ ...s, employees: (s.employees ?? []).map((x) => (x.id === employeeId ? { ...x, progress } : x)) }));
+        break;
+      }
+      case "group":
+        patchSnap((s) => ({ ...s, groups: upsert(s.groups ?? [], p as Group) }));
+        break;
+      case "group.deleted": {
+        const gid = (p as { id: string }).id;
+        patchSnap((s) => ({ ...s, groups: (s.groups ?? []).filter((x) => x.id !== gid) }));
+        break;
+      }
+      case "group.session":
+        patchSnap((s) => ({ ...s, groupSessions: upsert(s.groupSessions ?? [], p as GroupSession) }));
+        break;
+      case "group.session.deleted": {
+        const sid = (p as { id: string }).id;
+        patchSnap((s) => ({ ...s, groupSessions: (s.groupSessions ?? []).filter((x) => x.id !== sid) }));
         break;
       }
       case "snapshotCaps":

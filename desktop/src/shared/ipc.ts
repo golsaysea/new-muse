@@ -241,6 +241,18 @@ export const COMMANDS = {
   "task.rerun": z.object({ code: taskCode }),
   "task.cancel": z.object({ code: taskCode }),
   "task.remove": z.object({ code: taskCode }),
+  // Build 5.0 — Nhóm nhân viên & giao tiếp / học tập theo nhóm (groups & sessions).
+  "group.create": z.object({ name: z.string().max(120), description: z.string().max(2000).optional(), leaderId: id.nullable().optional(), memberIds: z.array(id).max(200).optional(), sharedNotes: z.string().max(40_000).optional() }),
+  "group.update": z.object({ id, name: z.string().max(120).optional(), description: z.string().max(2000).optional(), leaderId: id.nullable().optional(), memberIds: z.array(id).max(200).optional(), sharedNotes: z.string().max(40_000).optional() }),
+  "group.remove": z.object({ id }),
+  "group.syncLearning": z.object({ id, notes: z.string().max(40_000).optional() }),
+  "group.sessionList": z.object({ groupId: id.optional() }),
+  "group.sessionDetail": z.object({ id }),
+  "group.sessionCreate": z.object({ title: z.string().max(240).optional(), scope: z.enum(["group", "cross"]), mode: z.enum(["study", "task", "chat"]), crossMode: z.enum(["leaders", "all"]).optional(), groupIds: z.array(id).min(1).max(30), primaryGroupId: id.nullable().optional(), goal: z.string().max(16_000), maxRounds: z.number().int().min(1).max(24).optional(), startNow: z.boolean().optional() }),
+  "group.sessionStart": z.object({ id, maxRounds: z.number().int().min(1).max(24).optional(), targetEmployeeId: id.nullable().optional() }),
+  "group.sessionPause": z.object({ id, cancelActive: z.boolean().optional() }),
+  "group.sessionPost": z.object({ id, content: z.string().max(40_000), action: z.enum(["note", "leader", "employee"]).optional(), targetEmployeeId: id.nullable().optional() }),
+  "group.sessionRemove": z.object({ id }),
   "__test.freeze": z.object({ ms: z.number().int().min(1).max(30000) }),
   /**
    * Build 4.0 E2E: the next `times` calls of one command answer late and/or with an error, so the screens' slow and

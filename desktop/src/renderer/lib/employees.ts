@@ -3,6 +3,7 @@ import type { StatusTone } from "@shared/accountMachine";
 import { isLooseCandidate } from "@shared/employee/accounts";
 import { EMPLOYEE_STATUS_LABEL, type EmployeeStatus } from "@shared/employee/status";
 import { TASK_LABEL, type TaskState } from "@shared/employee/tasks";
+import type { Group, GroupMessage, GroupSession, GroupSessionDetail } from "@shared/employee/groups";
 import type { EmployeeView, Swap, Task } from "@shared/employee/types";
 import type { EmployeeDetail, TaskDetail, TaskPage } from "@shared/employee/views";
 import { formatUntil } from "@shared/format";
@@ -22,10 +23,18 @@ export const employeeStatusLabel = (s: EmployeeStatus): string => t(EMPLOYEE_STA
 export const taskLabel = (s: TaskState): string => t(TASK_LABEL[s]);
 
 const NO_EMPLOYEES: EmployeeView[] = [];
+const NO_GROUPS: Group[] = [];
+const NO_GROUP_SESSIONS: GroupSession[] = [];
 const NO_ACCOUNTS: Account[] = [];
 
 export function useEmployees(): EmployeeView[] {
   return useUi((s) => s.snap?.employees ?? NO_EMPLOYEES);
+}
+export function useGroups(): Group[] {
+  return useUi((s) => s.snap?.groups ?? NO_GROUPS);
+}
+export function useGroupSessions(): GroupSession[] {
+  return useUi((s) => s.snap?.groupSessions ?? NO_GROUP_SESSIONS);
 }
 export function useEmployee(id: string | undefined): EmployeeView | null {
   return useUi((s) => (id ? ((s.snap?.employees ?? NO_EMPLOYEES).find((e) => e.id === id) ?? null) : null));
@@ -137,6 +146,64 @@ export function useEmployeeDetail(id: string | undefined) {
   );
 
   return { detail, loading, error, missing, reload: () => void load() };
+}
+
+export function useGroupSessionDetail(id: string | null) {
+  const [detail, setDetail] = useState<GroupSessionDetail | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const req = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const curId = useRef<string | null>(id);
+  curId.current = id;
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    const n = ++req.current;
+    try {
+      const d = await call<GroupSessionDetail>("group.sessionDetail", { id }, { quiet: true });
+      if (n !== req.current) return;
+      setDetail(d);
+      setError(null);
+    } catch (e) {
+      if (n !== req.current) return;
+      if (e instanceof ApiError && e.code === "not_found") setDetail(null);
+      else setError((e as Error).message);
+    } finally {
+      if (n === req.current) setLoading(false);
+    }
+  }, [id]);
+
+  const soon = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void load(), 100);
+  }, [load]);
+
+  useEffect(() => {
+    setDetail(null);
+    setError(null);
+    setLoading(!!id);
+    void load();
+    return () => {
+      req.current++;
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [id, load]);
+
+  useEffect(
+    () =>
+      onEntity((type, payload) => {
+        const sid = curId.current;
+        if (!sid) return;
+        if (type === "group.session" && (payload as GroupSession).id === sid) soon();
+        else if (type === "group.message" && (payload as GroupMessage).sessionId === sid) soon();
+        else if (type === "group.session.deleted" && (payload as { id: string }).id === sid) setDetail(null);
+        else if (type === "group" || type === "employee") soon();
+      }),
+    [soon],
+  );
+
+  return { detail, loading, error, reload: () => void load() };
 }
 
 // ---------------------------------------------------------------- tasks (S2 “Việc gần đây”, S5)

@@ -1,5 +1,6 @@
 import type { Coordinator, CoordinatorDeps } from "../coordinator";
 import type { Repo } from "../repo";
+import type { GroupService } from "./groups";
 import type { EmployeeService } from "./service";
 import type { TaskHost, TaskService } from "./tasks";
 
@@ -9,6 +10,7 @@ import type { TaskHost, TaskService } from "./tasks";
 export interface Staff {
   employees: EmployeeService;
   tasks: TaskService;
+  groups?: GroupService;
 }
 
 export type StaffHooks = Required<Pick<CoordinatorDeps, "accountRemoved" | "staffOf" | "jobChanged" | "accountChanged">>;

@@ -40,6 +40,8 @@ export function mergeResync(current: Snapshot | null, fresh: Snapshot, deletedSi
     batches: mergeList(current.batches, fresh.batches, fresh.rev, deletedSinceRequest),
     chains: mergeList(current.chains ?? [], fresh.chains ?? [], fresh.rev, deletedSinceRequest),
     employees: mergeList(current.employees ?? [], fresh.employees ?? [], fresh.rev, deletedSinceRequest),
+    groups: mergeList(current.groups ?? [], fresh.groups ?? [], fresh.rev, deletedSinceRequest),
+    groupSessions: mergeList(current.groupSessions ?? [], fresh.groupSessions ?? [], fresh.rev, deletedSinceRequest),
     rev: Math.max(current.rev, fresh.rev),
   };
 }

@@ -161,6 +161,8 @@ export class IpcDispatcher {
           ...(this.opts.updater ? { update: this.opts.updater.status() } : {}),
           // Read after the coordinator's part, so its `rev` is never older than an employee in the list.
           employees: this.opts.staff?.employees.list() ?? [],
+          groups: this.opts.staff?.groups?.listGroups() ?? [],
+          groupSessions: this.opts.staff?.groups?.listSessions() ?? [],
         };
       case "app.ping":
         return { t: Date.now() };

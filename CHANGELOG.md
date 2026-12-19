@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.3 — 2026-12-19
+
+- Add Employee Groups, Team Leaders & Cross-Group Collaboration: organize AI employees into teams, assign a Team Leader to facilitate bounded learning or task sessions with @mentions and turn caps, host cross-group meetings, and sync takeaways directly into every member's memory profile.
+
 ## 1.0.2 — 2026-12-19
 
 - Support Simplified Chinese Muse Usage panel labels and additional quota units ("使用情况", "免费版", "周限额重置时间", "额外的使用额度", "从不过期", "剩余 X 万/亿个词元"), keeping accounts active when weekly free quota hits 100% while additional credits remain.

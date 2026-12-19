@@ -32,6 +32,7 @@ import { BlobStore } from "./employee/blobs";
 import { MuseFiles } from "./employee/museFiles";
 import { EmployeeService } from "./employee/service";
 import { EmployeeStore } from "./employee/store";
+import { GroupService } from "./employee/groups";
 import { TaskService } from "./employee/tasks";
 import { staffHooks, taskHost, type Staff } from "./employee/wire";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
@@ -568,7 +569,8 @@ async function boot(): Promise<void> {
   });
   // The work given to employees: each turn is a “Hỏi đáp” job that only the employee's own account may run.
   const tasks = new TaskService(employeeStore, employees, taskHost(coord, repo, { now: () => Date.now(), emit, notify: (n) => notify(n), log: (l, s, m, d) => logger.log(l, s, m, d) }));
-  staff = { employees, tasks };
+  const groups = new GroupService(employeeStore, employees, tasks, { now: () => Date.now(), emit, notify: (n) => notify(n), log: (l, s, m, d) => logger.log(l, s, m, d) });
+  staff = { employees, tasks, groups };
   // Test mode only: capabilities "verified" from the first tick, so a restart E2E does not race `__test.setVerified` (B37).
   if (TEST && process.env.NEW_MUSE_TEST_VERIFIED) {
     coord.testSetVerified(Object.fromEntries(process.env.NEW_MUSE_TEST_VERIFIED.split(",").map((k) => [k.trim(), true])) as Partial<Record<CapabilityKey, boolean>>);
@@ -1074,6 +1076,7 @@ async function boot(): Promise<void> {
   await coord.init({ deferSessionChecks: true });
   employees.recover();
   tasks.recover();
+  groups.recover();
   mark("queue");
   setTimeout(() => afterFirstFrame("timer"), AFTER_FIRST_FRAME_MS);
   try {

@@ -7,10 +7,13 @@ import {
   PROFILE_TOTAL_MAX,
   profileGroup,
   type ApplyMode,
+  type CrossMode,
   type EmployeeDetail,
   type ExportSaved,
   type FileText,
   type FileView,
+  type GroupMode,
+  type GroupScope,
   type ProfileCard,
   type TaskPage,
   type TaskState,
@@ -59,7 +62,7 @@ export class StaffIpc {
   ) {}
 
   static handles(name: string): boolean {
-    return name.startsWith("employee.") || name.startsWith("task.");
+    return name.startsWith("employee.") || name.startsWith("task.") || name.startsWith("group.");
   }
 
   private card(id: string, path: string, files: readonly FileView[]): ProfileCard {
@@ -203,7 +206,64 @@ export class StaffIpc {
       case "task.remove":
         t.remove(a.code);
         return null;
+      case "group.create":
+        return this.mustGroups().createGroup({
+          name: a.name,
+          description: a.description,
+          leaderId: a.leaderId as string | null | undefined,
+          memberIds: a.memberIds as string[] | undefined,
+          sharedNotes: a.sharedNotes,
+        });
+      case "group.update":
+        return this.mustGroups().updateGroup(a.id, {
+          name: a.name,
+          description: a.description,
+          leaderId: a.leaderId as string | null | undefined,
+          memberIds: a.memberIds as string[] | undefined,
+          sharedNotes: a.sharedNotes,
+        });
+      case "group.remove":
+        this.mustGroups().removeGroup(a.id);
+        return null;
+      case "group.syncLearning":
+        return this.mustGroups().syncLearning(a.id, a.notes);
+      case "group.sessionList":
+        return this.mustGroups().listSessions(typeof a.groupId === "string" ? a.groupId : undefined);
+      case "group.sessionDetail":
+        return this.mustGroups().sessionDetail(a.id);
+      case "group.sessionCreate":
+        return this.mustGroups().createSession({
+          title: a.title,
+          scope: a.scope as GroupScope,
+          mode: a.mode as GroupMode,
+          crossMode: a.crossMode as CrossMode | undefined,
+          groupIds: a.groupIds as string[],
+          primaryGroupId: a.primaryGroupId as string | null | undefined,
+          goal: a.goal,
+          maxRounds: a.maxRounds,
+          startNow: typeof a.startNow === "boolean" ? a.startNow : undefined,
+        });
+      case "group.sessionStart":
+        return this.mustGroups().startSession(a.id, {
+          maxRounds: typeof a.maxRounds === "number" ? a.maxRounds : undefined,
+          targetEmployeeId: a.targetEmployeeId as string | null | undefined,
+        });
+      case "group.sessionPause":
+        return this.mustGroups().pauseSession(a.id, { cancelActive: typeof a.cancelActive === "boolean" ? a.cancelActive : undefined });
+      case "group.sessionPost":
+        return this.mustGroups().postMessage(a.id, a.content, {
+          action: a.action as "note" | "leader" | "employee" | undefined,
+          targetEmployeeId: a.targetEmployeeId as string | null | undefined,
+        });
+      case "group.sessionRemove":
+        this.mustGroups().deleteSession(a.id);
+        return null;
     }
     throw new CommandError("Lệnh không hợp lệ", "unknown_command");
+  }
+
+  private mustGroups() {
+    if (!this.staff.groups) throw new CommandError("Nhóm nhân viên chưa sẵn sàng", "unavailable");
+    return this.staff.groups;
   }
 }

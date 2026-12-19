@@ -14,8 +14,8 @@ export type RouteMatch =
   | { name: "accounts"; id?: string; panel?: "preview" | "takeover" | "login" }
   | { name: "settings"; tab: string }
   | { name: "guide"; slug?: string }
-  /** Build 4.0 — /employees · /employees/tasks[/:code] (every task) · /employees/:id[/tasks/:code]. */
-  | { name: "employees"; id?: string; tab?: "tasks"; taskCode?: string };
+  /** Build 4.0/5.0 — /employees · /employees/groups · /employees/tasks[/:code] · /employees/:id[/tasks/:code]. */
+  | { name: "employees"; id?: string; tab?: "tasks" | "groups"; taskCode?: string };
 
 export const NAV = [
   { route: "/studio", label: "Studio", key: "1" },
@@ -54,8 +54,9 @@ export function match(route: string): RouteMatch {
     case "guide":
       return b ? { name: "guide", slug: b } : { name: "guide" };
     case "employees":
-      // An employee id starts with `em_`, so "tasks" in its place can only be the list of every task.
+      // An employee id starts with `em_`, so "tasks" / "groups" in its place selects the tab.
       if (b === "tasks") return { name: "employees", tab: "tasks", taskCode: c };
+      if (b === "groups") return { name: "employees", tab: "groups" };
       return { name: "employees", id: b, taskCode: c === "tasks" ? d : undefined };
     default:
       return { name: "studio" };

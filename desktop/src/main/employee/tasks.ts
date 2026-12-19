@@ -92,6 +92,7 @@ const IN_THE_AIR: ReadonlySet<JobState> = new Set(["submitting", "downloading", 
 
 export class TaskService {
   private waiters = new Map<number, Set<() => void>>();
+  private changeListeners = new Set<(task: Task) => void>();
   /** Jobs whose “Đã gửi cho Muse” line is written. */
   private sentLogged = new Set<string>();
   /** The tasks of an employee whose turn ended since its last backup: the next backup is noted on each (AC-TSK-04). */
@@ -141,10 +142,36 @@ export class TaskService {
     this.host.emit("task.event", { taskSeq: seq });
   }
 
+  onTaskChanged(fn: (task: Task) => void): () => void {
+    this.changeListeners.add(fn);
+    return () => this.changeListeners.delete(fn);
+  }
+
+  /** Latest finished answer text and non-trashed output file names of a task. */
+  answerOf(seq: number): { text: string | null; files: string[] } {
+    const turns = this.store.listTurns(seq);
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const jobId = turns[i]?.jobId;
+      if (!jobId) continue;
+      const job = this.host.job(jobId);
+      if (!job || job.state !== "completed") continue;
+      const files = this.host.assets(jobId).filter((a) => !a.trashedAt).map((a) => a.path.split(/[\\/]/).pop() ?? a.path);
+      return { text: job.resultText ?? null, files };
+    }
+    return { text: null, files: [] };
+  }
+
   /** Tells everyone a task changed: the window, whoever waits for its end, and the employee's own card. */
   private changed(t: Task): void {
     this.host.emit("task", t);
     this.employees.touch(t.employeeId);
+    for (const fn of [...this.changeListeners]) {
+      try {
+        fn(t);
+      } catch {
+        /* listener isolate */
+      }
+    }
     if (!TASK_ENDED.has(t.state)) return;
     const set = this.waiters.get(t.seq);
     if (!set) return;

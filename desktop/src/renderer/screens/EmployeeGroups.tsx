@@ -1,0 +1,1122 @@
+import { BookOpen, Check, Crown, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Trash2, Users } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  clampGroupRounds,
+  GROUP_GOAL_MAX,
+  GROUP_ROUNDS_DEFAULT,
+  GROUP_ROUNDS_MAX,
+  GROUP_ROUNDS_MIN,
+  teamMemoryPath,
+  validateGroupName,
+  type CrossMode,
+  type Group,
+  type GroupLearningSyncResult,
+  type GroupMode,
+  type GroupScope,
+  type GroupSession,
+  type GroupSessionState,
+} from "@shared/employee/groups";
+import type { EmployeeView } from "@shared/employee/types";
+import type { StatusTone } from "@shared/accountMachine";
+import { formatNumber } from "@shared/format";
+import { t } from "@shared/i18n";
+import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBits";
+import { Confirm, Dialog } from "../components/Overlay";
+import { Button, Empty, Field, IconButton, Pill, Segmented, Spinner, Stepper, TextInput } from "../components/ui";
+import { call } from "../lib/api";
+import { formatAgo, useEmployees, useGroups, useGroupSessionDetail, useGroupSessions } from "../lib/employees";
+import { useNow } from "../lib/hooks";
+import { navigate } from "../lib/router";
+import { pushToast } from "../lib/store";
+import { cx } from "../lib/ui";
+
+const SESSION_TONE: Record<GroupSessionState, StatusTone> = {
+  idle: "neutral",
+  running: "accent",
+  paused: "attention",
+  done: "ok",
+  failed: "danger",
+};
+
+const SESSION_LABEL: Record<GroupSessionState, string> = {
+  idle: "Chờ bắt đầu",
+  running: "Đang chạy",
+  paused: "Tạm dừng",
+  done: "Đã xong",
+  failed: "Lỗi",
+};
+
+const MODE_LABEL: Record<GroupMode, string> = {
+  study: "Tổ chức học",
+  task: "Nhiệm vụ nhóm",
+  chat: "Thảo luận",
+};
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function EmployeeGroups() {
+  const employees = useEmployees();
+  const groups = useGroups();
+  const sessions = useGroupSessions();
+  const now = useNow(30_000);
+
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [viewPane, setViewPane] = useState<"chat" | "knowledge">("chat");
+  const [editGroup, setEditGroup] = useState<Group | "new" | null>(null);
+  const [deleteGroup, setDeleteGroup] = useState<Group | null>(null);
+  const [newSession, setNewSession] = useState<{ scope: GroupScope; mode: GroupMode; groupId: string | null } | null>(null);
+  const [deleteSess, setDeleteSess] = useState<GroupSession | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const activeGroup = useMemo(() => groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null, [groups, selectedGroupId]);
+
+  const filteredSessions = useMemo(() => {
+    if (!selectedGroupId) return sessions;
+    return sessions.filter((s) => s.groupIds.includes(selectedGroupId) || s.primaryGroupId === selectedGroupId);
+  }, [sessions, selectedGroupId]);
+
+  const resolvedSessionId = useMemo(() => {
+    if (selectedSessionId && sessions.some((s) => s.id === selectedSessionId)) return selectedSessionId;
+    return filteredSessions[0]?.id ?? sessions[0]?.id ?? null;
+  }, [selectedSessionId, filteredSessions, sessions]);
+
+  const { detail, loading: loadingDetail, reload } = useGroupSessionDetail(resolvedSessionId);
+  const empMap = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
+
+  const removeGroupNow = async () => {
+    if (!deleteGroup || busy) return;
+    setBusy(true);
+    try {
+      await call("group.remove", { id: deleteGroup.id }, { quiet: true });
+      if (selectedGroupId === deleteGroup.id) setSelectedGroupId(null);
+      pushToast({ tone: "ok", title: t("Đã xoá nhóm {name}", { name: deleteGroup.name }) }, 3500);
+      setDeleteGroup(null);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeSessionNow = async () => {
+    if (!deleteSess || busy) return;
+    setBusy(true);
+    try {
+      await call("group.sessionRemove", { id: deleteSess.id }, { quiet: true });
+      if (selectedSessionId === deleteSess.id) setSelectedSessionId(null);
+      setDeleteSess(null);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (employees.length === 0) {
+    return (
+      <div className="min-h-0 flex-1">
+        <Empty
+          icon={<Users className="size-6" />}
+          title={t("Cần có nhân viên trước khi lập nhóm")}
+          body={t("Hãy tạo ít nhất một nhân viên ở tab Đội, sau đó quay lại đây để chia nhóm, chọn trưởng nhóm và tổ chức học tập hoặc làm việc cùng nhau.")}
+          action={
+            <Button variant="primary" onClick={() => navigate("/employees")}>
+              {t("Về danh sách nhân viên")}
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4 pb-6 lg:flex-row">
+      {/* Left rail: Groups & Sessions */}
+      <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-[350px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" size="sm" icon={<Plus className="size-4" />} onClick={() => setEditGroup("new")}>
+            {t("Tạo nhóm")}
+          </Button>
+          {groups.length > 0 && (
+            <Button
+              size="sm"
+              icon={<MessagesSquare className="size-4" />}
+              onClick={() => setNewSession({ scope: groups.length >= 2 ? "cross" : "group", mode: "chat", groupId: activeGroup?.id ?? groups[0]?.id ?? null })}
+            >
+              {t("Họp liên nhóm")}
+            </Button>
+          )}
+        </div>
+
+        {/* Groups list */}
+        <section className="glass-card flex flex-col gap-2 rounded-lg p-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-sm font-semibold text-ink">{t("Các nhóm ({n})", { n: formatNumber(groups.length) })}</h2>
+            {selectedGroupId && (
+              <button type="button" className="text-xs font-medium text-accent-ink hover:underline" onClick={() => setSelectedGroupId(null)}>
+                {t("Xem tất cả")}
+              </button>
+            )}
+          </div>
+          {groups.length === 0 ? (
+            <p className="px-1 py-3 text-sm text-ink-2">{t("Chưa có nhóm nào. Bấm “Tạo nhóm” để phân công trưởng nhóm và thành viên.")}</p>
+          ) : (
+            <div className="scroll-area flex max-h-[260px] flex-col gap-2 pr-0.5">
+              {groups.map((g) => {
+                const leader = g.leaderId ? empMap.get(g.leaderId) : null;
+                const active = selectedGroupId === g.id;
+                return (
+                  <div
+                    key={g.id}
+                    className={cx(
+                      "rounded-[12px] border p-2.5 transition-colors",
+                      active ? "border-accent bg-accent-soft/45" : "border-line bg-surface/65 hover:bg-surface",
+                    )}
+                  >
+                    <div className="flex items-start gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGroupId(active ? null : g.id)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate font-semibold text-ink">{g.name}</span>
+                          <span className="rounded-full bg-ink/8 px-1.5 py-0.5 font-mono text-[11px] text-ink-2">{g.memberIds.length}</span>
+                        </div>
+                        <div className="mt-1 flex items-center gap-1.5 text-xs text-ink-2">
+                          <Crown className="size-3.5 shrink-0 text-attention-ink" aria-hidden />
+                          <span className="truncate">
+                            {leader ? `${leader.name} (@${leader.handle})` : t("Chưa chọn trưởng nhóm")}
+                          </span>
+                        </div>
+                      </button>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <IconButton label={t("Sửa nhóm")} size="sm" onClick={() => setEditGroup(g)}>
+                          <Users className="size-3.5" />
+                        </IconButton>
+                        <IconButton label={t("Xoá nhóm")} size="sm" onClick={() => setDeleteGroup(g)}>
+                          <Trash2 className="size-3.5" />
+                        </IconButton>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        icon={<BookOpen className="size-3.5" />}
+                        onClick={() => {
+                          setSelectedGroupId(g.id);
+                          setNewSession({ scope: "group", mode: "study", groupId: g.id });
+                        }}
+                      >
+                        {t("Tổ chức học")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        icon={<Send className="size-3.5" />}
+                        onClick={() => {
+                          setSelectedGroupId(g.id);
+                          setNewSession({ scope: "group", mode: "task", groupId: g.id });
+                        }}
+                      >
+                        {t("Giao việc nhóm")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          setSelectedGroupId(g.id);
+                          setViewPane("knowledge");
+                        }}
+                      >
+                        {t("Kiến thức")}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Sessions list */}
+        <section className="glass-card flex min-h-0 flex-1 flex-col gap-2 rounded-lg p-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-sm font-semibold text-ink">{t("Phiên trao đổi ({n})", { n: formatNumber(filteredSessions.length) })}</h2>
+            {groups.length > 0 && (
+              <button
+                type="button"
+                className="text-xs font-medium text-accent-ink hover:underline"
+                onClick={() => setNewSession({ scope: "group", mode: "chat", groupId: activeGroup?.id ?? groups[0]?.id ?? null })}
+              >
+                + {t("Mở phiên mới")}
+              </button>
+            )}
+          </div>
+          {filteredSessions.length === 0 ? (
+            <p className="px-1 py-4 text-sm text-ink-2">{t("Chưa có cuộc trao đổi nào. Chọn “Tổ chức học”, “Giao việc nhóm” hoặc “Họp liên nhóm” để bắt đầu.")}</p>
+          ) : (
+            <div className="scroll-area flex min-h-0 flex-1 flex-col gap-1.5 pr-0.5">
+              {filteredSessions.map((s) => {
+                const selected = resolvedSessionId === s.id && viewPane === "chat";
+                return (
+                  <div
+                    key={s.id}
+                    className={cx(
+                      "flex items-start gap-2 rounded-[12px] border p-2.5 transition-colors",
+                      selected ? "border-accent bg-accent-soft/45" : "border-line bg-surface/65 hover:bg-surface",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSessionId(s.id);
+                        setViewPane("chat");
+                      }}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{s.title}</span>
+                        <span className="font-mono text-[11px] text-ink-2">
+                          {s.round}/{s.maxRounds}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <Pill tone={SESSION_TONE[s.state]} className="h-5 px-2 text-[11px]">
+                          {t(SESSION_LABEL[s.state])}
+                        </Pill>
+                        <span className="rounded-full bg-ink/6 px-2 py-0.5 text-[11px] text-ink-2">
+                          {s.scope === "cross" ? t("Liên nhóm") : t(MODE_LABEL[s.mode])}
+                        </span>
+                        <span className="text-[11px] text-ink-3">{formatAgo(s.updatedAt, now)}</span>
+                      </div>
+                    </button>
+                    <IconButton label={t("Xoá phiên trao đổi")} size="sm" onClick={() => setDeleteSess(s)}>
+                      <Trash2 className="size-3.5" />
+                    </IconButton>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </aside>
+
+      {/* Right workspace: Session Room or Group Shared Knowledge */}
+      <main className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
+        {(activeGroup || resolvedSessionId) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
+            <Segmented<"chat" | "knowledge">
+              label={t("Chế độ xem nhóm")}
+              size="sm"
+              value={viewPane}
+              onChange={(v) => setViewPane(v)}
+              options={[
+                { value: "chat", label: t("Phòng trao đổi"), icon: <MessagesSquare className="size-3.5" aria-hidden /> },
+                { value: "knowledge", label: t("Kiến thức nhóm"), icon: <BookOpen className="size-3.5" aria-hidden />, disabled: !activeGroup },
+              ]}
+            />
+            {activeGroup && (
+              <span className="text-xs text-ink-2">
+                {t("Nhóm đang chọn:")} <strong className="text-ink">{activeGroup.name}</strong>
+              </span>
+            )}
+          </div>
+        )}
+
+        {viewPane === "knowledge" && activeGroup ? (
+          <GroupKnowledgePane key={activeGroup.id} group={activeGroup} employees={employees} />
+        ) : resolvedSessionId && detail ? (
+          <GroupSessionRoom detail={detail} groups={groups} onReload={reload} />
+        ) : loadingDetail ? (
+          <div className="flex flex-1 items-center justify-center">
+            <Spinner label={t("Đang tải")} />
+          </div>
+        ) : (
+          <Empty
+            icon={<MessagesSquare className="size-6" />}
+            title={groups.length === 0 ? t("Chia nhân viên thành các nhóm chuyên trách") : t("Chọn một phiên trao đổi hoặc mở phiên mới")}
+            body={t("Mỗi nhóm có một trưởng nhóm đứng ra điều phối học tập, chia nhỏ công việc, trao đổi giữa các thành viên hoặc họp liên nhóm và đồng bộ kinh nghiệm vào ký ức cả nhóm.")}
+            action={
+              groups.length === 0 ? (
+                <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditGroup("new")}>
+                  {t("Tạo nhóm đầu tiên")}
+                </Button>
+              ) : (
+                <Button variant="primary" icon={<MessagesSquare className="size-4" />} onClick={() => setNewSession({ scope: "group", mode: "study", groupId: activeGroup?.id ?? groups[0]!.id })}>
+                  {t("Tổ chức học hoặc giao việc")}
+                </Button>
+              )
+            }
+          />
+        )}
+      </main>
+
+      <GroupEditDialog
+        open={editGroup !== null}
+        initial={editGroup === "new" ? null : editGroup}
+        employees={employees}
+        groups={groups}
+        onCreated={(g) => setSelectedGroupId(g.id)}
+        onClose={() => setEditGroup(null)}
+      />
+
+      <StartGroupSessionDialog
+        open={newSession !== null}
+        initial={newSession}
+        groups={groups}
+        onCreated={(sid) => {
+          setSelectedSessionId(sid);
+          setViewPane("chat");
+        }}
+        onClose={() => setNewSession(null)}
+      />
+
+      <Confirm
+        open={deleteGroup !== null}
+        danger
+        safeFocus
+        busy={busy}
+        title={t("Xoá nhóm {name}?", { name: deleteGroup?.name ?? "" })}
+        body={t("Các nhân viên trong nhóm không bị xoá, chỉ gỡ khỏi nhóm này.")}
+        confirmLabel={t("Xoá nhóm")}
+        onConfirm={() => void removeGroupNow()}
+        onCancel={() => setDeleteGroup(null)}
+      />
+
+      <Confirm
+        open={deleteSess !== null}
+        danger
+        safeFocus
+        busy={busy}
+        title={t("Xoá phiên trao đổi?")}
+        body={t("Lịch sử tin nhắn trong phiên “{title}” sẽ bị xoá.", { title: deleteSess?.title ?? "" })}
+        confirmLabel={t("Xoá")}
+        onConfirm={() => void removeSessionNow()}
+        onCancel={() => setDeleteSess(null)}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Session Room
+
+function GroupSessionRoom({ detail, groups, onReload }: { detail: NonNullable<ReturnType<typeof useGroupSessionDetail>["detail"]>; groups: Group[]; onReload: () => void }) {
+  const { session, messages, participants } = detail;
+  const now = useNow(10_000);
+  const [text, setText] = useState("");
+  const [action, setAction] = useState<"leader" | "employee" | "note">("leader");
+  const [targetId, setTargetId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const primaryGroup = useMemo(() => groups.find((g) => g.id === session.primaryGroupId) ?? groups.find((g) => session.groupIds.includes(g.id)) ?? null, [groups, session]);
+  const activeEmp = useMemo(() => participants.find((p) => p.employeeId === session.activeEmployeeId) ?? null, [participants, session.activeEmployeeId]);
+  const resolvedTarget = participants.some((p) => p.employeeId === targetId) ? targetId : (participants[0]?.employeeId ?? "");
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length, session.state]);
+
+  const startOrResume = async () => {
+    setBusy(true);
+    try {
+      await call("group.sessionStart", { id: session.id }, { quiet: true });
+      onReload();
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pauseNow = async (cancelActive = false) => {
+    setBusy(true);
+    try {
+      await call("group.sessionPause", { id: session.id, cancelActive }, { quiet: true });
+      onReload();
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendMsg = async () => {
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    try {
+      await call(
+        "group.sessionPost",
+        { id: session.id, content: text, action, ...(action === "employee" && resolvedTarget ? { targetEmployeeId: resolvedTarget } : {}) },
+        { quiet: true },
+      );
+      setText("");
+      onReload();
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveSummaryToGroup = async () => {
+    if (!primaryGroup || !session.summary) return;
+    setSyncing(true);
+    try {
+      const merged = primaryGroup.sharedNotes.trim() ? `${primaryGroup.sharedNotes.trim()}\n\n---\n\n${session.summary}` : session.summary;
+      await call("group.update", { id: primaryGroup.id, sharedNotes: merged }, { quiet: true });
+      pushToast({ tone: "ok", title: t("Đã lưu vào kiến thức nhóm {name}", { name: primaryGroup.name }) }, 3500);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const syncSummaryToMembers = async () => {
+    if (!primaryGroup || !session.summary) return;
+    setSyncing(true);
+    try {
+      const merged = primaryGroup.sharedNotes.trim() ? `${primaryGroup.sharedNotes.trim()}\n\n---\n\n${session.summary}` : session.summary;
+      const res = await call<GroupLearningSyncResult>("group.syncLearning", { id: primaryGroup.id, notes: merged }, { quiet: true });
+      pushToast(
+        {
+          tone: res.failed.length ? "attention" : "ok",
+          title: t("Đã đồng bộ ký ức cho {written} thành viên", { written: formatNumber(res.written) }),
+          body: res.failed.length ? res.failed.map((f) => `${f.name}: ${f.error}`).join("; ") : res.path,
+        },
+        5500,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Room header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="truncate text-md font-semibold text-ink">{session.title}</h2>
+            <Pill tone={SESSION_TONE[session.state]}>{t(SESSION_LABEL[session.state])}</Pill>
+            <span className="rounded-full bg-ink/6 px-2.5 py-0.5 text-xs font-medium text-ink-2">
+              {session.scope === "cross" ? t("Liên nhóm") : t(MODE_LABEL[session.mode])} · {session.round}/{session.maxRounds}
+            </span>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {participants.map((p) => (
+              <span
+                key={p.employeeId}
+                className={cx(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs",
+                  p.employeeId === session.activeEmployeeId
+                    ? "border-accent bg-accent-soft text-accent-ink"
+                    : p.isLeader
+                      ? "border-attention/40 bg-attention-soft/60 text-ink"
+                      : "border-line bg-surface text-ink-2",
+                )}
+              >
+                <EmployeeAvatar avatar={p.avatar} size={16} />
+                {p.isLeader && <Crown className="size-3 text-attention-ink" aria-hidden />}
+                <span>{p.name}</span>
+                <span className="font-mono text-[11px] opacity-75">@{p.handle}</span>
+                {session.scope === "cross" && <span className="text-[11px] opacity-70">· {p.groupName}</span>}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {session.state === "running" ? (
+            <>
+              <Button size="sm" icon={<Pause className="size-3.5" />} loading={busy} onClick={() => void pauseNow(false)}>
+                {t("Tạm dừng")}
+              </Button>
+              <Button size="sm" variant="danger" loading={busy} onClick={() => void pauseNow(true)}>
+                {t("Dừng lượt này")}
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" variant="primary" icon={<Play className="size-3.5" />} loading={busy} onClick={() => void startOrResume()}>
+              {session.round > 0 ? t("Tiếp tục điều phối") : t("Bắt đầu")}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Live status / Error / Summary */}
+      <div className="flex flex-col gap-2 px-5 pt-3">
+        {session.state === "running" && activeEmp && (
+          <Band tone="accent" icon={<Spinner />}>
+            {t("{name} (@{handle}) đang xử lý lượt {round}/{maxRounds}…", {
+              name: activeEmp.name,
+              handle: activeEmp.handle,
+              round: formatNumber(session.round),
+              maxRounds: formatNumber(session.maxRounds),
+            })}
+          </Band>
+        )}
+        {session.error && (
+          <Band
+            tone="attention"
+            actions={
+              <Button size="sm" variant="primary" onClick={() => void startOrResume()}>
+                {t("Thử tiếp tục")}
+              </Button>
+            }
+          >
+            {session.error}
+          </Band>
+        )}
+        {session.summary && (
+          <div className="rounded-[14px] border border-ok/35 bg-ok-soft/40 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-ok-ink">
+                <Crown className="size-4" aria-hidden />
+                <span>{t("Tổng kết của trưởng nhóm")}</span>
+              </div>
+              {primaryGroup && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" icon={<Save className="size-3.5" />} loading={syncing} onClick={() => void saveSummaryToGroup()}>
+                    {t("Lưu vào kiến thức nhóm")}
+                  </Button>
+                  <Button size="sm" variant="primary" icon={<RefreshCw className="size-3.5" />} loading={syncing} onClick={() => void syncSummaryToMembers()}>
+                    {t("Đồng bộ ký ức cả nhóm")}
+                  </Button>
+                </div>
+              )}
+            </div>
+            <p className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-ink">{session.summary}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Messages feed */}
+      <div className="scroll-area min-h-0 flex-1 space-y-3 px-5 py-4">
+        {messages.map((m) => {
+          const isUser = m.senderType === "user";
+          const isSys = m.senderType === "system";
+          const isLeader = m.senderType === "leader";
+          if (isSys) {
+            return (
+              <div key={m.id} className="rounded-[10px] bg-ink/5 px-3 py-2 text-xs text-ink-2">
+                {m.content} · {formatAgo(m.createdAt, now)}
+              </div>
+            );
+          }
+          return (
+            <div
+              key={m.id}
+              className={cx(
+                "rounded-[14px] border p-3.5",
+                isUser ? "ml-8 border-accent/30 bg-accent-soft/35" : isLeader ? "border-attention/35 bg-attention-soft/25" : "border-line bg-surface/75",
+              )}
+            >
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                {isLeader && <Crown className="size-3.5 text-attention-ink" aria-hidden />}
+                <span className="font-semibold text-ink">{isUser ? t("Bạn") : m.senderName}</span>
+                {m.senderHandle && <span className="font-mono text-ink-2">@{m.senderHandle}</span>}
+                {m.groupName && (
+                  <span className="rounded-full bg-ink/8 px-2 py-0.5 text-[11px] text-ink-2">
+                    {m.groupName}
+                    {isLeader ? ` · ${t("Trưởng nhóm")}` : ""}
+                  </span>
+                )}
+                {m.taskCode && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/employees/tasks/${m.taskCode}`)}
+                    className="rounded-full bg-ink/8 px-2 py-0.5 font-mono text-[11px] text-accent-ink hover:underline"
+                  >
+                    {m.taskCode}
+                  </button>
+                )}
+                <span className="ml-auto text-ink-3">{formatAgo(m.createdAt, now)}</span>
+              </div>
+              <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">{m.content}</div>
+            </div>
+          );
+        })}
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Bottom composer */}
+      <div className="border-t border-line bg-surface/50 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-2 pb-2">
+          <Select aria-label={t("Cách phản hồi")} value={action} onChange={(e) => setAction(e.target.value as "leader" | "employee" | "note")} className="w-auto min-w-[200px]">
+            <option value="leader">{t("Gửi và để trưởng nhóm điều phối")}</option>
+            <option value="employee">{t("Gửi và chỉ định thành viên trả lời")}</option>
+            <option value="note">{t("Chỉ ghi vào cuộc trao đổi")}</option>
+          </Select>
+          {action === "employee" && participants.length > 0 && (
+            <Select aria-label={t("Chọn thành viên")} value={resolvedTarget} onChange={(e) => setTargetId(e.target.value)} className="w-auto min-w-[200px]">
+              {participants.map((p) => (
+                <option key={p.employeeId} value={p.employeeId}>
+                  {p.name} (@{p.handle})
+                </option>
+              ))}
+            </Select>
+          )}
+        </div>
+        <div className="flex items-end gap-2">
+          <TextArea
+            rows={2}
+            value={text}
+            placeholder={t("Nhắn cho nhóm, bổ sung tài liệu học tập hoặc đặt câu hỏi mới…")}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void sendMsg();
+              }
+            }}
+            disabled={busy || session.state === "running"}
+          />
+          <Button variant="primary" icon={<Send className="size-4" />} loading={busy} disabled={!text.trim() || session.state === "running"} onClick={() => void sendMsg()}>
+            {t("Gửi")}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Group Shared Knowledge Pane
+
+function GroupKnowledgePane({ group, employees }: { group: Group; employees: EmployeeView[] }) {
+  const [notes, setNotes] = useState(group.sharedNotes);
+  const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const memPath = teamMemoryPath(group.id, group.name);
+  const empMap = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
+  const members = group.memberIds.map((id) => empMap.get(id)).filter((e): e is EmployeeView => !!e);
+
+  useEffect(() => {
+    setNotes(group.sharedNotes);
+  }, [group.id, group.sharedNotes]);
+
+  const saveNotes = async () => {
+    setSaving(true);
+    try {
+      await call("group.update", { id: group.id, sharedNotes: notes }, { quiet: true });
+      pushToast({ tone: "ok", title: t("Đã lưu ghi chú nhóm") }, 3500);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const syncAll = async () => {
+    setSyncing(true);
+    try {
+      const res = await call<GroupLearningSyncResult>("group.syncLearning", { id: group.id, notes }, { quiet: true });
+      pushToast(
+        {
+          tone: res.failed.length ? "attention" : "ok",
+          title: t("Đã đồng bộ ký ức cho {written} thành viên", { written: formatNumber(res.written) }),
+          body: res.failed.length ? res.failed.map((f) => `${f.name}: ${f.error}`).join("; ") : res.path,
+        },
+        5500,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  return (
+    <div className="scroll-area flex min-h-0 flex-1 flex-col gap-4 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">{group.name}</h2>
+          {group.description && <p className="mt-1 text-sm text-ink-2">{group.description}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" icon={<Save className="size-3.5" />} loading={saving} onClick={() => void saveNotes()}>
+            {t("Lưu kiến thức")}
+          </Button>
+          <Button size="sm" variant="primary" icon={<RefreshCw className="size-3.5" />} loading={syncing} disabled={members.length === 0} onClick={() => void syncAll()}>
+            {t("Đồng bộ tới {n} thành viên", { n: formatNumber(members.length) })}
+          </Button>
+        </div>
+      </div>
+
+      <Band tone="neutral" icon={<BookOpen className="size-4" />}>
+        {t("Khi bấm đồng bộ, nội dung bên dưới được ghi thành tệp {path} vào hồ sơ của từng thành viên (kể cả tài khoản Muse đang gắn và bản lưu cục bộ).", { path: memPath })}
+      </Band>
+
+      <Field label={t("Kiến thức chung & quy chuẩn học tập của nhóm")} htmlFor="group-notes">
+        <TextArea
+          id="group-notes"
+          rows={12}
+          value={notes}
+          placeholder={t("Ghi lại kiến thức, quy chuẩn làm việc, prompt mẫu hoặc kết quả tổng kết của trưởng nhóm để đồng bộ cho toàn nhóm…")}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      </Field>
+
+      <div>
+        <h3 className="mb-2 text-sm font-semibold text-ink">{t("Thành viên trong nhóm ({n})", { n: formatNumber(members.length) })}</h3>
+        <div className="flex flex-wrap gap-2">
+          {members.map((m) => (
+            <div key={m.id} className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-sm">
+              <EmployeeAvatar avatar={m.avatar} size={20} />
+              {group.leaderId === m.id && <Crown className="size-3.5 text-attention-ink" aria-hidden />}
+              <span className="font-medium text-ink">{m.name}</span>
+              <span className="font-mono text-xs text-ink-2">@{m.handle}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Create / Edit Group Dialog
+
+function GroupEditDialog({
+  open,
+  initial,
+  employees,
+  groups,
+  onCreated,
+  onClose,
+}: {
+  open: boolean;
+  initial: Group | null;
+  employees: EmployeeView[];
+  groups: Group[];
+  onCreated: (g: Group) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [memberIds, setMemberIds] = useState<string[]>([]);
+  const [leaderId, setLeaderId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setName(initial?.name ?? "");
+    setDescription(initial?.description ?? "");
+    setMemberIds(initial?.memberIds ?? (employees[0] ? [employees[0].id] : []));
+    setLeaderId(initial?.leaderId ?? employees[0]?.id ?? "");
+    setBusy(false);
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initial?.id]);
+
+  const check = validateGroupName(name);
+  const dup = check.ok && groups.some((g) => g.id !== initial?.id && g.name.trim().toLowerCase() === check.value.toLowerCase());
+  const toggleMember = (id: string) => {
+    setMemberIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const submit = async () => {
+    if (!check.ok || dup || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const nextLeader = leaderId || null;
+      const nextMembers = [...new Set([...(nextLeader ? [nextLeader] : []), ...memberIds])];
+      if (initial) {
+        await call("group.update", { id: initial.id, name, description, leaderId: nextLeader, memberIds: nextMembers }, { quiet: true });
+        pushToast({ tone: "ok", title: t("Đã cập nhật nhóm {name}", { name: check.value }) }, 3500);
+      } else {
+        const g = await call<Group>("group.create", { name, description, leaderId: nextLeader, memberIds: nextMembers }, { quiet: true });
+        pushToast({ tone: "ok", title: t("Đã tạo nhóm {name}", { name: g.name }) }, 3500);
+        onCreated(g);
+      }
+      onClose();
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={busy ? () => undefined : onClose}
+      dismissable={!busy}
+      title={initial ? t("Sửa nhóm {name}", { name: initial.name }) : t("Tạo nhóm nhân viên")}
+      width={560}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            {t("Huỷ")}
+          </Button>
+          <Button variant="primary" loading={busy} disabled={!check.ok || dup} onClick={() => void submit()}>
+            {initial ? t("Lưu") : t("Tạo nhóm")}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label={t("Tên nhóm")} htmlFor="grp-name" error={dup ? t("Tên nhóm đã có") : undefined}>
+          <TextInput id="grp-name" value={name} placeholder={t("Ví dụ: Nhóm Kịch bản, Nhóm Thiết kế")} onChange={(e) => setName(e.target.value)} autoFocus />
+        </Field>
+        <Field label={t("Chức năng / mục tiêu của nhóm (tuỳ chọn)")} htmlFor="grp-desc">
+          <TextArea id="grp-desc" rows={2} value={description} placeholder={t("Mô tả nhiệm vụ chính hoặc chuyên môn của nhóm…")} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <Field label={t("Trưởng nhóm")} htmlFor="grp-leader" hint={t("Trưởng nhóm sẽ mở đầu thảo luận, phân công thành viên và tổng hợp kết quả.")}>
+          <Select id="grp-leader" value={leaderId} onChange={(e) => setLeaderId(e.target.value)}>
+            <option value="">{t("Chưa chỉ định (lấy thành viên đầu tiên)")}</option>
+            {employees.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name} (@{e.handle})
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <div>
+          <div className="mb-1.5 text-sm font-medium text-ink">{t("Thành viên nhóm")}</div>
+          <div className="scroll-area grid max-h-48 grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {employees.map((e) => {
+              const checked = memberIds.includes(e.id) || leaderId === e.id;
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => toggleMember(e.id)}
+                  className={cx(
+                    "flex items-center gap-2 rounded-[10px] border px-2.5 py-2 text-left text-sm transition-colors",
+                    checked ? "border-accent bg-accent-soft/40 text-ink" : "border-line bg-surface text-ink-2 hover:bg-surface/80",
+                  )}
+                >
+                  <span className={cx("flex size-4 shrink-0 items-center justify-center rounded border", checked ? "border-accent bg-accent text-on-ink" : "border-line-strong")}>
+                    {checked && <Check className="size-3" />}
+                  </span>
+                  <EmployeeAvatar avatar={e.avatar} size={22} />
+                  <span className="min-w-0 flex-1 truncate">{e.name}</span>
+                  <span className="font-mono text-[11px] opacity-75">@{e.handle}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {error && <Band tone="danger">{error}</Band>}
+      </div>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Start Group Session Dialog
+
+function StartGroupSessionDialog({
+  open,
+  initial,
+  groups,
+  onCreated,
+  onClose,
+}: {
+  open: boolean;
+  initial: { scope: GroupScope; mode: GroupMode; groupId: string | null } | null;
+  groups: Group[];
+  onCreated: (sessionId: string) => void;
+  onClose: () => void;
+}) {
+  const [scope, setScope] = useState<GroupScope>("group");
+  const [mode, setMode] = useState<GroupMode>("study");
+  const [crossMode, setCrossMode] = useState<CrossMode>("leaders");
+  const [groupIds, setGroupIds] = useState<string[]>([]);
+  const [title, setTitle] = useState("");
+  const [goal, setGoal] = useState("");
+  const [maxRounds, setMaxRounds] = useState(GROUP_ROUNDS_DEFAULT);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !initial) return;
+    setScope(initial.scope);
+    setMode(initial.mode);
+    setCrossMode("leaders");
+    if (initial.scope === "cross") {
+      setGroupIds(groups.slice(0, 4).map((g) => g.id));
+    } else {
+      const gid = initial.groupId ?? groups[0]?.id;
+      setGroupIds(gid ? [gid] : []);
+    }
+    setTitle("");
+    setGoal("");
+    setMaxRounds(GROUP_ROUNDS_DEFAULT);
+    setBusy(false);
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const toggleGroup = (id: string) => {
+    if (scope === "group") {
+      setGroupIds([id]);
+    } else {
+      setGroupIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    }
+  };
+
+  const canSubmit = groupIds.length >= (scope === "cross" ? 2 : 1) && goal.trim().length > 0 && [...goal].length <= GROUP_GOAL_MAX && !busy;
+
+  const submit = async () => {
+    if (!canSubmit) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await call<{ session: GroupSession }>(
+        "group.sessionCreate",
+        {
+          title: title.trim() || undefined,
+          scope,
+          mode,
+          crossMode,
+          groupIds,
+          primaryGroupId: groupIds[0] ?? null,
+          goal,
+          maxRounds: clampGroupRounds(maxRounds),
+          startNow: true,
+        },
+        { quiet: true },
+      );
+      onCreated(res.session.id);
+      onClose();
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={busy ? () => undefined : onClose}
+      dismissable={!busy}
+      title={scope === "cross" ? t("Mở phiên giao tiếp liên nhóm") : mode === "study" ? t("Trưởng nhóm tổ chức học") : t("Giao việc cho nhóm")}
+      width={600}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            {t("Huỷ")}
+          </Button>
+          <Button variant="primary" icon={<Play className="size-4" />} loading={busy} disabled={!canSubmit} onClick={() => void submit()}>
+            {t("Bắt đầu điều phối")}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-3">
+          <Field label={t("Phạm vi")}>
+            <Segmented<GroupScope>
+              label={t("Phạm vi")}
+              size="sm"
+              value={scope}
+              onChange={(s) => {
+                setScope(s);
+                if (s === "group" && groupIds.length > 1) setGroupIds([groupIds[0]!]);
+                if (s === "cross" && groupIds.length < 2) setGroupIds(groups.slice(0, 4).map((g) => g.id));
+              }}
+              options={[
+                { value: "group", label: t("Trong một nhóm") },
+                { value: "cross", label: t("Liên nhóm"), disabled: groups.length < 2 },
+              ]}
+            />
+          </Field>
+          <Field label={t("Mục đích")}>
+            <Segmented<GroupMode>
+              label={t("Mục đích")}
+              size="sm"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "study", label: t("Tổ chức học") },
+                { value: "task", label: t("Làm nhiệm vụ") },
+                { value: "chat", label: t("Thảo luận tự do") },
+              ]}
+            />
+          </Field>
+        </div>
+
+        {scope === "cross" && (
+          <Field label={t("Cách họp liên nhóm")}>
+            <Segmented<CrossMode>
+              label={t("Cách họp liên nhóm")}
+              size="sm"
+              value={crossMode}
+              onChange={setCrossMode}
+              options={[
+                { value: "leaders", label: t("Chỉ các trưởng nhóm họp (tiết kiệm lượt)") },
+                { value: "all", label: t("Tất cả thành viên các nhóm") },
+              ]}
+            />
+          </Field>
+        )}
+
+        <div>
+          <div className="mb-1.5 text-sm font-medium text-ink">
+            {scope === "cross" ? t("Chọn các nhóm tham gia (ít nhất 2)") : t("Chọn nhóm")}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {groups.map((g) => {
+              const active = groupIds.includes(g.id);
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => toggleGroup(g.id)}
+                  className={cx(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
+                    active ? "border-accent bg-accent-soft text-ink" : "border-line bg-surface text-ink-2 hover:bg-surface/80",
+                  )}
+                >
+                  {active && <Check className="size-3.5 text-accent-ink" />}
+                  <span>{g.name}</span>
+                  <span className="font-mono text-xs opacity-70">({g.memberIds.length})</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <Field label={t("Tiêu đề phiên (tuỳ chọn)")} htmlFor="gs-title">
+          <TextInput id="gs-title" value={title} placeholder={t("Để trống sẽ tự đặt theo nội dung bên dưới")} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+
+        <Field
+          label={mode === "study" ? t("Chủ đề hoặc tài liệu học tập") : t("Mục tiêu nhiệm vụ / nội dung trao đổi")}
+          htmlFor="gs-goal"
+        >
+          <TextArea
+            id="gs-goal"
+            rows={4}
+            value={goal}
+            placeholder={
+              mode === "study"
+                ? t("Ví dụ: Học cách viết kịch bản video ngắn 15s theo phong cách mới, từng thành viên nêu ví dụ và trưởng nhóm đúc kết thành quy chuẩn…")
+                : t("Ví dụ: Nhóm Kịch bản bàn bạc dàn ý 5 video Giáng sinh rồi chuyển trưởng nhóm Thiết kế lên bố cục hình ảnh…")
+            }
+            onChange={(e) => setGoal(e.target.value)}
+            autoFocus
+          />
+        </Field>
+
+        <Field label={t("Giới hạn số lượt tối đa")} hint={t("Tránh các nhân viên trao đổi quá dài gây tốn hạn mức.")}>
+          <Stepper value={maxRounds} onChange={setMaxRounds} min={GROUP_ROUNDS_MIN} max={GROUP_ROUNDS_MAX} label={t("Số lượt tối đa")} />
+        </Field>
+
+        {error && <Band tone="danger">{error}</Band>}
+      </div>
+    </Dialog>
+  );
+}

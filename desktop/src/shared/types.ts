@@ -3,6 +3,7 @@ import type { UpdateStatus } from "./updates";
 import type { EmployeeView } from "./employee/types";
 import type { Group, GroupSession } from "./employee/groups";
 import type { ClientOrder, PortalConfig } from "./portal/types";
+import type { WorkflowGraph } from "./workflow/types";
 import type { Locale } from "./i18n";
 // Domain types shared by main, renderer and tests. Source of rules: docs/build-1.0/spec.md (rev 3), docs/build-2.0/spec.md (rev 1).
 import type { AccountExecution, BridgeStatus, ExecMode, ExecPath } from "./execution";
@@ -611,6 +612,8 @@ export interface Snapshot {
   /** Build 5.2 — Cloudflare Client Portal config and synced client orders (`portal.config` / `portal.order`). */
   portalConfig?: PortalConfig;
   portalOrders?: ClientOrder[];
+  /** Build 6.0 — Fusion-style Node-Graph Workflow canvas (`workflow.graph`). */
+  workflowGraph?: WorkflowGraph;
   rev: number;
 }
 

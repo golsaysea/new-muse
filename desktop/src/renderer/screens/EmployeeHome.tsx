@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FileArchive, Globe, IdCard, ListChecks, Search, Send, UserPlus, Users } from "lucide-react";
-import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { ArrowLeft, ChevronDown, FileArchive, Globe, IdCard, ListChecks, Search, Send, Settings2, UserPlus, Workflow } from "lucide-react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TaskState } from "@shared/employee/tasks";
 import type { EmployeeView } from "@shared/employee/types";
 import { formatNumber } from "@shared/format";
@@ -49,10 +49,148 @@ export function EmployeeHome({ tab }: { tab: "team" | "groups" | "portal" | "tas
   const portalOrders = usePortalOrders();
   const [creating, setCreating] = useState<CreateSource | null>(null);
   const [assigning, setAssigning] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const working = employees.filter((e) => e.runningTasks > 0).length;
   const portalActionCount = portalOrders.filter((o) => o.status === "submitted" || o.status === "followup" || o.status === "ready_review").length;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    return () => window.removeEventListener("mousedown", onDown);
+  }, [menuOpen]);
+
+  const settingsMenu = (
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setMenuOpen((v) => !v)}
+        className={cx(
+          "inline-flex h-8 items-center gap-1.5 rounded-[10px] border px-2.5 text-xs font-medium transition-colors",
+          menuOpen ? "border-accent bg-accent-soft text-accent-ink" : "border-line bg-surface/90 text-ink hover:bg-surface",
+        )}
+      >
+        <Settings2 className="size-3.5" aria-hidden />
+        <span>{t("Quản lý & Cài đặt")}</span>
+        {portalActionCount > 0 && (
+          <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-attention px-1 font-mono text-[10px] font-semibold text-white">
+            {formatNumber(portalActionCount)}
+          </span>
+        )}
+        <ChevronDown className="size-3.5 opacity-70" aria-hidden />
+      </button>
+
+      {menuOpen && (
+        <div className="absolute right-0 top-full z-50 mt-1.5 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-xl">
+          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-3">{t("Chuyển không gian")}</div>
+          <WorkspaceMenuBtn
+            active={tab === "groups"}
+            icon={<Workflow className="size-3.5 text-accent-ink" />}
+            label={t("Sơ đồ tư duy (Mặc định)")}
+            onClick={() => {
+              setMenuOpen(false);
+              navigate("/employees");
+            }}
+          />
+          <WorkspaceMenuBtn
+            active={tab === "team"}
+            icon={<IdCard className="size-3.5 text-sky-600" />}
+            label={t("Đội ngũ nhân viên ({n})", { n: formatNumber(employees.length) })}
+            onClick={() => {
+              setMenuOpen(false);
+              navigate("/employees/team");
+            }}
+          />
+          <WorkspaceMenuBtn
+            active={tab === "portal"}
+            icon={<Globe className="size-3.5 text-emerald-600" />}
+            label={portalActionCount > 0 ? t("Cổng nhận đơn khách ({n})", { n: formatNumber(portalActionCount) }) : t("Cổng nhận đơn khách")}
+            onClick={() => {
+              setMenuOpen(false);
+              navigate("/employees/portal");
+            }}
+          />
+          <WorkspaceMenuBtn
+            active={tab === "tasks"}
+            icon={<ListChecks className="size-3.5 text-amber-600" />}
+            label={t("Tất cả việc")}
+            onClick={() => {
+              setMenuOpen(false);
+              navigate("/employees/tasks");
+            }}
+          />
+          <div className="my-1 border-t border-line/70" />
+          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-3">{t("Thao tác nhanh")}</div>
+          <WorkspaceMenuBtn
+            icon={<UserPlus className="size-3.5 text-ink-2" />}
+            label={t("Tạo nhân viên")}
+            onClick={() => {
+              setMenuOpen(false);
+              setCreating("account");
+            }}
+          />
+          <WorkspaceMenuBtn
+            icon={<FileArchive className="size-3.5 text-ink-2" />}
+            label={t("Nhập ZIP")}
+            onClick={() => {
+              setMenuOpen(false);
+              setCreating("zip");
+            }}
+          />
+          {employees.length > 0 && (
+            <WorkspaceMenuBtn
+              icon={<Send className="size-3.5 text-ink-2" />}
+              label={t("Giao việc")}
+              onClick={() => {
+                setMenuOpen(false);
+                setAssigning(true);
+              }}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  // Mind-Map-first full-bleed default workspace
+  if (tab === "groups") {
+    return (
+      <div className="flex h-full flex-col px-5 pt-3">
+        <EmployeeGroups
+          compactHeader
+          headerExtra={
+            <div className="flex items-center gap-2">
+              <span className="hidden text-xs text-ink-2 xl:inline">
+                {t("{count} nhân viên · {working} đang làm việc", { count: formatNumber(employees.length), working: formatNumber(working) })}
+              </span>
+              {settingsMenu}
+            </div>
+          }
+        />
+        <CreateEmployeeDialog open={creating !== null} source={creating ?? "account"} onClose={() => setCreating(null)} />
+        <AssignTaskDialog open={assigning} onClose={() => setAssigning(false)} />
+      </div>
+    );
+  }
+
+  const subTitle =
+    tab === "team"
+      ? t("Đội")
+      : tab === "portal"
+        ? t("Khách hàng")
+        : t("Tất cả việc");
+
   return (
-    <div className="flex h-full flex-col px-8 pt-6">
+    <div className="flex h-full flex-col px-8 pt-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Button size="sm" variant="ghost" icon={<ArrowLeft className="size-4" />} onClick={() => navigate("/employees")}>
+          {t("Quay lại sơ đồ tư duy")}
+        </Button>
+        {settingsMenu}
+      </div>
       <SectionTitle
         sub={t("{count} nhân viên · {working} đang làm việc", { count: formatNumber(employees.length), working: formatNumber(working) })}
         actions={
@@ -71,37 +209,44 @@ export function EmployeeHome({ tab }: { tab: "team" | "groups" | "portal" | "tas
           </>
         }
       >
-        {tc("nav", "Nhân viên")}
+        {tc("nav", "Nhân viên")} · {subTitle}
       </SectionTitle>
-      <div className="mt-4">
-        <Segmented<"team" | "groups" | "portal" | "tasks">
-          label={t("Xem theo")}
-          value={tab}
-          onChange={(v) => navigate(v === "tasks" ? "/employees/tasks" : v === "groups" ? "/employees/groups" : v === "portal" ? "/employees/portal" : "/employees")}
-          options={[
-            { value: "team", label: t("Đội"), icon: <IdCard className="size-4" aria-hidden /> },
-            { value: "groups", label: t("Nhóm & Giao tiếp"), icon: <Users className="size-4" aria-hidden /> },
-            {
-              value: "portal",
-              label: portalActionCount > 0 ? `${t("Khách hàng")} (${formatNumber(portalActionCount)})` : t("Khách hàng"),
-              icon: <Globe className="size-4" aria-hidden />,
-            },
-            { value: "tasks", label: t("Tất cả việc"), icon: <ListChecks className="size-4" aria-hidden /> },
-          ]}
-        />
-      </div>
       {tab === "team" ? (
         <Team employees={employees} onCreate={() => setCreating("account")} />
-      ) : tab === "groups" ? (
-        <EmployeeGroups />
       ) : tab === "portal" ? (
-        <ClientPortal onJumpToSession={() => navigate("/employees/groups")} />
+        <ClientPortal onJumpToSession={() => navigate("/employees")} />
       ) : (
         <AllTasks employees={employees} onAssign={() => setAssigning(true)} />
       )}
       <CreateEmployeeDialog open={creating !== null} source={creating ?? "account"} onClose={() => setCreating(null)} />
       <AssignTaskDialog open={assigning} onClose={() => setAssigning(false)} />
     </div>
+  );
+}
+
+function WorkspaceMenuBtn({
+  icon,
+  label,
+  active,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors",
+        active ? "bg-accent-soft font-semibold text-accent-ink" : "text-ink hover:bg-ink/8",
+      )}
+    >
+      <span className="shrink-0">{icon}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </button>
   );
 }
 

@@ -6,7 +6,7 @@ import path from "node:path";
 export type SqliteModule = typeof import("node:sqlite");
 export type Database = import("node:sqlite").DatabaseSync;
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 13;
 
 /** WAL + synchronous=NORMAL: a committed write survives the app process being killed (AC-JOB-04). */
 export const CONNECTION_PRAGMAS = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF; PRAGMA busy_timeout=5000;";
@@ -365,6 +365,126 @@ CREATE TABLE client_order_messages(
 );
 CREATE UNIQUE INDEX client_order_msgs_remote ON client_order_messages(order_id, remote_id) WHERE remote_id IS NOT NULL;
 CREATE INDEX client_order_msgs_order ON client_order_messages(order_id, id ASC);
+`,
+  // Build 6.0 — Fusion-style node-graph workflow canvas (graphs, nodes, edges). Additive only.
+  12: `
+CREATE TABLE workflow_graphs(
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  paused INTEGER NOT NULL DEFAULT 0,
+  viewport_json TEXT NOT NULL DEFAULT '{"x":0,"y":0,"zoom":0.92}',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+);
+CREATE TABLE workflow_nodes(
+  id TEXT PRIMARY KEY,
+  graph_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  ref_id TEXT,
+  parent_node_id TEXT,
+  x INTEGER NOT NULL DEFAULT 0,
+  y INTEGER NOT NULL DEFAULT 0,
+  w INTEGER NOT NULL DEFAULT 228,
+  h INTEGER NOT NULL DEFAULT 108,
+  config_json TEXT NOT NULL DEFAULT '{}',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+);
+CREATE INDEX workflow_nodes_graph ON workflow_nodes(graph_id);
+CREATE INDEX workflow_nodes_ref ON workflow_nodes(kind, ref_id) WHERE ref_id IS NOT NULL;
+CREATE TABLE workflow_edges(
+  id TEXT PRIMARY KEY,
+  graph_id TEXT NOT NULL,
+  from_node_id TEXT NOT NULL,
+  from_port TEXT NOT NULL DEFAULT 'out',
+  to_node_id TEXT NOT NULL,
+  to_port TEXT NOT NULL DEFAULT 'in',
+  kind TEXT NOT NULL DEFAULT 'flow',
+  label TEXT NOT NULL DEFAULT '',
+  trigger_mode TEXT NOT NULL DEFAULT 'approval',
+  condition_keyword TEXT NOT NULL DEFAULT '',
+  prompt_template TEXT NOT NULL DEFAULT '',
+  max_loops INTEGER NOT NULL DEFAULT 3,
+  cooldown_sec INTEGER NOT NULL DEFAULT 60,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+);
+CREATE INDEX workflow_edges_graph ON workflow_edges(graph_id);
+CREATE INDEX workflow_edges_from ON workflow_edges(from_node_id);
+CREATE INDEX workflow_edges_to ON workflow_edges(to_node_id);
+`,
+  // Build 6.2 — Workflow execution runs, steps, human review/rework approvals & audit trail. Additive only.
+  13: `
+CREATE TABLE workflow_runs(
+  id TEXT PRIMARY KEY,
+  graph_id TEXT NOT NULL,
+  entry_node_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  initial_input TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL,
+  step_count INTEGER NOT NULL DEFAULT 0,
+  edge_counts_json TEXT NOT NULL DEFAULT '{}',
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  rev INTEGER NOT NULL
+);
+CREATE INDEX workflow_runs_graph ON workflow_runs(graph_id, updated_at DESC);
+CREATE TABLE workflow_run_steps(
+  id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL,
+  graph_id TEXT NOT NULL,
+  node_id TEXT NOT NULL,
+  node_kind TEXT NOT NULL,
+  node_title TEXT NOT NULL,
+  edge_id TEXT,
+  state TEXT NOT NULL,
+  input_text TEXT NOT NULL DEFAULT '',
+  output_text TEXT NOT NULL DEFAULT '',
+  files_json TEXT NOT NULL DEFAULT '[]',
+  external_ref TEXT,
+  error TEXT,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER
+);
+CREATE INDEX workflow_run_steps_run ON workflow_run_steps(run_id, started_at ASC);
+CREATE INDEX workflow_run_steps_ext ON workflow_run_steps(external_ref) WHERE external_ref IS NOT NULL;
+CREATE TABLE workflow_approvals(
+  id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL,
+  graph_id TEXT NOT NULL,
+  step_id TEXT NOT NULL,
+  from_node_id TEXT NOT NULL,
+  from_node_title TEXT NOT NULL,
+  edge_id TEXT,
+  to_node_id TEXT,
+  to_node_title TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'pending',
+  payload_text TEXT NOT NULL DEFAULT '',
+  files_json TEXT NOT NULL DEFAULT '[]',
+  reviewer_note TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  decided_at INTEGER
+);
+CREATE INDEX workflow_approvals_run ON workflow_approvals(run_id, created_at DESC);
+CREATE INDEX workflow_approvals_state ON workflow_approvals(state, created_at DESC);
+CREATE TABLE workflow_audit(
+  id TEXT PRIMARY KEY,
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  run_id TEXT,
+  node_id TEXT
+);
+CREATE INDEX workflow_audit_at ON workflow_audit(at DESC);
 `,
 };
 

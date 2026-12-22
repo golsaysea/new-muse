@@ -1,0 +1,1066 @@
+import {
+  Boxes,
+  Copy,
+  Crown,
+  ExternalLink,
+  FolderOpen,
+  GitBranch,
+  KeyRound,
+  MessageSquare,
+  Plus,
+  RefreshCw,
+  Save,
+  Send,
+  Settings2,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Group } from "@shared/employee/groups";
+import type { EmployeeView, Task } from "@shared/employee/types";
+import { t } from "@shared/i18n";
+import {
+  COLAB_BRIDGE_SNIPPET,
+  DEFAULT_TOOL_BASE_URL,
+  DEFAULT_TOOL_MODEL,
+  WORKFLOW_MAX_LOOPS_MAX,
+  WORKFLOW_MAX_LOOPS_MIN,
+  type WorkflowAssetKind,
+  type WorkflowEdge,
+  type WorkflowEdgeKind,
+  type WorkflowGraph,
+  type WorkflowInputSource,
+  type WorkflowNode,
+  type WorkflowOutputTarget,
+  type WorkflowToolMode,
+  type WorkflowToolProvider,
+  type WorkflowTriggerMode,
+} from "@shared/workflow";
+import { Band, EmployeeAvatar, Select, TextArea } from "./EmployeeBits";
+import { Dialog } from "./Overlay";
+import { Button, Empty, Field, Pill, Segmented, Spinner, Stepper, TextInput } from "./ui";
+import { call } from "../lib/api";
+import { TASK_TONE, taskLabel, useTaskDetail, useTaskList } from "../lib/employees";
+import { navigate } from "../lib/router";
+import { pushToast } from "../lib/store";
+import { cx } from "../lib/ui";
+import { AnswerBody } from "../screens/ChatResult";
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// ---------------------------------------------------------------- Node & Edge Property Inspector
+
+export function WorkflowInspectorPane({
+  graph,
+  node,
+  edge,
+  groups,
+  employees,
+  onSaveNode,
+  onDeleteNode,
+  onSaveEdge,
+  onDeleteEdge,
+  onCreateGroupForNode,
+  onOpenGroupChat,
+  onOpenEmployeeChat,
+  onSyncAsset,
+}: {
+  graph: WorkflowGraph;
+  node: WorkflowNode | null;
+  edge: WorkflowEdge | null;
+  groups: Group[];
+  employees: EmployeeView[];
+  onSaveNode: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  onDeleteNode: (id: string) => void;
+  onSaveEdge: (id: string, patch: Record<string, unknown>) => Promise<void>;
+  onDeleteEdge: (id: string) => void;
+  onCreateGroupForNode: (nodeId: string) => void;
+  onOpenGroupChat: (groupId: string) => void;
+  onOpenEmployeeChat: (employeeId: string) => void;
+  onSyncAsset?: (nodeId: string) => Promise<void>;
+}) {
+  if (edge) {
+    return (
+      <EdgeInspector
+        key={edge.id}
+        graph={graph}
+        edge={edge}
+        onSave={(patch) => onSaveEdge(edge.id, patch)}
+        onDelete={() => onDeleteEdge(edge.id)}
+      />
+    );
+  }
+  if (node) {
+    return (
+      <NodeInspector
+        key={node.id}
+        graph={graph}
+        node={node}
+        groups={groups}
+        employees={employees}
+        onSave={(patch) => onSaveNode(node.id, patch)}
+        onDelete={() => onDeleteNode(node.id)}
+        onCreateGroupForNode={() => onCreateGroupForNode(node.id)}
+        onOpenGroupChat={onOpenGroupChat}
+        onOpenEmployeeChat={onOpenEmployeeChat}
+        onSyncAsset={onSyncAsset ? () => onSyncAsset(node.id) : undefined}
+      />
+    );
+  }
+  return (
+    <Empty
+      icon={<Settings2 className="size-6" />}
+      title={t("Chọn một nút hoặc dây nối trên sơ đồ")}
+      body={t("Nhấp vào bất kỳ nút nhân viên, nhóm, cổng đầu vào/ra, kho Skill hoặc dây nối nào để chỉnh cấu hình chi tiết.")}
+    />
+  );
+}
+
+function NodeInspector({
+  graph,
+  node,
+  groups,
+  employees,
+  onSave,
+  onDelete,
+  onCreateGroupForNode,
+  onOpenGroupChat,
+  onOpenEmployeeChat,
+  onSyncAsset,
+}: {
+  graph: WorkflowGraph;
+  node: WorkflowNode;
+  groups: Group[];
+  employees: EmployeeView[];
+  onSave: (patch: Record<string, unknown>) => Promise<void>;
+  onDelete: () => void;
+  onCreateGroupForNode: () => void;
+  onOpenGroupChat: (groupId: string) => void;
+  onOpenEmployeeChat: (employeeId: string) => void;
+  onSyncAsset?: () => Promise<void>;
+}) {
+  const [title, setTitle] = useState(node.title);
+  const [refId, setRefId] = useState(node.refId ?? "");
+  const [note, setNote] = useState(node.config.note ?? "");
+  const [sourceType, setSourceType] = useState<WorkflowInputSource>(node.config.sourceType ?? "manual");
+  const [endpoint, setEndpoint] = useState(node.config.endpoint ?? "");
+  const [scheduleCron, setScheduleCron] = useState(node.config.scheduleCron ?? "");
+  const [portalServiceType, setPortalServiceType] = useState<"renew" | "copy" | "design" | "other">(node.config.portalServiceType ?? "copy");
+  const [defaultBrief, setDefaultBrief] = useState(node.config.defaultBrief ?? "");
+  const [targetType, setTargetType] = useState<WorkflowOutputTarget>(node.config.targetType ?? "review_gate");
+  const [localPath, setLocalPath] = useState(node.config.localPath ?? "");
+  const [webhookUrl, setWebhookUrl] = useState(node.config.webhookUrl ?? "");
+  const [returnToNodeId, setReturnToNodeId] = useState(node.config.returnToNodeId ?? "");
+  const [assetKind, setAssetKind] = useState<WorkflowAssetKind>(node.config.assetKind ?? "skill");
+  const [slug, setSlug] = useState(node.config.slug ?? "");
+  const [content, setContent] = useState(node.config.content ?? "");
+  const [tone, setTone] = useState<NonNullable<WorkflowNode["config"]["tone"]>>(node.config.tone ?? "crimson");
+  const [provider, setProvider] = useState<WorkflowToolProvider>(node.config.provider ?? "arena_ai");
+  const [toolMode, setToolMode] = useState<WorkflowToolMode>(node.config.toolMode ?? "image");
+  const [baseUrl, setBaseUrl] = useState(node.config.baseUrl ?? DEFAULT_TOOL_BASE_URL[node.config.provider ?? "arena_ai"]);
+  const [model, setModel] = useState(node.config.model ?? DEFAULT_TOOL_MODEL[node.config.provider ?? "arena_ai"]);
+  const [aspectRatio, setAspectRatio] = useState<NonNullable<WorkflowNode["config"]["aspectRatio"]>>(node.config.aspectRatio ?? "9:16");
+  const [outputDir, setOutputDir] = useState(node.config.outputDir ?? "");
+  const [promptPrefix, setPromptPrefix] = useState(node.config.promptPrefix ?? "");
+  const [secretInput, setSecretInput] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const pickDirectory = async (target: "local" | "output" = "local") => {
+    try {
+      const res = await call<{ path: string | null }>("workflow.pickDir", {}, { quiet: true });
+      if (res.path) {
+        if (target === "output") setOutputDir(res.path);
+        else setLocalPath(res.path);
+      }
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const saveSecret = async (value: string | null) => {
+    setBusy(true);
+    try {
+      await call("workflow.setNodeSecret", { id: node.id, secret: value }, { quiet: true });
+      setSecretInput("");
+      pushToast({ tone: "ok", title: value ? t("Đã lưu khoá bí mật vào Vault mã hoá") : t("Đã xoá khoá bí mật khỏi Vault") }, 2500);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyColabSnippet = () => {
+    void navigator.clipboard.writeText(COLAB_BRIDGE_SNIPPET);
+    pushToast({ tone: "ok", title: t("Đã chép mã cầu nối Google Colab") }, 2500);
+  };
+
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const config: Record<string, unknown> = { note };
+      if (node.kind === "group") {
+        config.tone = tone;
+      } else if (node.kind === "input") {
+        config.sourceType = sourceType;
+        config.endpoint = endpoint;
+        config.scheduleCron = scheduleCron;
+        config.portalServiceType = portalServiceType;
+        config.defaultBrief = defaultBrief;
+      } else if (node.kind === "output") {
+        config.targetType = targetType;
+        config.localPath = localPath;
+        config.webhookUrl = webhookUrl;
+        config.returnToNodeId = returnToNodeId || null;
+      } else if (node.kind === "asset") {
+        config.assetKind = assetKind;
+        config.slug = slug;
+        config.content = content;
+        config.localPath = localPath;
+      } else if (node.kind === "tool") {
+        config.provider = provider;
+        config.toolMode = toolMode;
+        config.baseUrl = baseUrl;
+        config.model = model;
+        config.aspectRatio = aspectRatio;
+        config.outputDir = outputDir;
+        config.promptPrefix = promptPrefix;
+      }
+      await onSave({
+        title,
+        ...(node.kind === "employee" || node.kind === "group" ? { refId: refId || null } : {}),
+        config,
+      });
+      pushToast({ tone: "ok", title: t("Đã lưu cấu hình nút") }, 2200);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="scroll-area flex min-h-0 flex-1 flex-col gap-3.5 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-semibold text-ink">{t("Thuộc tính nút")}</h3>
+          <p className="font-mono text-[11px] text-ink-3">{node.id}</p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" variant="primary" icon={<Save className="size-3.5" />} loading={busy} onClick={() => void save()}>
+            {t("Lưu")}
+          </Button>
+          <Button size="sm" variant="ghost" icon={<Trash2 className="size-3.5" />} onClick={onDelete}>
+            {t("Gỡ")}
+          </Button>
+        </div>
+      </div>
+
+      <Field label={t("Tên hiển thị trên sơ đồ")} htmlFor="wf-node-title">
+        <TextInput id="wf-node-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+
+      {node.kind === "group" && (
+        <>
+          <Field label={t("Gắn với nhóm thực tế")} htmlFor="wf-node-group">
+            <div className="flex items-center gap-2">
+              <Select
+                id="wf-node-group"
+                value={refId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setRefId(nextId);
+                  const found = groups.find((g) => g.id === nextId);
+                  if (found) setTitle(found.name);
+                }}
+              >
+                <option value="">{t("Chưa gắn nhóm thực tế")}</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} ({g.memberIds.length})
+                  </option>
+                ))}
+              </Select>
+              <Button size="sm" icon={<Plus className="size-3.5" />} onClick={onCreateGroupForNode}>
+                {t("Tạo nhóm")}
+              </Button>
+            </div>
+          </Field>
+
+          <Field label={t("Màu khung nhóm")} htmlFor="wf-node-tone">
+            <Select id="wf-node-tone" value={tone} onChange={(e) => setTone(e.target.value as typeof tone)}>
+              <option value="crimson">{t("Đỏ lễ hội")}</option>
+              <option value="pine">{t("Xanh thông")}</option>
+              <option value="sky">{t("Xanh dương")}</option>
+              <option value="amber">{t("Vàng hổ phách")}</option>
+              <option value="violet">{t("Tím")}</option>
+              <option value="teal">{t("Xanh ngọc")}</option>
+            </Select>
+          </Field>
+
+          {refId && (
+            <Button size="sm" variant="ghost" icon={<MessageSquare className="size-3.5" />} onClick={() => onOpenGroupChat(refId)}>
+              {t("Mở phòng chat của nhóm này")}
+            </Button>
+          )}
+        </>
+      )}
+
+      {node.kind === "employee" && (
+        <>
+          <Field label={t("Gắn với nhân viên AI")} htmlFor="wf-node-emp">
+            <Select
+              id="wf-node-emp"
+              value={refId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setRefId(nextId);
+                const found = employees.find((x) => x.id === nextId);
+                if (found) setTitle(found.name);
+              }}
+            >
+              <option value="">{t("Chưa gắn nhân viên")}</option>
+              {employees.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} (@{e.handle})
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {refId && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="primary" icon={<MessageSquare className="size-3.5" />} onClick={() => onOpenEmployeeChat(refId)}>
+                {t("Chat riêng ngay trên sơ đồ")}
+              </Button>
+              <Button size="sm" variant="ghost" icon={<ExternalLink className="size-3.5" />} onClick={() => navigate(`/employees/${refId}`)}>
+                {t("Mở hồ sơ đầy đủ")}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      {node.kind === "input" && (
+        <>
+          <Field label={t("Loại cổng đầu vào")} htmlFor="wf-in-src">
+            <Select id="wf-in-src" value={sourceType} onChange={(e) => setSourceType(e.target.value as WorkflowInputSource)}>
+              <option value="manual">{t("Nhập tay / gửi yêu cầu trực tiếp")}</option>
+              <option value="portal">{t("Cổng web khách 24/7 (Cloudflare Portal)")}</option>
+              <option value="webhook">{t("Cổng Webhook / HTTP API cục bộ")}</option>
+              <option value="schedule">{t("Kích hoạt định kỳ theo lịch")}</option>
+              <option value="local_watch">{t("Theo dõi thư mục / tệp cục bộ")}</option>
+            </Select>
+          </Field>
+
+          {sourceType === "portal" && (
+            <Field label={t("Loại đơn từ cổng web")} htmlFor="wf-in-portal">
+              <Select id="wf-in-portal" value={portalServiceType} onChange={(e) => setPortalServiceType(e.target.value as typeof portalServiceType)}>
+                <option value="copy">{t("Đơn nội dung / kịch bản")}</option>
+                <option value="renew">{t("Đơn gia hạn / làm tiếp")}</option>
+                <option value="design">{t("Đơn thiết kế / hình ảnh")}</option>
+                <option value="other">{t("Đơn khác")}</option>
+              </Select>
+            </Field>
+          )}
+
+          {(sourceType === "webhook" || sourceType === "local_watch") && (
+            <Field label={sourceType === "webhook" ? t("Đường dẫn Webhook / kênh API") : t("Thư mục theo dõi")} htmlFor="wf-in-ep">
+              <TextInput id="wf-in-ep" value={endpoint} placeholder={sourceType === "webhook" ? "/v1/workflow/intake" : "D:\\..."} onChange={(e) => setEndpoint(e.target.value)} />
+            </Field>
+          )}
+
+          {sourceType === "schedule" && (
+            <Field label={t("Biểu thức lịch (Cron)")} htmlFor="wf-in-cron">
+              <TextInput id="wf-in-cron" value={scheduleCron} placeholder="0 9 * * *" onChange={(e) => setScheduleCron(e.target.value)} />
+            </Field>
+          )}
+
+          <Field label={t("Mẫu yêu cầu mặc định")} htmlFor="wf-in-brief">
+            <TextArea id="wf-in-brief" rows={3} value={defaultBrief} onChange={(e) => setDefaultBrief(e.target.value)} />
+          </Field>
+        </>
+      )}
+
+      {node.kind === "output" && (
+        <>
+          <Field label={t("Đích đầu ra")} htmlFor="wf-out-target">
+            <Select id="wf-out-target" value={targetType} onChange={(e) => setTargetType(e.target.value as WorkflowOutputTarget)}>
+              <option value="review_gate">{t("Cổng duyệt thủ công trước khi đi tiếp")}</option>
+              <option value="upstream">{t("Trả kết quả về nút giao yêu cầu")}</option>
+              <option value="local_dir">{t("Lưu kết quả ra thư mục máy tính")}</option>
+              <option value="portal">{t("Trả kết quả về cổng khách 24/7")}</option>
+              <option value="webhook">{t("Đẩy sang Webhook / công cụ ngoài")}</option>
+            </Select>
+          </Field>
+
+          {targetType === "local_dir" && (
+            <Field label={t("Thư mục lưu thành phẩm")} htmlFor="wf-out-dir">
+              <div className="flex items-center gap-2">
+                <TextInput id="wf-out-dir" value={localPath} onChange={(e) => setLocalPath(e.target.value)} />
+                <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => void pickDirectory()}>
+                  {t("Chọn")}
+                </Button>
+              </div>
+            </Field>
+          )}
+
+          {targetType === "webhook" && (
+            <Field label={t("URL Webhook đích")} htmlFor="wf-out-wh">
+              <TextInput id="wf-out-wh" value={webhookUrl} placeholder="https://..." onChange={(e) => setWebhookUrl(e.target.value)} />
+            </Field>
+          )}
+
+          {targetType === "upstream" && (
+            <Field label={t("Trả về nút nguồn")} htmlFor="wf-out-up">
+              <Select id="wf-out-up" value={returnToNodeId} onChange={(e) => setReturnToNodeId(e.target.value)}>
+                <option value="">{t("Tự động trả về nút phát lệnh")}</option>
+                {graph.nodes
+                  .filter((n) => n.id !== node.id && (n.kind === "employee" || n.kind === "group"))
+                  .map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.title}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+          )}
+        </>
+      )}
+
+      {node.kind === "asset" && (
+        <>
+          <Field label={t("Loại tài sản đội nhóm")} htmlFor="wf-asset-kind">
+            <Select id="wf-asset-kind" value={assetKind} onChange={(e) => setAssetKind(e.target.value as WorkflowAssetKind)}>
+              <option value="skill">{t("Kho Skill (SKILL.md)")}</option>
+              <option value="doc">{t("Tài liệu văn bản / quy chuẩn nhóm")}</option>
+              <option value="prompt_template">{t("Thẻ mẫu lệnh (Prompt Template)")}</option>
+              <option value="local_dir">{t("Thư mục tham khảo trên máy")}</option>
+            </Select>
+          </Field>
+
+          {assetKind === "local_dir" ? (
+            <Field label={t("Đường dẫn thư mục tham khảo")} htmlFor="wf-asset-dir">
+              <div className="flex items-center gap-2">
+                <TextInput id="wf-asset-dir" value={localPath} placeholder="D:\\..." onChange={(e) => setLocalPath(e.target.value)} />
+                <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => void pickDirectory()}>
+                  {t("Chọn")}
+                </Button>
+              </div>
+            </Field>
+          ) : (
+            <>
+              <Field label={t("Mã định danh tệp (slug)")} htmlFor="wf-asset-slug">
+                <TextInput id="wf-asset-slug" value={slug} placeholder="video-script-sop" onChange={(e) => setSlug(e.target.value)} />
+              </Field>
+              <Field label={t("Nội dung Skill / tài liệu / mẫu lệnh")} htmlFor="wf-asset-content">
+                <TextArea id="wf-asset-content" rows={7} className="font-mono text-xs" value={content} onChange={(e) => setContent(e.target.value)} />
+              </Field>
+            </>
+          )}
+
+          {onSyncAsset && (
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<RefreshCw className="size-3.5" />}
+              loading={syncing}
+              onClick={async () => {
+                setSyncing(true);
+                try {
+                  await save();
+                  await onSyncAsset();
+                } finally {
+                  setSyncing(false);
+                }
+              }}
+            >
+              {t("Lưu & Đồng bộ vào tất cả nhóm đã nối")}
+            </Button>
+          )}
+        </>
+      )}
+
+      {node.kind === "tool" && (
+        <>
+          <Field label={t("Nhà cung cấp mô hình / công cụ")} htmlFor="wf-tool-prov">
+            <Select
+              id="wf-tool-prov"
+              value={provider}
+              onChange={(e) => {
+                const next = e.target.value as WorkflowToolProvider;
+                setProvider(next);
+                setBaseUrl(DEFAULT_TOOL_BASE_URL[next]);
+                setModel(DEFAULT_TOOL_MODEL[next]);
+                setToolMode(next === "google_flow" || next === "colab_bridge" ? "video" : next === "ffmpeg_compose" ? "compose" : "image");
+              }}
+            >
+              <option value="arena_ai">{t("Arena AI (Đa mô hình sinh ảnh & văn bản)")}</option>
+              <option value="openai_compat">{t("ChatGPT / OpenAI API (Tương thích OpenAI)")}</option>
+              <option value="google_flow">{t("Google Flow (Tạo video / hoạt hình)")}</option>
+              <option value="colab_bridge">{t("Google Colab GPU (Cầu nối HTTP tự dựng)")}</option>
+              <option value="ffmpeg_compose">{t("FFmpeg cục bộ / Webhook ghép video")}</option>
+            </Select>
+          </Field>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <Field label={t("Chế độ đầu ra")} htmlFor="wf-tool-mode">
+              <Select id="wf-tool-mode" value={toolMode} onChange={(e) => setToolMode(e.target.value as WorkflowToolMode)}>
+                <option value="image">{t("Sinh ảnh")}</option>
+                <option value="text">{t("Văn bản / Kịch bản")}</option>
+                <option value="video">{t("Hoạt hình / Video")}</option>
+                <option value="compose">{t("Ghép thành phẩm")}</option>
+              </Select>
+            </Field>
+            <Field label={t("Tỷ lệ khung hình")} htmlFor="wf-tool-ar">
+              <Select id="wf-tool-ar" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value as typeof aspectRatio)}>
+                <option value="9:16">9:16</option>
+                <option value="16:9">16:9</option>
+                <option value="1:1">1:1</option>
+                <option value="4:5">4:5</option>
+              </Select>
+            </Field>
+          </div>
+
+          <Field label={t("Tên mô hình")} htmlFor="wf-tool-model">
+            <TextInput id="wf-tool-model" value={model} placeholder="gpt-image-1 / flux / wan2.1-i2v" onChange={(e) => setModel(e.target.value)} />
+          </Field>
+
+          <Field
+            label={provider === "colab_bridge" ? t("URL cầu nối Colab (trycloudflare / ngrok)") : t("Địa chỉ API / Endpoint")}
+            htmlFor="wf-tool-url"
+          >
+            <TextInput id="wf-tool-url" value={baseUrl} placeholder="https://..." onChange={(e) => setBaseUrl(e.target.value)} />
+          </Field>
+
+          <Field
+            label={t("Khoá API / Token xác thực (lưu mã hoá trong Vault)")}
+            htmlFor="wf-tool-secret"
+            hint={node.config.hasSecret ? t("Trạng thái: Đã lưu an toàn trong Vault (để trống nếu giữ nguyên).") : t("Khoá không lưu dạng văn bản thô trong cơ sở dữ liệu.")}
+          >
+            <div className="flex items-center gap-1.5">
+              <TextInput
+                id="wf-tool-secret"
+                type="password"
+                value={secretInput}
+                placeholder={node.config.hasSecret ? "••••••••••••" : "sk-... / Bearer token"}
+                onChange={(e) => setSecretInput(e.target.value)}
+              />
+              <Button size="sm" icon={<KeyRound className="size-3.5" />} disabled={!secretInput.trim() || busy} onClick={() => void saveSecret(secretInput)}>
+                {t("Lưu khoá")}
+              </Button>
+              {node.config.hasSecret && (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void saveSecret(null)}>
+                  {t("Xoá")}
+                </Button>
+              )}
+            </div>
+          </Field>
+
+          <Field label={t("Thư mục lưu tệp riêng (tuỳ chọn)")} htmlFor="wf-tool-out">
+            <div className="flex items-center gap-2">
+              <TextInput id="wf-tool-out" value={outputDir} placeholder={t("Mặc định lưu trong thư viện workflow-runs")} onChange={(e) => setOutputDir(e.target.value)} />
+              <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => void pickDirectory("output")}>
+                {t("Chọn")}
+              </Button>
+            </div>
+          </Field>
+
+          <Field label={t("Tiền tố lệnh (Prompt Prefix)")} htmlFor="wf-tool-prefix">
+            <TextArea id="wf-tool-prefix" rows={2} value={promptPrefix} onChange={(e) => setPromptPrefix(e.target.value)} />
+          </Field>
+
+          {provider === "colab_bridge" && (
+            <div className="rounded-lg border border-line bg-ink/4 p-2.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-ink">{t("Mã cầu nối Google Colab (FastAPI 35 dòng)")}</span>
+                <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" icon={<Copy className="size-3" />} onClick={copyColabSnippet}>
+                  {t("Chép mã Colab")}
+                </Button>
+              </div>
+              <pre className="max-h-28 overflow-auto font-mono text-[10px] leading-relaxed text-ink-2">{COLAB_BRIDGE_SNIPPET.slice(0, 480)}…</pre>
+            </div>
+          )}
+
+          {(provider === "arena_ai" || provider === "google_flow") && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<ExternalLink className="size-3.5" />}
+              onClick={() =>
+                void call("app.openUrl", { url: provider === "arena_ai" ? "https://arena.ai/" : "https://labs.google/fx/tools/flow" }, { quiet: true })
+              }
+            >
+              {provider === "arena_ai" ? t("Mở trang web Arena AI") : t("Mở trang web Google Flow")}
+            </Button>
+          )}
+        </>
+      )}
+
+      <Field label={t("Ghi chú hiển thị trên thẻ")} htmlFor="wf-node-note">
+        <TextArea id="wf-node-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+    </div>
+  );
+}
+
+function EdgeInspector({
+  graph,
+  edge,
+  onSave,
+  onDelete,
+}: {
+  graph: WorkflowGraph;
+  edge: WorkflowEdge;
+  onSave: (patch: Record<string, unknown>) => Promise<void>;
+  onDelete: () => void;
+}) {
+  const [label, setLabel] = useState(edge.label);
+  const [kind, setKind] = useState<WorkflowEdgeKind>(edge.kind);
+  const [triggerMode, setTriggerMode] = useState<WorkflowTriggerMode>(edge.triggerMode);
+  const [conditionKeyword, setConditionKeyword] = useState(edge.conditionKeyword);
+  const [promptTemplate, setPromptTemplate] = useState(edge.promptTemplate);
+  const [maxLoops, setMaxLoops] = useState(edge.maxLoops);
+  const [cooldownSec, setCooldownSec] = useState(edge.cooldownSec);
+  const [enabled, setEnabled] = useState(edge.enabled);
+  const [busy, setBusy] = useState(false);
+
+  const fromNode = graph.nodes.find((n) => n.id === edge.fromNodeId);
+  const toNode = graph.nodes.find((n) => n.id === edge.toNodeId);
+
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onSave({ label, kind, triggerMode, conditionKeyword, promptTemplate, maxLoops, cooldownSec, enabled });
+      pushToast({ tone: "ok", title: t("Đã lưu luật dây nối") }, 2200);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="scroll-area flex min-h-0 flex-1 flex-col gap-3.5 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+            <GitBranch className="size-4 text-accent-ink" />
+            <span>{t("Cấu hình dây nối")}</span>
+          </h3>
+          <p className="truncate text-xs text-ink-2">
+            {fromNode?.title ?? edge.fromNodeId} → {toNode?.title ?? edge.toNodeId}
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" variant="primary" icon={<Save className="size-3.5" />} loading={busy} onClick={() => void save()}>
+            {t("Lưu")}
+          </Button>
+          <Button size="sm" variant="ghost" icon={<Trash2 className="size-3.5" />} onClick={onDelete}>
+            {t("Xoá")}
+          </Button>
+        </div>
+      </div>
+
+      <Field label={t("Nhãn tuyến (ví dụ: Tuyến làm tiếp phần sau)")} htmlFor="wf-edge-lbl">
+        <TextInput id="wf-edge-lbl" value={label} onChange={(e) => setLabel(e.target.value)} />
+      </Field>
+
+      {edge.kind !== "asset" && (
+        <>
+          <Field label={t("Chế độ chuyển tiếp")}>
+            <Segmented<WorkflowTriggerMode>
+              label={t("Chế độ chuyển tiếp")}
+              size="sm"
+              value={triggerMode}
+              onChange={setTriggerMode}
+              options={[
+                { value: "approval", label: t("Duyệt tay") },
+                { value: "manual", label: t("Thủ công") },
+                { value: "auto", label: t("Tự động") },
+              ]}
+            />
+          </Field>
+
+          <Field label={t("Kiểu dây")}>
+            <Segmented<"flow" | "feedback">
+              label={t("Kiểu dây")}
+              size="sm"
+              value={kind === "feedback" ? "feedback" : "flow"}
+              onChange={setKind}
+              options={[
+                { value: "flow", label: t("Luồng xuôi") },
+                { value: "feedback", label: t("Vòng phản hồi / làm tiếp") },
+              ]}
+            />
+          </Field>
+
+          <Field label={t("Từ khoá điều kiện (tuỳ chọn)")} htmlFor="wf-edge-kw" hint={t("Chỉ kích hoạt dây này khi kết quả có chứa từ khoá (để trống = luôn khớp).")}>
+            <TextInput id="wf-edge-kw" value={conditionKeyword} placeholder="续贴 / viral" onChange={(e) => setConditionKeyword(e.target.value)} />
+          </Field>
+
+          <Field label={t("Mẫu gói lệnh gửi sang nút đích")} htmlFor="wf-edge-tpl" hint={t("Dùng {{input}} để chèn kết quả từ nút nguồn.")}>
+            <TextArea id="wf-edge-tpl" rows={3} value={promptTemplate} placeholder="{{input}}" onChange={(e) => setPromptTemplate(e.target.value)} />
+          </Field>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("Giới hạn vòng lặp tối đa")}>
+              <Stepper value={maxLoops} onChange={setMaxLoops} min={WORKFLOW_MAX_LOOPS_MIN} max={WORKFLOW_MAX_LOOPS_MAX} label={t("Vòng lặp tối đa")} />
+            </Field>
+            <Field label={t("Thời gian nghỉ (giây)")} htmlFor="wf-edge-cd">
+              <TextInput
+                id="wf-edge-cd"
+                type="number"
+                min={0}
+                max={86400}
+                value={String(cooldownSec)}
+                onChange={(e) => setCooldownSec(Math.max(0, Math.min(86400, Number(e.target.value) || 0)))}
+              />
+            </Field>
+          </div>
+        </>
+      )}
+
+      <label className="flex items-center gap-2 text-xs font-medium text-ink">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
+        <span>{t("Bật dây nối này")}</span>
+      </label>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- In-Canvas Direct 1-on-1 Employee Chat Pane
+
+export function EmployeeDirectChatPane({
+  employee,
+  employees,
+  onSelectEmployee,
+}: {
+  employee: EmployeeView | null;
+  employees: EmployeeView[];
+  onSelectEmployee: (empId: string) => void;
+}) {
+  const empId = employee?.id ?? "";
+  const list = useTaskList({ employee: empId }, { key: `direct:${empId}`, limit: 20, enabled: !!empId });
+  const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [newMode, setNewMode] = useState(false);
+  const [text, setText] = useState("");
+  const [autonomous, setAutonomous] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setSelectedCode(null);
+    setNewMode(false);
+    setText("");
+  }, [empId]);
+
+  const activeCode = useMemo(() => {
+    if (newMode) return null;
+    if (selectedCode && list.items.some((x) => x.code === selectedCode)) return selectedCode;
+    return list.items[0]?.code ?? null;
+  }, [newMode, selectedCode, list.items]);
+
+  const { detail, loading: loadingDetail } = useTaskDetail(activeCode);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [detail?.turns.length]);
+
+  const send = async () => {
+    if (!employee || !text.trim() || busy) return;
+    setBusy(true);
+    try {
+      const msg = text.trim();
+      if (activeCode && detail?.task && (detail.task.state === "done" || detail.task.state === "failed" || detail.task.state === "cancelled")) {
+        await call("task.reply", { code: activeCode, message: msg }, { quiet: true });
+      } else if (activeCode && detail?.task) {
+        await call("task.reply", { code: activeCode, message: msg }, { quiet: true });
+      } else {
+        const created = await call<Task>(
+          "task.assign",
+          {
+            employee: employee.id,
+            prompt: msg,
+            autonomous,
+            clientRequestId: `wf_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+          },
+          { quiet: true },
+        );
+        setNewMode(false);
+        setSelectedCode(created.code);
+      }
+      setText("");
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!employee) {
+    return (
+      <Empty
+        icon={<MessageSquare className="size-6" />}
+        title={t("Chọn một nhân viên AI để chat trực tiếp")}
+        body={t("Chuột phải hoặc nhấp đúp vào thẻ nhân viên trên sơ đồ để trao đổi riêng ngay tại đây.")}
+      />
+    );
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Header: switch employee + switch conversation / new thread */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3.5 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <EmployeeAvatar avatar={employee.avatar} size={26} />
+          <Select
+            aria-label={t("Chọn nhân viên")}
+            value={employee.id}
+            onChange={(e) => onSelectEmployee(e.target.value)}
+            className="h-8 w-auto max-w-[165px] text-xs font-semibold"
+          >
+            {employees.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name} (@{e.handle})
+              </option>
+            ))}
+          </Select>
+          {detail?.task && (
+            <Pill tone={TASK_TONE[detail.task.state]} className="h-5 px-2 text-[10px]">
+              {taskLabel(detail.task.state)}
+            </Pill>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {list.items.length > 0 && (
+            <Select
+              aria-label={t("Chọn luồng hội thoại")}
+              value={activeCode ?? "__new__"}
+              onChange={(e) => {
+                if (e.target.value === "__new__") {
+                  setNewMode(true);
+                  setSelectedCode(null);
+                } else {
+                  setNewMode(false);
+                  setSelectedCode(e.target.value);
+                }
+              }}
+              className="h-8 w-auto max-w-[170px] text-xs"
+            >
+              <option value="__new__">+ {t("Hội thoại mới")}</option>
+              {list.items.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.code}: {item.title}
+                </option>
+              ))}
+            </Select>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            icon={<Plus className="size-3.5" />}
+            onClick={() => {
+              setNewMode(true);
+              setSelectedCode(null);
+            }}
+          >
+            {t("Mới")}
+          </Button>
+        </div>
+      </div>
+
+      {/* Messages */}
+      <div className="scroll-area flex min-h-0 flex-1 flex-col gap-3 p-3.5">
+        {!employee.accountId && (
+          <Band tone="attention">{t("Nhân viên này chưa gắn tài khoản Muse — hãy gắn tài khoản để gửi tin.")}</Band>
+        )}
+        {newMode || (!activeCode && !list.loading) ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
+            <EmployeeAvatar avatar={employee.avatar} size={42} />
+            <div className="text-sm font-semibold text-ink">{employee.name}</div>
+            <p className="max-w-xs text-xs text-ink-2">
+              {employee.description || t("Gửi tin nhắn hoặc giao yêu cầu trực tiếp cho nhân viên này ngay bên cạnh sơ đồ.")}
+            </p>
+          </div>
+        ) : loadingDetail && !detail ? (
+          <div className="flex flex-1 items-center justify-center">
+            <Spinner label={t("Đang tải")} />
+          </div>
+        ) : detail ? (
+          <>
+            {detail.turns.map((turn) => (
+              <div key={turn.no} className="flex flex-col gap-2">
+                <div className="ml-6 self-end rounded-2xl rounded-tr-sm bg-accent/14 px-3 py-2 text-xs leading-relaxed text-ink">
+                  <div className="mb-0.5 text-[10px] font-medium text-accent-ink">
+                    {turn.origin === "autonomous" ? t("Tự quyết · lượt {no}", { no: turn.no }) : t("Bạn")}
+                  </div>
+                  <div className="whitespace-pre-wrap break-words">{turn.message}</div>
+                </div>
+                {turn.answer ? (
+                  <div className="mr-4 rounded-2xl rounded-tl-sm border border-line bg-surface px-3 py-2.5 text-xs text-ink">
+                    <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold text-ink-2">
+                      <EmployeeAvatar avatar={employee.avatar} size={16} />
+                      <span>{employee.name}</span>
+                    </div>
+                    <AnswerBody text={turn.answer.text} clamp={false} />
+                  </div>
+                ) : turn.error ? (
+                  <Band tone="danger">{t(turn.error)}</Band>
+                ) : (
+                  <div className="mr-4 flex items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2 text-xs text-ink-2">
+                    <Spinner />
+                    <span>{t("Đang xử lý…")}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+            <div ref={bottomRef} />
+          </>
+        ) : null}
+      </div>
+
+      {/* Composer */}
+      <div className="border-t border-line bg-surface/75 p-3">
+        {!activeCode && (
+          <label className="mb-2 flex items-center gap-2 text-[11px] text-ink-2">
+            <input type="checkbox" checked={autonomous} onChange={(e) => setAutonomous(e.target.checked)} className="size-3.5 accent-[var(--color-accent)]" />
+            <span>{t("Tự quyết trong phạm vi việc này (tối đa 6 lượt)")}</span>
+          </label>
+        )}
+        <div className="flex items-end gap-2">
+          <TextArea
+            rows={2}
+            value={text}
+            placeholder={
+              activeCode
+                ? t("Nhắn tiếp trong luồng {code}… (Ctrl+Enter để gửi)", { code: activeCode })
+                : t("Giao yêu cầu hoặc trò chuyện với {name}… (Ctrl+Enter để gửi)", { name: employee.name })
+            }
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            className="text-sm"
+          />
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Send className="size-3.5" />}
+            loading={busy}
+            disabled={!text.trim() || !employee.accountId}
+            onClick={() => void send()}
+          >
+            {t("Gửi")}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Pack Selected Employee Nodes into a Group Dialog
+
+export function PackNodesToGroupDialog({
+  open,
+  selectedNodes,
+  employees,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  selectedNodes: WorkflowNode[];
+  employees: EmployeeView[];
+  onConfirm: (input: { name: string; description: string; leaderEmployeeId: string | null }) => Promise<void>;
+  onClose: () => void;
+}) {
+  const empMap = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
+  const selectedEmps = useMemo(
+    () => selectedNodes.map((n) => (n.refId ? empMap.get(n.refId) : undefined)).filter((e): e is EmployeeView => !!e),
+    [selectedNodes, empMap],
+  );
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [leaderId, setLeaderId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    setDescription("");
+    setLeaderId(selectedEmps[0]?.id ?? "");
+    setBusy(false);
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const submit = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onConfirm({ name: name.trim(), description: description.trim(), leaderEmployeeId: leaderId || null });
+      onClose();
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={busy ? () => undefined : onClose}
+      dismissable={!busy}
+      title={t("Đóng gói nhân viên thành nhóm mới")}
+      width={500}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            {t("Huỷ")}
+          </Button>
+          <Button variant="primary" icon={<Boxes className="size-4" />} loading={busy} disabled={!name.trim()} onClick={() => void submit()}>
+            {t("Tạo nhóm trên sơ đồ")}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-wrap gap-1.5">
+          {selectedEmps.map((emp) => (
+            <span key={emp.id} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink">
+              <EmployeeAvatar avatar={emp.avatar} size={18} />
+              <span>{emp.name}</span>
+              {leaderId === emp.id && <Crown className="size-3 text-amber-600" />}
+            </span>
+          ))}
+        </div>
+        <Field label={t("Tên nhóm")} htmlFor="pack-grp-name">
+          <TextInput id="pack-grp-name" value={name} placeholder={t("Ví dụ: Nhóm Sản Xuất Video")} onChange={(e) => setName(e.target.value)} autoFocus />
+        </Field>
+        <Field label={t("Chức năng / mục tiêu của nhóm (tuỳ chọn)")} htmlFor="pack-grp-desc">
+          <TextArea id="pack-grp-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        {selectedEmps.length > 0 && (
+          <Field label={t("Chọn trưởng nhóm phụ trách chia việc")} htmlFor="pack-grp-leader">
+            <Select id="pack-grp-leader" value={leaderId} onChange={(e) => setLeaderId(e.target.value)}>
+              {selectedEmps.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} (@{e.handle})
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {error && <Band tone="danger">{error}</Band>}
+      </div>
+    </Dialog>
+  );
+}

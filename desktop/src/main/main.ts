@@ -37,13 +37,16 @@ import { TaskService } from "./employee/tasks";
 import { staffHooks, taskHost, type Staff } from "./employee/wire";
 import { PortalService } from "./portal/service";
 import { PortalStore } from "./portal/store";
+import { WorkflowEngine } from "./workflow/engine";
+import { WorkflowService } from "./workflow/service";
+import { WorkflowStore } from "./workflow/store";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
 import { MediaStore } from "./media";
 import { isInside, makePaths, type AppPaths } from "./paths";
 import { ProbeWindow } from "./probe";
 import { prewarmFiles } from "./prewarm";
-import { handleProtocols, registerSchemes } from "./protocols";
+import { handleProtocols, localMediaUrl, registerSchemes } from "./protocols";
 import { defaultSettings, Repo } from "./repo";
 import { Services } from "./services";
 import { Vault } from "./vault";
@@ -580,6 +583,28 @@ async function boot(): Promise<void> {
     log: (l, s, m, d) => logger.log(l, s, m, d),
     fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
   });
+  const workflowStore = new WorkflowStore(repo);
+  const workflow = new WorkflowService(
+    workflowStore,
+    employeeStore,
+    employees,
+    groups,
+    {
+      now: () => Date.now(),
+      emit,
+      log: (l, s, m, d) => logger.log(l, s, m, d),
+    },
+    vault,
+  );
+  const workflowEngine = new WorkflowEngine(workflowStore, workflow, employeeStore, tasks, groups, vault, {
+    now: () => Date.now(),
+    emit,
+    notify: (n) => notify(n),
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+    fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
+    outputRoot: () => coord.settings().libraryDir,
+    makePreviewUrl: (filePath) => localMediaUrl(filePath),
+  });
   // Test mode only: capabilities "verified" from the first tick, so a restart E2E does not race `__test.setVerified` (B37).
   if (TEST && process.env.NEW_MUSE_TEST_VERIFIED) {
     coord.testSetVerified(Object.fromEntries(process.env.NEW_MUSE_TEST_VERIFIED.split(",").map((k) => [k.trim(), true])) as Partial<Record<CapabilityKey, boolean>>);
@@ -861,6 +886,7 @@ async function boot(): Promise<void> {
     quitting = true;
     logger.log("info", "app", "quit", { inFlight: coord.inFlightCount() });
     updater.stop();
+    workflowEngine.stop();
     portal.stop();
     tasks.stop();
     employees.stop();
@@ -1051,6 +1077,8 @@ async function boot(): Promise<void> {
     updater,
     staff,
     portal,
+    workflow,
+    workflowEngine,
   });
 
   // Windows without a working COM activator relaunches the exe with the toast's launch argument; the

@@ -19,6 +19,9 @@ import { StaffIpc } from "./employee/ipc";
 import type { Staff } from "./employee/wire";
 import { PortalIpc } from "./portal/ipc";
 import type { PortalService } from "./portal/service";
+import { WorkflowIpc } from "./workflow/ipc";
+import type { WorkflowEngine } from "./workflow/engine";
+import type { WorkflowService } from "./workflow/service";
 
 // Command dispatcher: schema-validated input → coordinator/services (AC-SEC-02). Unknown commands are rejected.
 
@@ -83,13 +86,19 @@ export class IpcDispatcher {
       staff?: Staff | null;
       /** Build 5.2 — Cloudflare Client Portal integration. */
       portal?: PortalService | null;
+      /** Build 6.0 — Fusion-style node-graph workflow canvas. */
+      workflow?: WorkflowService | null;
+      /** Build 6.2 — Live workflow runner, approvals & rework loops. */
+      workflowEngine?: WorkflowEngine | null;
     },
   ) {
     this.staffIpc = opts.staff ? new StaffIpc(opts.staff, sh) : null;
     this.portalIpc = new PortalIpc(opts.portal);
+    this.workflowIpc = new WorkflowIpc(opts.workflow, opts.workflowEngine, sh);
   }
   private readonly staffIpc: StaffIpc | null;
   private readonly portalIpc: PortalIpc;
+  private readonly workflowIpc: WorkflowIpc;
   /** `__test.ipc`: per command, how many more calls answer late or with an error, and how often it was called. */
   private readonly testIpc = new Map<string, { left: number; delayMs: number; fail: string | null; hits: number }>();
 
@@ -162,6 +171,9 @@ export class IpcDispatcher {
     if (PortalIpc.handles(name)) {
       return this.portalIpc.run(name, a);
     }
+    if (WorkflowIpc.handles(name)) {
+      return this.workflowIpc.run(name, a);
+    }
     switch (name) {
       case "app.snapshot":
         return {
@@ -174,6 +186,7 @@ export class IpcDispatcher {
           groupSessions: this.opts.staff?.groups?.listSessions() ?? [],
           portalConfig: this.opts.portal?.getConfig(),
           portalOrders: this.opts.portal?.listOrders() ?? [],
+          workflowGraph: this.opts.workflow?.getGraph(),
         };
       case "app.ping":
         return { t: Date.now() };

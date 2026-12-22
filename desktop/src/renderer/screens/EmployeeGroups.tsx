@@ -1,4 +1,4 @@
-import { AtSign, BookOpen, Check, Crown, GitBranch, List, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Trash2, Users } from "lucide-react";
+import { AtSign, BookOpen, Check, Crown, GitBranch, List, MessageSquare, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Settings2, Trash2, Users, Workflow } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clampGroupRounds,
@@ -21,17 +21,23 @@ import type { EmployeeView } from "@shared/employee/types";
 import type { StatusTone } from "@shared/accountMachine";
 import { formatNumber } from "@shared/format";
 import { t } from "@shared/i18n";
+import { DEFAULT_WORKFLOW_GRAPH_ID, type WorkflowAssetSyncResult, type WorkflowNode, type WorkflowNodeKind, type WorkflowPoint, type WorkflowPortSide, type WorkflowStepState } from "@shared/workflow";
 import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBits";
 import { GroupMindMap } from "../components/GroupMindMap";
+import { WorkflowCanvas } from "../components/WorkflowCanvas";
+import { EmployeeDirectChatPane, PackNodesToGroupDialog, WorkflowInspectorPane } from "../components/WorkflowPanels";
+import { WorkflowRunPanel } from "../components/WorkflowRunPanel";
 import { Confirm, Dialog } from "../components/Overlay";
 import { Button, Empty, Field, IconButton, Pill, Segmented, Spinner, Stepper, TextInput } from "../components/ui";
 import { call } from "../lib/api";
 import { formatAgo, useEmployees, useGroups, useGroupSessionDetail, useGroupSessions } from "../lib/employees";
 import { useNow } from "../lib/hooks";
 import { usePortalConfig, usePortalOrders } from "../lib/portal";
+import { useWorkflowGraph, useWorkflowRuns } from "../lib/workflow";
 import { navigate } from "../lib/router";
 import { pushToast } from "../lib/store";
 import { cx } from "../lib/ui";
+import { CreateEmployeeDialog } from "./EmployeeDialogs";
 
 const SESSION_TONE: Record<GroupSessionState, StatusTone> = {
   idle: "neutral",
@@ -57,19 +63,34 @@ const MODE_LABEL: Record<GroupMode, string> = {
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function EmployeeGroups() {
+export function EmployeeGroups({
+  compactHeader = false,
+  headerExtra,
+}: {
+  compactHeader?: boolean;
+  headerExtra?: React.ReactNode;
+} = {}) {
   const employees = useEmployees();
   const groups = useGroups();
   const sessions = useGroupSessions();
   const portalCfg = usePortalConfig();
   const portalOrders = usePortalOrders();
+  const workflowGraph = useWorkflowGraph();
   const now = useNow(30_000);
 
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
-  const [viewLayout, setViewLayout] = useState<"split" | "map" | "list">("split");
-  const [viewPane, setViewPane] = useState<"chat" | "knowledge">("chat");
+  const [selectedDirectEmpId, setSelectedDirectEmpId] = useState<string | null>(null);
+  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [viewLayout, setViewLayout] = useState<"fusion" | "fusion_full" | "split" | "list">("fusion");
+  const [viewPane, setViewPane] = useState<"chat" | "direct" | "inspector" | "runs" | "knowledge">("chat");
+  const [runEntryNodeId, setRunEntryNodeId] = useState<string | null>(null);
   const [editGroup, setEditGroup] = useState<Group | "new" | null>(null);
+  const [pendingGroupCanvasPos, setPendingGroupCanvasPos] = useState<WorkflowPoint | null>(null);
+  const [pendingGroupBindNodeId, setPendingGroupBindNodeId] = useState<string | null>(null);
+  const [createEmpAt, setCreateEmpAt] = useState<WorkflowPoint | null>(null);
+  const [packNodeIds, setPackNodeIds] = useState<string[] | null>(null);
   const [quickMembersGroup, setQuickMembersGroup] = useState<Group | null>(null);
   const [deleteGroup, setDeleteGroup] = useState<Group | null>(null);
   const [newSession, setNewSession] = useState<{ scope: GroupScope; mode: GroupMode; groupId: string | null; groupIds?: string[] } | null>(null);
@@ -78,6 +99,19 @@ export function EmployeeGroups() {
   const [busy, setBusy] = useState(false);
 
   const activeGroup = useMemo(() => groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null, [groups, selectedGroupId]);
+  const directEmp = useMemo(() => employees.find((e) => e.id === selectedDirectEmpId) ?? employees[0] ?? null, [employees, selectedDirectEmpId]);
+  const inspectedNode = useMemo(
+    () => (selectedNodeIds.length === 1 ? (workflowGraph?.nodes.find((n) => n.id === selectedNodeIds[0]) ?? null) : null),
+    [workflowGraph, selectedNodeIds],
+  );
+  const inspectedEdge = useMemo(
+    () => (selectedEdgeId ? (workflowGraph?.edges.find((e) => e.id === selectedEdgeId) ?? null) : null),
+    [workflowGraph, selectedEdgeId],
+  );
+  const packNodes = useMemo(
+    () => (packNodeIds && workflowGraph ? workflowGraph.nodes.filter((n) => packNodeIds.includes(n.id)) : []),
+    [packNodeIds, workflowGraph],
+  );
 
   const filteredSessions = useMemo(() => {
     if (!selectedGroupId) return sessions;
@@ -172,7 +206,7 @@ export function EmployeeGroups() {
     const ids = targetIds.filter((id) => groups.some((g) => g.id === id));
     if (ids.length === 0) return;
     setSelectedGroupId(ids[0]!);
-    if (viewLayout === "map") setViewLayout("split");
+    if (viewLayout === "fusion_full") setViewLayout("fusion");
     if (mode === "chat" && ids.length === 1) {
       const existing = sessions.find((s) => s.mode === "chat" && s.scope === "group" && s.primaryGroupId === ids[0]);
       if (existing) {
@@ -189,26 +223,149 @@ export function EmployeeGroups() {
     });
   };
 
-  if (employees.length === 0) {
-    return (
-      <div className="min-h-0 flex-1">
-        <Empty
-          icon={<Users className="size-6" />}
-          title={t("Cần có nhân viên trước khi lập nhóm")}
-          body={t("Hãy tạo ít nhất một nhân viên ở tab Đội, sau đó quay lại đây để chia nhóm, chọn trưởng nhóm và tổ chức học tập hoặc làm việc cùng nhau.")}
-          action={
-            <Button variant="primary" onClick={() => navigate("/employees")}>
-              {t("Về danh sách nhân viên")}
-            </Button>
-          }
-        />
-      </div>
+  const wfGraphId = workflowGraph?.id ?? DEFAULT_WORKFLOW_GRAPH_ID;
+  const wfRuns = useWorkflowRuns(wfGraphId);
+  const nodeRunStatus = useMemo(() => {
+    const m = new Map<string, WorkflowStepState>();
+    for (const s of wfRuns.detail?.steps ?? []) m.set(s.nodeId, s.state);
+    return m;
+  }, [wfRuns.detail]);
+
+  const wfTogglePaused = async (paused: boolean) => {
+    try {
+      await call("workflow.updateGraph", { graphId: wfGraphId, paused }, { quiet: true });
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const wfMoveNodes = async (moves: { id: string; x: number; y: number }[]) => {
+    try {
+      await call("workflow.moveNodes", { graphId: wfGraphId, moves }, { quiet: true });
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const wfDeleteNodes = async (ids: string[]) => {
+    try {
+      await call("workflow.deleteNodes", { graphId: wfGraphId, ids }, { quiet: true });
+      setSelectedNodeIds((prev) => prev.filter((id) => !ids.includes(id)));
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const wfCreateNode = async (spec: {
+    kind: WorkflowNodeKind;
+    title?: string;
+    refId?: string | null;
+    x: number;
+    y: number;
+    config?: Record<string, unknown>;
+  }) => {
+    try {
+      const res = await call<{ node: WorkflowNode }>("workflow.createNode", { graphId: wfGraphId, ...spec }, { quiet: true });
+      setSelectedNodeIds([res.node.id]);
+      setSelectedEdgeId(null);
+      if (spec.kind !== "employee" && spec.kind !== "group") {
+        if (viewLayout === "fusion_full") setViewLayout("fusion");
+        setViewPane("inspector");
+      }
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const wfSaveNode = async (id: string, patch: Record<string, unknown>) => {
+    await call("workflow.updateNode", { id, ...patch }, { quiet: true });
+  };
+
+  const wfCreateEdge = async (spec: { fromNodeId: string; fromPort: WorkflowPortSide; toNodeId: string; toPort: WorkflowPortSide }) => {
+    try {
+      const res = await call<{ edge: { id: string; kind: string } }>("workflow.createEdge", { graphId: wfGraphId, ...spec }, { quiet: true });
+      setSelectedEdgeId(res.edge.id);
+      setSelectedNodeIds([]);
+      if (viewLayout === "fusion_full") setViewLayout("fusion");
+      setViewPane("inspector");
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const wfSaveEdge = async (id: string, patch: Record<string, unknown>) => {
+    await call("workflow.updateEdge", { id, ...patch }, { quiet: true });
+  };
+
+  const wfDeleteEdge = async (edgeId: string) => {
+    try {
+      await call("workflow.deleteEdge", { id: edgeId }, { quiet: true });
+      if (selectedEdgeId === edgeId) setSelectedEdgeId(null);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const wfApplyPreset = async (preset: "sync_team" | "video_loop" | "studio_pipeline") => {
+    try {
+      await call("workflow.applyPreset", { graphId: wfGraphId, preset }, { quiet: true });
+      pushToast(
+        {
+          tone: "ok",
+          title:
+            preset === "studio_pipeline"
+              ? t("Đã chèn mẫu dây chuyền xưởng phim AI + cổng duyệt sửa lỗi")
+              : preset === "video_loop"
+                ? t("Đã chèn mẫu vòng lặp đội ngũ Video lên sơ đồ")
+                : t("Đã đồng bộ nhóm & nhân viên lên sơ đồ"),
+        },
+        3000,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const wfSyncAsset = async (nodeId: string) => {
+    try {
+      const r = await call<WorkflowAssetSyncResult>("workflow.syncAsset", { nodeId }, { quiet: true });
+      pushToast(
+        {
+          tone: r.failedEmployees.length > 0 ? "attention" : "ok",
+          title: t("Đã đồng bộ {name} tới {n} nhân viên ({path})", {
+            name: r.assetTitle,
+            n: formatNumber(r.syncedEmployees.length),
+            path: r.targetPath,
+          }),
+        },
+        4500,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const wfPackSelectedGroup = async (input: { name: string; description: string; leaderEmployeeId: string | null }) => {
+    if (!packNodeIds || packNodeIds.length === 0) return;
+    const res = await call<{ groupNode: WorkflowNode; groupId: string }>(
+      "workflow.groupNodes",
+      { graphId: wfGraphId, nodeIds: packNodeIds, ...input },
+      { quiet: true },
     );
-  }
+    setSelectedGroupId(res.groupId);
+    setSelectedNodeIds([res.groupNode.id]);
+    pushToast({ tone: "ok", title: t("Đã đóng gói thành nhóm {name}", { name: input.name }) }, 3000);
+  };
+
+  const openDirectChatForEmp = (employeeId: string) => {
+    setSelectedDirectEmpId(employeeId);
+    if (viewLayout === "fusion_full") setViewLayout("fusion");
+    setViewPane("direct");
+  };
 
   return (
-    <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 pb-5">
-      {/* Top Workspace Toolbar: Quick actions + Mind-Map / Split / List switcher */}
+    <div className={cx("flex min-h-0 flex-1 flex-col gap-2.5", compactHeader ? "pb-3" : "mt-4 pb-5")}>
+      {/* Top Workspace Toolbar: Quick actions + Fusion / Full / Tree / List switcher + Mind-Map Settings menu */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" size="sm" icon={<Plus className="size-4" />} onClick={() => setEditGroup("new")}>
@@ -246,23 +403,102 @@ export function EmployeeGroups() {
           )}
         </div>
 
-        <Segmented<"split" | "map" | "list">
-          label={t("Chế độ hiển thị")}
-          size="sm"
-          value={viewLayout}
-          onChange={setViewLayout}
-          options={[
-            { value: "split", label: t("Sơ đồ + Chat"), icon: <GitBranch className="size-3.5" aria-hidden /> },
-            { value: "map", label: t("Chỉ sơ đồ"), icon: <Users className="size-3.5" aria-hidden /> },
-            { value: "list", label: t("Danh sách"), icon: <List className="size-3.5" aria-hidden /> },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented<"fusion" | "fusion_full" | "split" | "list">
+            label={t("Chế độ hiển thị")}
+            size="sm"
+            value={viewLayout}
+            onChange={setViewLayout}
+            options={[
+              { value: "fusion", label: t("Sơ đồ nút"), icon: <Workflow className="size-3.5" aria-hidden /> },
+              { value: "fusion_full", label: t("Toàn màn sơ đồ"), icon: <Users className="size-3.5" aria-hidden /> },
+              { value: "split", label: t("Cây nhánh"), icon: <GitBranch className="size-3.5" aria-hidden /> },
+              { value: "list", label: t("Danh sách"), icon: <List className="size-3.5" aria-hidden /> },
+            ]}
+          />
+          {headerExtra}
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-        {/* Left side: Either Mind-Map canvas (split / map) OR traditional sidebar list */}
-        {viewLayout !== "list" ? (
-          <div className={cx("flex min-h-[340px] flex-col", viewLayout === "map" ? "min-w-0 flex-1" : "min-w-0 flex-[1.15]")}>
+        {/* Left side: Fusion Node Canvas OR classic Tree Mind-Map OR traditional sidebar list */}
+        {viewLayout === "fusion" || viewLayout === "fusion_full" ? (
+          <div className={cx("flex min-h-[380px] flex-col", viewLayout === "fusion_full" ? "min-w-0 flex-1" : "min-w-0 flex-[1.25]")}>
+            {workflowGraph ? (
+              <WorkflowCanvas
+                graph={workflowGraph}
+                groups={groups}
+                employees={employees}
+                sessions={sessions}
+                portalOrders={portalOrders}
+                selectedNodeIds={selectedNodeIds}
+                selectedEdgeId={selectedEdgeId}
+                onSelectNodes={(ids) => {
+                  setSelectedNodeIds(ids);
+                  if (ids.length === 1) {
+                    const n = workflowGraph.nodes.find((x) => x.id === ids[0]);
+                    if (n?.kind === "group" && n.refId) setSelectedGroupId(n.refId);
+                    else if (n?.kind === "employee" && n.refId) setSelectedDirectEmpId(n.refId);
+                  }
+                }}
+                onSelectEdge={(eid) => setSelectedEdgeId(eid)}
+                onInspectNode={(nid) => {
+                  setSelectedNodeIds([nid]);
+                  setSelectedEdgeId(null);
+                  if (viewLayout === "fusion_full") setViewLayout("fusion");
+                  setViewPane("inspector");
+                }}
+                onInspectEdge={(eid) => {
+                  setSelectedEdgeId(eid);
+                  setSelectedNodeIds([]);
+                  if (viewLayout === "fusion_full") setViewLayout("fusion");
+                  setViewPane("inspector");
+                }}
+                onTogglePaused={(paused) => void wfTogglePaused(paused)}
+                onMoveNodes={(moves) => void wfMoveNodes(moves)}
+                onDeleteNodes={(ids) => void wfDeleteNodes(ids)}
+                onCreateNode={(spec) => void wfCreateNode(spec)}
+                onCreateEmployeeAt={(pos) => setCreateEmpAt(pos)}
+                onCreateGroupAt={(pos) => {
+                  setPendingGroupCanvasPos(pos);
+                  setPendingGroupBindNodeId(null);
+                  setEditGroup("new");
+                }}
+                onGroupSelectedEmployees={(ids) => setPackNodeIds(ids)}
+                onCreateEdge={(spec) => void wfCreateEdge(spec)}
+                onDeleteEdge={(eid) => void wfDeleteEdge(eid)}
+                onOpenGroupChat={(gid, mode) => openChatForGroups([gid], mode)}
+                onOpenGroupKnowledge={(gid) => {
+                  setSelectedGroupId(gid);
+                  if (viewLayout === "fusion_full") setViewLayout("fusion");
+                  setViewPane("knowledge");
+                }}
+                onQuickAddGroupMembers={(g) => setQuickMembersGroup(g)}
+                onSetGroupLeader={(g, empId) => void setGroupLeaderNow(g, empId)}
+                onOpenEmployeeChat={openDirectChatForEmp}
+                onOpenEmployeeProfile={(empId) => navigate(`/employees/${empId}`)}
+                onApplyPreset={(preset) => void wfApplyPreset(preset)}
+                onSyncAsset={(nid) => void wfSyncAsset(nid)}
+                onStartRunFromNode={(nid) => {
+                  setRunEntryNodeId(nid);
+                  if (viewLayout === "fusion_full") setViewLayout("fusion");
+                  setViewPane("runs");
+                }}
+                onOpenRunsPanel={() => {
+                  if (viewLayout === "fusion_full") setViewLayout("fusion");
+                  setViewPane("runs");
+                }}
+                pendingApprovalCount={wfRuns.approvals.length}
+                nodeRunStatus={nodeRunStatus}
+              />
+            ) : (
+              <div className="glass-card flex flex-1 items-center justify-center rounded-lg">
+                <Spinner label={t("Đang tải")} />
+              </div>
+            )}
+          </div>
+        ) : viewLayout === "split" ? (
+          <div className="flex min-h-[340px] min-w-0 flex-[1.15] flex-col">
             <GroupMindMap
               groups={groups}
               employees={employees}
@@ -285,7 +521,6 @@ export function EmployeeGroups() {
               onOpenPortal={() => navigate("/employees/portal")}
               onSelectEmployeeHandle={(emp, gid) => {
                 if (gid) setSelectedGroupId(gid);
-                if (viewLayout === "map") setViewLayout("split");
                 setViewPane("chat");
                 setPendingMention({ seq: Date.now(), text: `@${emp.handle} ` });
               }}
@@ -453,56 +688,101 @@ export function EmployeeGroups() {
       </aside>
         )}
 
-      {/* Right workspace: Session Room or Group Shared Knowledge */}
-      {viewLayout !== "map" && (
+      {/* Right workspace: Group Chat / Direct 1-on-1 Chat / Node-Edge Inspector / Shared Knowledge */}
+      {viewLayout !== "fusion_full" && (
       <main className="glass-card flex min-h-[360px] min-w-0 flex-1 flex-col overflow-hidden rounded-lg">
-        {(activeGroup || resolvedSessionId || filteredSessions.length > 0) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Segmented<"chat" | "knowledge">
-                label={t("Chế độ xem nhóm")}
-                size="sm"
-                value={viewPane}
-                onChange={(v) => setViewPane(v)}
-                options={[
-                  { value: "chat", label: t("Phòng chat"), icon: <MessagesSquare className="size-3.5" aria-hidden /> },
-                  { value: "knowledge", label: t("Kiến thức nhóm"), icon: <BookOpen className="size-3.5" aria-hidden />, disabled: !activeGroup },
-                ]}
-              />
-              {viewLayout === "split" && filteredSessions.length > 0 && (
-                <div className="flex items-center gap-1">
-                  <Select
-                    aria-label={t("Chọn phòng chat")}
-                    value={resolvedSessionId ?? ""}
-                    onChange={(e) => {
-                      setSelectedSessionId(e.target.value || null);
-                      setViewPane("chat");
-                    }}
-                    className="h-8 w-auto max-w-[200px] text-xs"
-                  >
-                    {filteredSessions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.title} ({s.round})
-                      </option>
-                    ))}
-                  </Select>
-                  {detail?.session && (
-                    <IconButton label={t("Xoá phiên trao đổi")} size="sm" onClick={() => setDeleteSess(detail.session)}>
-                      <Trash2 className="size-3.5" />
-                    </IconButton>
-                  )}
-                </div>
-              )}
-            </div>
-            {activeGroup && (
-              <span className="text-xs text-ink-2">
-                {t("Nhóm đang chọn:")} <strong className="text-ink">{activeGroup.name}</strong>
-              </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3.5 py-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented<"chat" | "direct" | "inspector" | "runs" | "knowledge">
+              label={t("Chế độ xem nhóm")}
+              size="sm"
+              value={viewPane}
+              onChange={(v) => setViewPane(v)}
+              options={[
+                { value: "chat", label: t("Phòng chat"), icon: <MessagesSquare className="size-3.5" aria-hidden /> },
+                { value: "direct", label: t("Chat riêng"), icon: <MessageSquare className="size-3.5" aria-hidden />, disabled: employees.length === 0 },
+                { value: "inspector", label: t("Thuộc tính"), icon: <Settings2 className="size-3.5" aria-hidden />, disabled: !workflowGraph },
+                {
+                  value: "runs",
+                  label: wfRuns.approvals.length > 0 ? t("Chạy & Duyệt ({n})", { n: formatNumber(wfRuns.approvals.length) }) : t("Chạy & Duyệt"),
+                  icon: <Play className="size-3.5" aria-hidden />,
+                  disabled: !workflowGraph,
+                },
+                { value: "knowledge", label: t("Kiến thức nhóm"), icon: <BookOpen className="size-3.5" aria-hidden />, disabled: !activeGroup },
+              ]}
+            />
+            {viewPane === "chat" && (viewLayout === "split" || viewLayout === "fusion") && filteredSessions.length > 0 && (
+              <div className="flex items-center gap-1">
+                <Select
+                  aria-label={t("Chọn phòng chat")}
+                  value={resolvedSessionId ?? ""}
+                  onChange={(e) => {
+                    setSelectedSessionId(e.target.value || null);
+                    setViewPane("chat");
+                  }}
+                  className="h-8 w-auto max-w-[180px] text-xs"
+                >
+                  {filteredSessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title} ({s.round})
+                    </option>
+                  ))}
+                </Select>
+                {detail?.session && (
+                  <IconButton label={t("Xoá phiên trao đổi")} size="sm" onClick={() => setDeleteSess(detail.session)}>
+                    <Trash2 className="size-3.5" />
+                  </IconButton>
+                )}
+              </div>
             )}
           </div>
-        )}
+          {viewPane === "chat" && activeGroup && (
+            <span className="text-xs text-ink-2">
+              {t("Nhóm đang chọn:")} <strong className="text-ink">{activeGroup.name}</strong>
+            </span>
+          )}
+        </div>
 
-        {viewPane === "knowledge" && activeGroup ? (
+        {viewPane === "runs" && workflowGraph ? (
+          <WorkflowRunPanel
+            graph={workflowGraph}
+            runs={wfRuns.runs}
+            approvals={wfRuns.approvals}
+            audit={wfRuns.audit}
+            selectedRunId={wfRuns.selectedRunId}
+            detail={wfRuns.detail}
+            defaultEntryNodeId={runEntryNodeId}
+            onSelectRun={(rid) => wfRuns.setSelectedRunId(rid)}
+            onStarted={(d) => {
+              wfRuns.setSelectedRunId(d.run.id);
+              wfRuns.setDetail(d);
+              void wfRuns.reloadAll();
+            }}
+            onReload={() => void wfRuns.reloadAll()}
+          />
+        ) : viewPane === "inspector" && workflowGraph ? (
+          <WorkflowInspectorPane
+            graph={workflowGraph}
+            node={inspectedNode}
+            edge={inspectedEdge}
+            groups={groups}
+            employees={employees}
+            onSaveNode={wfSaveNode}
+            onDeleteNode={(id) => void wfDeleteNodes([id])}
+            onSaveEdge={wfSaveEdge}
+            onDeleteEdge={(id) => void wfDeleteEdge(id)}
+            onCreateGroupForNode={(nodeId) => {
+              setPendingGroupBindNodeId(nodeId);
+              setPendingGroupCanvasPos(null);
+              setEditGroup("new");
+            }}
+            onOpenGroupChat={(gid) => openChatForGroups([gid], "chat")}
+            onOpenEmployeeChat={openDirectChatForEmp}
+            onSyncAsset={wfSyncAsset}
+          />
+        ) : viewPane === "direct" ? (
+          <EmployeeDirectChatPane employee={directEmp} employees={employees} onSelectEmployee={(id) => setSelectedDirectEmpId(id)} />
+        ) : viewPane === "knowledge" && activeGroup ? (
           <GroupKnowledgePane key={activeGroup.id} group={activeGroup} employees={employees} />
         ) : resolvedSessionId && detail ? (
           <GroupSessionRoom detail={detail} groups={groups} onReload={reload} pendingMention={pendingMention} />
@@ -537,8 +817,41 @@ export function EmployeeGroups() {
         initial={editGroup === "new" ? null : editGroup}
         employees={employees}
         groups={groups}
-        onCreated={(g) => setSelectedGroupId(g.id)}
-        onClose={() => setEditGroup(null)}
+        onCreated={(g) => {
+          setSelectedGroupId(g.id);
+          if (pendingGroupBindNodeId) {
+            void wfSaveNode(pendingGroupBindNodeId, { refId: g.id, title: g.name });
+            setPendingGroupBindNodeId(null);
+          } else if (pendingGroupCanvasPos) {
+            void wfCreateNode({ kind: "group", title: g.name, refId: g.id, x: pendingGroupCanvasPos.x, y: pendingGroupCanvasPos.y });
+            setPendingGroupCanvasPos(null);
+          }
+        }}
+        onClose={() => {
+          setEditGroup(null);
+          setPendingGroupCanvasPos(null);
+          setPendingGroupBindNodeId(null);
+        }}
+      />
+
+      <CreateEmployeeDialog
+        open={createEmpAt !== null}
+        source="none"
+        onCreated={(emp) => {
+          const pos = createEmpAt ?? { x: 160, y: 160 };
+          setCreateEmpAt(null);
+          setSelectedDirectEmpId(emp.id);
+          void wfCreateNode({ kind: "employee", title: emp.name, refId: emp.id, x: pos.x, y: pos.y });
+        }}
+        onClose={() => setCreateEmpAt(null)}
+      />
+
+      <PackNodesToGroupDialog
+        open={packNodeIds !== null && packNodes.length > 0}
+        selectedNodes={packNodes}
+        employees={employees}
+        onConfirm={wfPackSelectedGroup}
+        onClose={() => setPackNodeIds(null)}
       />
 
       <QuickGroupMembersDialog

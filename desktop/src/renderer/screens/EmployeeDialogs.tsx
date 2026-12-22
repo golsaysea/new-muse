@@ -27,7 +27,17 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export type CreateSource = "account" | "zip" | "none";
 
-export function CreateEmployeeDialog({ open, source: initial, onClose }: { open: boolean; source: CreateSource; onClose: () => void }) {
+export function CreateEmployeeDialog({
+  open,
+  source: initial,
+  onCreated,
+  onClose,
+}: {
+  open: boolean;
+  source: CreateSource;
+  onCreated?: (emp: EmployeeView) => void;
+  onClose: () => void;
+}) {
   const employees = useEmployees();
   const loose = useLooseAccounts();
   const [source, setSource] = useState<CreateSource>(initial);
@@ -73,7 +83,8 @@ export function CreateEmployeeDialog({ open, source: initial, onClose }: { open:
       if (!e) return; // the file dialog was closed without a choice
       pushToast({ tone: "ok", title: zip ? t("Đã nhập nhân viên {name}", { name: e.name }) : t("Đã tạo nhân viên {name}", { name: e.name }) }, 3500);
       onClose();
-      navigate(`/employees/${e.id}`);
+      if (onCreated) onCreated(e);
+      else navigate(`/employees/${e.id}`);
     } catch (err) {
       setError(errText(err));
     } finally {

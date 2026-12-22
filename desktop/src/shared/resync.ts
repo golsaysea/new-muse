@@ -43,6 +43,10 @@ export function mergeResync(current: Snapshot | null, fresh: Snapshot, deletedSi
     groups: mergeList(current.groups ?? [], fresh.groups ?? [], fresh.rev, deletedSinceRequest),
     groupSessions: mergeList(current.groupSessions ?? [], fresh.groupSessions ?? [], fresh.rev, deletedSinceRequest),
     portalOrders: mergeList(current.portalOrders ?? [], fresh.portalOrders ?? [], fresh.rev, deletedSinceRequest),
+    workflowGraph:
+      current.workflowGraph && fresh.workflowGraph && current.workflowGraph.id === fresh.workflowGraph.id && current.workflowGraph.rev > fresh.workflowGraph.rev
+        ? current.workflowGraph
+        : (fresh.workflowGraph ?? current.workflowGraph),
     rev: Math.max(current.rev, fresh.rev),
   };
 }

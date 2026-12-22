@@ -1,0 +1,1713 @@
+import {
+  BookOpen,
+  Boxes,
+  Cpu,
+  Crown,
+  ExternalLink,
+  FileText,
+  Film,
+  FolderOpen,
+  GitBranch,
+  Globe,
+  KeyRound,
+  LogIn,
+  LogOut,
+  Maximize2,
+  MessageSquare,
+  MessagesSquare,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UserPlus,
+  Users,
+  Wand2,
+  Webhook,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Group, GroupSession } from "@shared/employee/groups";
+import type { EmployeeView } from "@shared/employee/types";
+import type { ClientOrder } from "@shared/portal/types";
+import { formatNumber } from "@shared/format";
+import { t } from "@shared/i18n";
+import {
+  canConnectPorts,
+  clampZoom,
+  DEFAULT_NODE_SIZE,
+  normalizeSelectionRect,
+  portAnchor,
+  rectIntersects,
+  snapCoord,
+  workflowEdgePath,
+  type WorkflowAssetKind,
+  type WorkflowEdge,
+  type WorkflowGraph,
+  type WorkflowInputSource,
+  type WorkflowNode,
+  type WorkflowNodeKind,
+  type WorkflowOutputTarget,
+  type WorkflowPoint,
+  type WorkflowPortSide,
+  type WorkflowStepState,
+  type WorkflowToolProvider,
+} from "@shared/workflow";
+import { EmployeeAvatar } from "./EmployeeBits";
+import { Button, IconButton } from "./ui";
+import { cx } from "../lib/ui";
+
+type ToneKey = "crimson" | "pine" | "amber" | "sky" | "violet" | "teal";
+
+const GROUP_TONES: Record<ToneKey, { border: string; headerBg: string; badge: string; accent: string }> = {
+  crimson: { border: "border-[#b4232c]/50", headerBg: "bg-[#b4232c]/12", badge: "bg-[#b4232c]/15 text-[#9f1d25]", accent: "#b4232c" },
+  pine: { border: "border-[#1b6b4b]/50", headerBg: "bg-[#1b6b4b]/12", badge: "bg-[#1b6b4b]/15 text-[#14553b]", accent: "#1b6b4b" },
+  amber: { border: "border-[#b45309]/50", headerBg: "bg-[#b45309]/12", badge: "bg-[#b45309]/15 text-[#92400e]", accent: "#b45309" },
+  sky: { border: "border-[#0284c7]/50", headerBg: "bg-[#0284c7]/12", badge: "bg-[#0284c7]/15 text-[#0369a1]", accent: "#0284c7" },
+  violet: { border: "border-[#7c3aed]/50", headerBg: "bg-[#7c3aed]/12", badge: "bg-[#7c3aed]/15 text-[#6d28d9]", accent: "#7c3aed" },
+  teal: { border: "border-[#0f766e]/50", headerBg: "bg-[#0f766e]/12", badge: "bg-[#0f766e]/15 text-[#115e59]", accent: "#0f766e" },
+};
+
+const INPUT_SOURCE_LABEL: Record<WorkflowInputSource, string> = {
+  manual: "Nhập tay",
+  portal: "Cổng web 24/7",
+  webhook: "Webhook / API",
+  schedule: "Lịch định kỳ",
+  local_watch: "Thư mục theo dõi",
+};
+
+const OUTPUT_TARGET_LABEL: Record<WorkflowOutputTarget, string> = {
+  review_gate: "Cổng duyệt thủ công",
+  upstream: "Trả về đầu nguồn",
+  local_dir: "Lưu thư mục máy",
+  portal: "Gửi về cổng khách",
+  webhook: "Webhook đầu ra",
+};
+
+const ASSET_KIND_LABEL: Record<WorkflowAssetKind, string> = {
+  skill: "Kho Skill",
+  doc: "Tài liệu nhóm",
+  prompt_template: "Thẻ mẫu lệnh",
+  local_dir: "Thư mục tham khảo",
+};
+
+const TRIGGER_BADGE: Record<WorkflowEdge["triggerMode"], string> = {
+  approval: "Duyệt tay",
+  manual: "Thủ công",
+  auto: "Tự động",
+};
+
+const TOOL_PROVIDER_LABEL: Record<WorkflowToolProvider, string> = {
+  openai_compat: "ChatGPT / OpenAI API",
+  arena_ai: "Arena AI (Đa mô hình)",
+  google_flow: "Google Flow Video",
+  colab_bridge: "Google Colab GPU",
+  ffmpeg_compose: "Ghép video FFmpeg",
+};
+
+type ContextMenuState =
+  | { kind: "canvas"; clientX: number; clientY: number; canvasX: number; canvasY: number }
+  | { kind: "node"; clientX: number; clientY: number; nodeId: string }
+  | { kind: "edge"; clientX: number; clientY: number; edgeId: string };
+
+export interface WorkflowCanvasProps {
+  graph: WorkflowGraph;
+  groups: Group[];
+  employees: EmployeeView[];
+  sessions: GroupSession[];
+  portalOrders?: readonly ClientOrder[];
+  selectedNodeIds: string[];
+  selectedEdgeId: string | null;
+  onSelectNodes: (ids: string[]) => void;
+  onSelectEdge: (edgeId: string | null) => void;
+  onInspectNode: (nodeId: string) => void;
+  onInspectEdge: (edgeId: string) => void;
+  onTogglePaused: (paused: boolean) => void;
+  onMoveNodes: (moves: { id: string; x: number; y: number }[]) => void;
+  onDeleteNodes: (ids: string[]) => void;
+  onCreateNode: (spec: {
+    kind: WorkflowNodeKind;
+    title?: string;
+    refId?: string | null;
+    x: number;
+    y: number;
+    config?: Record<string, unknown>;
+  }) => void;
+  onCreateEmployeeAt: (pos: WorkflowPoint) => void;
+  onCreateGroupAt: (pos: WorkflowPoint) => void;
+  onGroupSelectedEmployees: (nodeIds: string[]) => void;
+  onCreateEdge: (spec: { fromNodeId: string; fromPort: WorkflowPortSide; toNodeId: string; toPort: WorkflowPortSide }) => void;
+  onDeleteEdge: (edgeId: string) => void;
+  onOpenGroupChat: (groupId: string, mode: "chat" | "task" | "study") => void;
+  onOpenGroupKnowledge: (groupId: string) => void;
+  onQuickAddGroupMembers: (group: Group) => void;
+  onSetGroupLeader: (group: Group, employeeId: string) => void;
+  onOpenEmployeeChat: (employeeId: string) => void;
+  onOpenEmployeeProfile: (employeeId: string) => void;
+  onApplyPreset: (preset: "sync_team" | "video_loop" | "studio_pipeline") => void;
+  onSyncAsset?: (nodeId: string) => void;
+  onStartRunFromNode?: (nodeId: string | null) => void;
+  onOpenRunsPanel?: () => void;
+  pendingApprovalCount?: number;
+  nodeRunStatus?: ReadonlyMap<string, WorkflowStepState>;
+}
+
+export function WorkflowCanvas({
+  graph,
+  groups,
+  employees,
+  sessions,
+  portalOrders = [],
+  selectedNodeIds,
+  selectedEdgeId,
+  onSelectNodes,
+  onSelectEdge,
+  onInspectNode,
+  onInspectEdge,
+  onTogglePaused,
+  onMoveNodes,
+  onDeleteNodes,
+  onCreateNode,
+  onCreateEmployeeAt,
+  onCreateGroupAt,
+  onGroupSelectedEmployees,
+  onCreateEdge,
+  onDeleteEdge,
+  onOpenGroupChat,
+  onOpenGroupKnowledge,
+  onQuickAddGroupMembers,
+  onSetGroupLeader,
+  onOpenEmployeeChat,
+  onOpenEmployeeProfile,
+  onApplyPreset,
+  onSyncAsset,
+  onStartRunFromNode,
+  onOpenRunsPanel,
+  pendingApprovalCount = 0,
+  nodeRunStatus,
+}: WorkflowCanvasProps) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(() => clampZoom(graph.viewport.zoom || 0.9));
+  const [dragOffsets, setDragOffsets] = useState<Record<string, WorkflowPoint>>({});
+  const [marquee, setMarquee] = useState<{ start: WorkflowPoint; end: WorkflowPoint } | null>(null);
+  const [wireDrag, setWireDrag] = useState<{
+    fromNodeId: string;
+    fromPort: WorkflowPortSide;
+    fromKind: WorkflowNodeKind;
+    start: WorkflowPoint;
+    current: WorkflowPoint;
+  } | null>(null);
+  const [hoverPort, setHoverPort] = useState<{ nodeId: string; port: WorkflowPortSide } | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
+  const [spaceHeld, setSpaceHeld] = useState(false);
+
+  const interactionRef = useRef<
+    | { mode: "none" }
+    | { mode: "pan"; sx: number; sy: number; sl: number; st: number }
+    | { mode: "node"; ids: string[]; sx: number; sy: number; moved: boolean }
+    | { mode: "marquee"; start: WorkflowPoint }
+  >({ mode: "none" });
+
+  const empMap = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
+  const grpMap = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
+
+  const runningByGroup = useMemo(() => {
+    const m = new Map<string, GroupSession>();
+    for (const s of sessions) {
+      if (s.state !== "running") continue;
+      for (const gid of s.groupIds) if (!m.has(gid)) m.set(gid, s);
+    }
+    return m;
+  }, [sessions]);
+
+  const activeOrderByGroup = useMemo(() => {
+    const m = new Map<string, ClientOrder>();
+    for (const o of portalOrders) {
+      if (o.assignedGroupId && o.status !== "delivered" && !m.has(o.assignedGroupId)) m.set(o.assignedGroupId, o);
+    }
+    return m;
+  }, [portalOrders]);
+
+  const liveNodes = useMemo(
+    () =>
+      graph.nodes.map((n) => {
+        const d = dragOffsets[n.id];
+        return d ? { ...n, x: n.x + d.x, y: n.y + d.y } : n;
+      }),
+    [graph.nodes, dragOffsets],
+  );
+  const nodeMap = useMemo(() => new Map(liveNodes.map((n) => [n.id, n])), [liveNodes]);
+
+  const canvasSize = useMemo(() => {
+    let maxX = 1440;
+    let maxY = 860;
+    for (const n of liveNodes) {
+      if (n.x + n.w + 360 > maxX) maxX = n.x + n.w + 360;
+      if (n.y + n.h + 320 > maxY) maxY = n.y + n.h + 320;
+    }
+    return { w: maxX, h: maxY };
+  }, [liveNodes]);
+
+  const selectedSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
+  const selectedEmployeeNodeIds = useMemo(
+    () => selectedNodeIds.filter((id) => nodeMap.get(id)?.kind === "employee"),
+    [selectedNodeIds, nodeMap],
+  );
+
+  // Keyboard shortcuts: Space to pan, Escape to clear menu/wire, Delete/Backspace to remove selected.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+      if (e.code === "Space" && !typing) {
+        setSpaceHeld(true);
+      } else if (e.key === "Escape") {
+        setCtxMenu(null);
+        setWireDrag(null);
+        setMarquee(null);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && !typing) {
+        if (selectedEdgeId) {
+          onDeleteEdge(selectedEdgeId);
+        } else if (selectedNodeIds.length > 0) {
+          onDeleteNodes(selectedNodeIds);
+        }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "Space") setSpaceHeld(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [selectedEdgeId, selectedNodeIds, onDeleteEdge, onDeleteNodes]);
+
+  // Dismiss context menu on outside click.
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const close = () => setCtxMenu(null);
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [ctxMenu]);
+
+  const toCanvasPoint = (clientX: number, clientY: number): WorkflowPoint => {
+    const vp = viewportRef.current;
+    if (!vp) return { x: 120, y: 120 };
+    const rect = vp.getBoundingClientRect();
+    return {
+      x: Math.round((clientX - rect.left + vp.scrollLeft) / zoom),
+      y: Math.round((clientY - rect.top + vp.scrollTop) / zoom),
+    };
+  };
+
+  const fitToView = () => {
+    const vp = viewportRef.current;
+    if (!vp || liveNodes.length === 0) return;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const n of liveNodes) {
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + n.w);
+      maxY = Math.max(maxY, n.y + n.h);
+    }
+    const spanW = Math.max(320, maxX - minX + 120);
+    const spanH = Math.max(240, maxY - minY + 180);
+    const nextZoom = clampZoom(Math.min((vp.clientWidth - 32) / spanW, (vp.clientHeight - 32) / spanH, 1.05));
+    setZoom(nextZoom);
+    requestAnimationFrame(() => {
+      vp.scrollLeft = Math.max(0, Math.round((minX - 60) * nextZoom));
+      vp.scrollTop = Math.max(0, Math.round((minY - 60) * nextZoom));
+    });
+  };
+
+  const startNodeDrag = (e: React.MouseEvent, node: WorkflowNode) => {
+    if (e.button !== 0 || spaceHeld) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button, input, select, textarea, [data-port]")) return;
+    e.stopPropagation();
+    setCtxMenu(null);
+    onSelectEdge(null);
+    let nextSelected: string[];
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      nextSelected = selectedSet.has(node.id) ? selectedNodeIds.filter((id) => id !== node.id) : [...selectedNodeIds, node.id];
+      onSelectNodes(nextSelected);
+    } else if (selectedSet.has(node.id)) {
+      nextSelected = selectedNodeIds;
+    } else {
+      nextSelected = [node.id];
+      onSelectNodes(nextSelected);
+    }
+    interactionRef.current = {
+      mode: "node",
+      ids: nextSelected.includes(node.id) ? nextSelected : [node.id],
+      sx: e.clientX,
+      sy: e.clientY,
+      moved: false,
+    };
+  };
+
+  const startPortDrag = (e: React.MouseEvent, node: WorkflowNode, port: WorkflowPortSide) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    setCtxMenu(null);
+    if (port !== "out" && port !== "asset_out") return;
+    const anchor = portAnchor(node, port);
+    setWireDrag({
+      fromNodeId: node.id,
+      fromPort: port,
+      fromKind: node.kind,
+      start: anchor,
+      current: toCanvasPoint(e.clientX, e.clientY),
+    });
+  };
+
+  const finishPortDrop = (targetNode: WorkflowNode, targetPort: WorkflowPortSide) => {
+    if (!wireDrag) return;
+    const check = canConnectPorts(wireDrag.fromKind, wireDrag.fromPort, targetNode.kind, targetPort, wireDrag.fromNodeId, targetNode.id);
+    if (check.ok) {
+      onCreateEdge({
+        fromNodeId: wireDrag.fromNodeId,
+        fromPort: wireDrag.fromPort,
+        toNodeId: targetNode.id,
+        toPort: targetPort,
+      });
+    }
+    setWireDrag(null);
+    setHoverPort(null);
+  };
+
+  const handleSurfaceMouseDown = (e: React.MouseEvent) => {
+    if (ctxMenu) setCtxMenu(null);
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-wf-node], [data-wf-edge-pill]")) return;
+
+    // Middle click or Space+Left click -> Pan canvas
+    if (e.button === 1 || (e.button === 0 && spaceHeld)) {
+      e.preventDefault();
+      interactionRef.current = { mode: "pan", sx: e.clientX, sy: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop };
+      return;
+    }
+
+    // Left click on empty canvas -> Marquee multi-select (Fusion-style box selection)
+    if (e.button === 0) {
+      const pt = toCanvasPoint(e.clientX, e.clientY);
+      interactionRef.current = { mode: "marquee", start: pt };
+      setMarquee({ start: pt, end: pt });
+      if (!e.shiftKey) {
+        onSelectNodes([]);
+        onSelectEdge(null);
+      }
+    }
+  };
+
+  const handleSurfaceMouseMove = (e: React.MouseEvent) => {
+    if (wireDrag) {
+      setWireDrag((cur) => (cur ? { ...cur, current: toCanvasPoint(e.clientX, e.clientY) } : null));
+      return;
+    }
+    const act = interactionRef.current;
+    if (act.mode === "none") return;
+    if (act.mode === "pan") {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      vp.scrollLeft = act.sl - (e.clientX - act.sx);
+      vp.scrollTop = act.st - (e.clientY - act.sy);
+      return;
+    }
+    if (act.mode === "node") {
+      const dx = Math.round((e.clientX - act.sx) / zoom);
+      const dy = Math.round((e.clientY - act.sy) / zoom);
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) act.moved = true;
+      const next: Record<string, WorkflowPoint> = {};
+      for (const id of act.ids) next[id] = { x: dx, y: dy };
+      setDragOffsets(next);
+      return;
+    }
+    if (act.mode === "marquee") {
+      const pt = toCanvasPoint(e.clientX, e.clientY);
+      setMarquee({ start: act.start, end: pt });
+      const box = normalizeSelectionRect(act.start, pt);
+      if (box.w > 6 || box.h > 6) {
+        const hit = liveNodes.filter((n) => rectIntersects(box, { x: n.x, y: n.y, w: n.w, h: n.h })).map((n) => n.id);
+        onSelectNodes(hit);
+      }
+    }
+  };
+
+  const handleSurfaceMouseUp = () => {
+    if (wireDrag) {
+      setWireDrag(null);
+      setHoverPort(null);
+    }
+    const act = interactionRef.current;
+    interactionRef.current = { mode: "none" };
+    if (act.mode === "marquee") {
+      setMarquee(null);
+      return;
+    }
+    if (act.mode === "node") {
+      if (act.moved) {
+        const moves: { id: string; x: number; y: number }[] = [];
+        for (const id of act.ids) {
+          const orig = graph.nodes.find((n) => n.id === id);
+          const off = dragOffsets[id];
+          if (!orig || !off) continue;
+          moves.push({
+            id,
+            x: Math.max(16, snapCoord(orig.x + off.x)),
+            y: Math.max(16, snapCoord(orig.y + off.y)),
+          });
+        }
+        setDragOffsets({});
+        if (moves.length > 0) onMoveNodes(moves);
+      } else {
+        setDragOffsets({});
+      }
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.08 : -0.08;
+    setZoom((z) => clampZoom(z + delta));
+  };
+
+  const openCanvasMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-wf-node], [data-wf-edge-pill]")) return;
+    const pt = toCanvasPoint(e.clientX, e.clientY);
+    setCtxMenu({ kind: "canvas", clientX: e.clientX, clientY: e.clientY, canvasX: snapCoord(pt.x), canvasY: snapCoord(pt.y) });
+  };
+
+  const openNodeMenu = (e: React.MouseEvent, node: WorkflowNode) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!selectedSet.has(node.id)) {
+      onSelectNodes([node.id]);
+      onSelectEdge(null);
+    }
+    setCtxMenu({ kind: "node", clientX: e.clientX, clientY: e.clientY, nodeId: node.id });
+  };
+
+  const openEdgeMenu = (e: React.MouseEvent, edge: WorkflowEdge) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onSelectEdge(edge.id);
+    onSelectNodes([]);
+    setCtxMenu({ kind: "edge", clientX: e.clientX, clientY: e.clientY, edgeId: edge.id });
+  };
+
+  const unplacedEmployees = useMemo(() => {
+    const placed = new Set(graph.nodes.filter((n) => n.kind === "employee" && n.refId).map((n) => n.refId!));
+    return employees.filter((e) => !placed.has(e.id));
+  }, [graph.nodes, employees]);
+
+  const unplacedGroups = useMemo(() => {
+    const placed = new Set(graph.nodes.filter((n) => n.kind === "group" && n.refId).map((n) => n.refId!));
+    return groups.filter((g) => !placed.has(g.id));
+  }, [graph.nodes, groups]);
+
+  const menuPosition = useMemo(() => {
+    if (!ctxMenu) return { left: 0, top: 0 };
+    const w = 248;
+    const h = 340;
+    return {
+      left: Math.min(ctxMenu.clientX, Math.max(8, window.innerWidth - w - 12)),
+      top: Math.min(ctxMenu.clientY, Math.max(8, window.innerHeight - h - 12)),
+    };
+  }, [ctxMenu]);
+
+  const centerNewPos = (): WorkflowPoint => {
+    const vp = viewportRef.current;
+    if (!vp) return { x: 160, y: 160 };
+    return {
+      x: snapCoord((vp.scrollLeft + vp.clientWidth * 0.35) / zoom),
+      y: snapCoord((vp.scrollTop + vp.clientHeight * 0.35) / zoom),
+    };
+  };
+
+  return (
+    <div className="glass-card relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
+      {/* Top Fusion HUD */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/75 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onTogglePaused(!graph.paused)}
+            className={cx(
+              "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors",
+              graph.paused
+                ? "border-attention/50 bg-attention-soft text-attention-ink hover:bg-attention/20"
+                : "border-ok/40 bg-ok-soft text-ok-ink hover:bg-ok/20",
+            )}
+            title={t("Tạm dừng hoặc bật lại luồng tự động trên sơ đồ")}
+          >
+            {graph.paused ? <Pause className="size-3" /> : <Play className="size-3" />}
+            <span>{graph.paused ? t("Luồng đang tạm dừng") : t("Luồng sẵn sàng")}</span>
+          </button>
+
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" icon={<UserPlus className="size-3.5" />} onClick={() => onCreateEmployeeAt(centerNewPos())}>
+            {t("+ Nhân viên")}
+          </Button>
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" icon={<Users className="size-3.5" />} onClick={() => onCreateGroupAt(centerNewPos())}>
+            {t("+ Nhóm")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            icon={<LogIn className="size-3.5" />}
+            onClick={() => onCreateNode({ kind: "input", ...centerNewPos(), config: { sourceType: "manual" } })}
+          >
+            {t("+ Đầu vào")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            icon={<LogOut className="size-3.5" />}
+            onClick={() => onCreateNode({ kind: "output", ...centerNewPos(), config: { targetType: "review_gate" } })}
+          >
+            {t("+ Đầu ra")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            icon={<Sparkles className="size-3.5" />}
+            onClick={() => onCreateNode({ kind: "asset", ...centerNewPos(), config: { assetKind: "skill" } })}
+          >
+            {t("+ Skill / Tài liệu")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            icon={<Cpu className="size-3.5" />}
+            onClick={() => onCreateNode({ kind: "tool", title: t("Phụ kiện Arena AI / GPT"), ...centerNewPos(), config: { provider: "arena_ai", toolMode: "image" } })}
+          >
+            {t("+ Phụ kiện AI")}
+          </Button>
+
+          {selectedEmployeeNodeIds.length >= 1 && (
+            <Button
+              size="sm"
+              variant="primary"
+              className="h-7 px-2.5 text-xs"
+              icon={<Boxes className="size-3.5" />}
+              onClick={() => onGroupSelectedEmployees(selectedEmployeeNodeIds)}
+            >
+              {t("Gộp thành nhóm ({n})", { n: formatNumber(selectedEmployeeNodeIds.length) })}
+            </Button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1">
+          {pendingApprovalCount > 0 && onOpenRunsPanel && (
+            <button
+              type="button"
+              onClick={onOpenRunsPanel}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-attention/60 bg-attention-soft px-2.5 text-xs font-semibold text-attention-ink hover:bg-attention/25"
+            >
+              <ShieldCheck className="size-3.5" />
+              <span>{t("Chờ duyệt ({n})", { n: formatNumber(pendingApprovalCount) })}</span>
+            </button>
+          )}
+          {onStartRunFromNode && (
+            <Button
+              size="sm"
+              variant="primary"
+              className="h-7 px-2.5 text-xs"
+              icon={<Play className="size-3.5" />}
+              onClick={() => onStartRunFromNode(selectedNodeIds.length === 1 ? selectedNodeIds[0]! : null)}
+            >
+              {t("Chạy luồng")}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            icon={<Film className="size-3.5" />}
+            onClick={() => onApplyPreset("studio_pipeline")}
+            title={t("Chèn dây chuyền hoàn chỉnh: Kịch bản → Sinh ảnh → Hoạt hình Colab/Flow → Ghép FFmpeg → Duyệt & Sửa lỗi → Đăng bài")}
+          >
+            {t("Mẫu xưởng phim AI")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            icon={<Wand2 className="size-3.5" />}
+            onClick={() => onApplyPreset("video_loop")}
+            title={t("Chèn nhanh mẫu đội ngũ tự vận hành: Tham khảo → Video → Đăng bài → Phản hồi & Làm tiếp")}
+          >
+            {t("Mẫu vòng lặp Video")}
+          </Button>
+          <IconButton label={t("Đồng bộ nhân viên & nhóm chưa đặt lên sơ đồ")} size="sm" onClick={() => onApplyPreset("sync_team")}>
+            <RefreshCw className="size-3.5" />
+          </IconButton>
+          <IconButton label={t("Thu nhỏ")} size="sm" onClick={() => setZoom((z) => clampZoom(z - 0.1))}>
+            <Minus className="size-3.5" />
+          </IconButton>
+          <span className="w-10 text-center font-mono text-xs text-ink-2">{Math.round(zoom * 100)}%</span>
+          <IconButton label={t("Phóng to")} size="sm" onClick={() => setZoom((z) => clampZoom(z + 0.1))}>
+            <Plus className="size-3.5" />
+          </IconButton>
+          <IconButton label={t("Vừa khung")} size="sm" onClick={fitToView}>
+            <Maximize2 className="size-3.5" />
+          </IconButton>
+        </div>
+      </div>
+
+      {/* Interactive Fusion Canvas */}
+      <div
+        ref={viewportRef}
+        onMouseDown={handleSurfaceMouseDown}
+        onMouseMove={handleSurfaceMouseMove}
+        onMouseUp={handleSurfaceMouseUp}
+        onMouseLeave={handleSurfaceMouseUp}
+        onWheel={handleWheel}
+        onContextMenu={openCanvasMenu}
+        className={cx(
+          "scroll-area relative min-h-0 flex-1 overflow-auto select-none bg-[radial-gradient(circle_at_1px_1px,rgba(120,125,135,0.22)_1px,transparent_0)] [background-size:20px_20px]",
+          spaceHeld ? "cursor-grab active:cursor-grabbing" : "cursor-default",
+        )}
+      >
+        <div style={{ width: Math.ceil(canvasSize.w * zoom), height: Math.ceil(canvasSize.h * zoom), position: "relative" }}>
+          <div
+            style={{
+              width: canvasSize.w,
+              height: canvasSize.h,
+              transform: `scale(${zoom})`,
+              transformOrigin: "top left",
+              position: "relative",
+            }}
+          >
+            {/* SVG Edges Layer */}
+            <svg width={canvasSize.w} height={canvasSize.h} className="pointer-events-none absolute inset-0" aria-hidden>
+              <defs>
+                <marker id="wf-arrow-flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0284c7" />
+                </marker>
+                <marker id="wf-arrow-feedback" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b45309" />
+                </marker>
+                <marker id="wf-arrow-asset" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#7c3aed" />
+                </marker>
+              </defs>
+
+              {graph.edges.map((edge) => {
+                const from = nodeMap.get(edge.fromNodeId);
+                const to = nodeMap.get(edge.toNodeId);
+                if (!from || !to) return null;
+                const p1 = portAnchor(from, edge.fromPort);
+                const p2 = portAnchor(to, edge.toPort);
+                const { d } = workflowEdgePath(p1, p2, edge.kind, edge.fromPort, edge.toPort);
+                const selected = selectedEdgeId === edge.id;
+                const stroke =
+                  !edge.enabled
+                    ? "#94a3b8"
+                    : edge.kind === "feedback"
+                      ? "#b45309"
+                      : edge.kind === "asset"
+                        ? "#7c3aed"
+                        : "#0284c7";
+                const marker =
+                  edge.kind === "feedback"
+                    ? "url(#wf-arrow-feedback)"
+                    : edge.kind === "asset"
+                      ? "url(#wf-arrow-asset)"
+                      : "url(#wf-arrow-flow)";
+                return (
+                  <g key={edge.id}>
+                    {/* Invisible wide hit-area for clicking edges */}
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke="transparent"
+                      strokeWidth={14}
+                      className="pointer-events-auto cursor-pointer"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        onSelectEdge(edge.id);
+                        onSelectNodes([]);
+                        onInspectEdge(edge.id);
+                      }}
+                      onContextMenu={(ev) => openEdgeMenu(ev, edge)}
+                    />
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={stroke}
+                      strokeWidth={selected ? 3.2 : 2.2}
+                      strokeOpacity={!edge.enabled ? 0.35 : selected ? 0.98 : 0.72}
+                      strokeDasharray={edge.kind === "feedback" ? "7 4" : edge.kind === "asset" ? "4 4" : undefined}
+                      markerEnd={marker}
+                    />
+                  </g>
+                );
+              })}
+
+              {/* Live wire preview while dragging from a port */}
+              {wireDrag && (
+                <path
+                  d={workflowEdgePath(wireDrag.start, wireDrag.current, wireDrag.fromPort === "asset_out" ? "asset" : "flow", wireDrag.fromPort, wireDrag.fromPort === "asset_out" ? "asset" : "in").d}
+                  fill="none"
+                  stroke={wireDrag.fromPort === "asset_out" ? "#7c3aed" : "#0284c7"}
+                  strokeWidth={2.5}
+                  strokeDasharray="6 4"
+                />
+              )}
+            </svg>
+
+            {/* Edge Midpoint Label Pills (clickable to edit routing & approval rules) */}
+            {graph.edges.map((edge) => {
+              const from = nodeMap.get(edge.fromNodeId);
+              const to = nodeMap.get(edge.toNodeId);
+              if (!from || !to) return null;
+              const p1 = portAnchor(from, edge.fromPort);
+              const p2 = portAnchor(to, edge.toPort);
+              const { labelPos } = workflowEdgePath(p1, p2, edge.kind, edge.fromPort, edge.toPort);
+              const selected = selectedEdgeId === edge.id;
+              const badgeText = edge.label || (edge.kind === "feedback" ? t("Vòng phản hồi") : edge.kind === "asset" ? t("Gắn tài sản") : t(TRIGGER_BADGE[edge.triggerMode]));
+              return (
+                <button
+                  key={`lbl-${edge.id}`}
+                  data-wf-edge-pill
+                  type="button"
+                  style={{ left: labelPos.x, top: labelPos.y, transform: "translate(-50%, -50%)" }}
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    onSelectEdge(edge.id);
+                    onSelectNodes([]);
+                    onInspectEdge(edge.id);
+                  }}
+                  onContextMenu={(ev) => openEdgeMenu(ev, edge)}
+                  className={cx(
+                    "absolute inline-flex max-w-[210px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium shadow-xs transition-colors",
+                    selected
+                      ? "border-accent bg-accent text-white"
+                      : edge.kind === "feedback"
+                        ? "border-amber-500/50 bg-surface/95 text-amber-700 hover:border-amber-600 dark:text-amber-300"
+                        : edge.kind === "asset"
+                          ? "border-violet-500/45 bg-surface/95 text-violet-700 hover:border-violet-600 dark:text-violet-300"
+                          : "border-sky-500/40 bg-surface/95 text-ink hover:border-sky-500",
+                    !edge.enabled && "opacity-55 line-through",
+                  )}
+                >
+                  <span className="truncate">{badgeText}</span>
+                  {edge.kind !== "asset" && (
+                    <span className={cx("rounded px-1 text-[9px]", selected ? "bg-white/20" : "bg-ink/8 text-ink-2")}>
+                      {edge.conditionKeyword ? `#${edge.conditionKeyword}` : t(TRIGGER_BADGE[edge.triggerMode])}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Marquee Multi-Selection Rectangle */}
+            {marquee && (
+              <div
+                style={{
+                  left: Math.min(marquee.start.x, marquee.end.x),
+                  top: Math.min(marquee.start.y, marquee.end.y),
+                  width: Math.abs(marquee.end.x - marquee.start.x),
+                  height: Math.abs(marquee.end.y - marquee.start.y),
+                }}
+                className="pointer-events-none absolute rounded border border-accent bg-accent/12"
+              />
+            )}
+
+            {/* Nodes Layer */}
+            {liveNodes.map((node) => {
+              const selected = selectedSet.has(node.id);
+              const boundEmp = node.kind === "employee" && node.refId ? empMap.get(node.refId) ?? null : null;
+              const boundGroup = node.kind === "group" && node.refId ? grpMap.get(node.refId) ?? null : null;
+
+              const renderPort = (port: WorkflowPortSide) => {
+                const isSource = port === "out" || port === "asset_out";
+                const isTarget = port === "in" || port === "asset";
+                const validDrop =
+                  !!wireDrag &&
+                  isTarget &&
+                  canConnectPorts(wireDrag.fromKind, wireDrag.fromPort, node.kind, port, wireDrag.fromNodeId, node.id).ok;
+                const hovered = hoverPort?.nodeId === node.id && hoverPort.port === port;
+                const posClass =
+                  port === "in"
+                    ? "-left-2.5 top-1/2 -translate-y-1/2"
+                    : port === "out"
+                      ? "-right-2.5 top-1/2 -translate-y-1/2"
+                      : port === "asset"
+                        ? "-top-2.5 left-1/2 -translate-x-1/2"
+                        : "-bottom-2.5 left-1/2 -translate-x-1/2";
+                const colorClass =
+                  port === "in"
+                    ? "border-emerald-600 bg-emerald-500"
+                    : port === "out"
+                      ? "border-sky-600 bg-sky-500"
+                      : "border-violet-600 bg-violet-500";
+                return (
+                  <div
+                    key={port}
+                    data-port={port}
+                    title={
+                      port === "in"
+                        ? t("Cổng đầu vào (thả dây nối vào đây)")
+                        : port === "out"
+                          ? t("Cổng đầu ra (kéo từ đây để nối sang nút khác)")
+                          : port === "asset"
+                            ? t("Cổng gắn Skill / Tài liệu nhóm")
+                            : t("Kéo để gắn tài sản vào nhóm hoặc nhân viên")
+                    }
+                    onMouseDown={(ev) => startPortDrag(ev, node, port)}
+                    onMouseEnter={() => {
+                      if (wireDrag && isTarget) setHoverPort({ nodeId: node.id, port });
+                    }}
+                    onMouseLeave={() => {
+                      if (hoverPort?.nodeId === node.id && hoverPort.port === port) setHoverPort(null);
+                    }}
+                    onMouseUp={(ev) => {
+                      if (wireDrag && isTarget) {
+                        ev.stopPropagation();
+                        finishPortDrop(node, port);
+                      }
+                    }}
+                    className={cx(
+                      "absolute z-20 flex size-4 items-center justify-center rounded-full border-2 shadow-xs transition-transform",
+                      posClass,
+                      colorClass,
+                      isSource && "cursor-crosshair hover:scale-125",
+                      validDrop && "scale-125 ring-4 ring-accent/35",
+                      hovered && validDrop && "scale-150",
+                    )}
+                  >
+                    <span className="size-1.5 rounded-full bg-white" />
+                  </div>
+                );
+              };
+
+              if (node.kind === "group") {
+                const tone = GROUP_TONES[(node.config.tone as ToneKey) ?? "crimson"] ?? GROUP_TONES.crimson;
+                const running = boundGroup ? runningByGroup.get(boundGroup.id) : undefined;
+                const activeOrder = boundGroup ? activeOrderByGroup.get(boundGroup.id) : undefined;
+                const members = boundGroup
+                  ? [
+                      ...(boundGroup.leaderId ? [boundGroup.leaderId] : []),
+                      ...boundGroup.memberIds.filter((id) => id !== boundGroup.leaderId),
+                    ]
+                      .map((id) => empMap.get(id))
+                      .filter((e): e is EmployeeView => !!e)
+                  : [];
+
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={() => onInspectNode(node.id)}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col rounded-[14px] border-2 bg-surface/95 shadow-sm transition-shadow",
+                      tone.border,
+                      selected && "ring-2 ring-accent shadow-md",
+                    )}
+                  >
+                    {renderPort("in")}
+                    {renderPort("out")}
+                    {renderPort("asset")}
+
+                    <div className={cx("flex items-center justify-between gap-2 rounded-t-[12px] border-b border-line/70 px-3 py-2", tone.headerBg)}>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <Users className="size-3.5 shrink-0 text-ink" />
+                          <span className="truncate text-xs font-bold text-ink">{boundGroup?.name ?? node.title}</span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {running && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-medium text-white">
+                            <span className="size-1.5 animate-pulse rounded-full bg-white" />
+                            {t("Đang chạy")}
+                          </span>
+                        )}
+                        <span className={cx("rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold", tone.badge)}>
+                          {formatNumber(members.length)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-1 flex-col justify-between gap-2 p-2.5">
+                      {(boundGroup?.description || node.config.note) && (
+                        <p className="line-clamp-2 text-[11px] leading-snug text-ink-2">{boundGroup?.description || node.config.note}</p>
+                      )}
+
+                      {activeOrder && (
+                        <div className="flex items-center gap-1 rounded bg-attention-soft/70 px-2 py-0.5 text-[10px] font-medium text-attention-ink">
+                          <Globe className="size-3 shrink-0" />
+                          <span className="truncate">
+                            {activeOrder.orderCode}: {activeOrder.title}
+                          </span>
+                        </div>
+                      )}
+
+                      {boundGroup ? (
+                        <div className="flex flex-wrap gap-1">
+                          {members.length === 0 ? (
+                            <span className="text-[11px] italic text-ink-3">{t("Chưa có thành viên — bấm + Thành viên")}</span>
+                          ) : (
+                            members.slice(0, 6).map((emp) => {
+                              const isLeader = emp.id === boundGroup.leaderId;
+                              return (
+                                <button
+                                  key={emp.id}
+                                  type="button"
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    onOpenEmployeeChat(emp.id);
+                                  }}
+                                  title={t("Bấm để mở chat riêng với {name}", { name: emp.name })}
+                                  className={cx(
+                                    "inline-flex max-w-[132px] items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] transition-colors hover:border-accent",
+                                    isLeader ? "border-amber-500/45 bg-amber-500/10 text-ink" : "border-line bg-surface text-ink-2",
+                                  )}
+                                >
+                                  <EmployeeAvatar avatar={emp.avatar} size={18} />
+                                  <span className="truncate font-medium">{emp.name}</span>
+                                  {isLeader && <Crown className="size-3 shrink-0 text-amber-600" />}
+                                </button>
+                              );
+                            })
+                          )}
+                          {members.length > 6 && (
+                            <span className="rounded-full bg-ink/8 px-1.5 py-0.5 text-[10px] text-ink-2">+{members.length - 6}</span>
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onInspectNode(node.id);
+                          }}
+                          className="rounded-md border border-dashed border-accent/55 bg-accent-soft/40 px-2 py-1.5 text-left text-[11px] font-medium text-accent-ink hover:bg-accent-soft"
+                        >
+                          {t("Chưa gắn nhóm thực tế — bấm để gắn hoặc tạo nhóm")}
+                        </button>
+                      )}
+
+                      <div className="flex items-center gap-1 border-t border-line/60 pt-1.5">
+                        {boundGroup ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                onOpenGroupChat(boundGroup.id, "chat");
+                              }}
+                              className="inline-flex h-6 flex-1 items-center justify-center gap-1 rounded bg-accent/12 px-2 text-[11px] font-medium text-accent-ink hover:bg-accent/20"
+                            >
+                              <MessagesSquare className="size-3" />
+                              <span>{t("Chat nhóm")}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                onQuickAddGroupMembers(boundGroup);
+                              }}
+                              className="inline-flex h-6 items-center gap-1 rounded bg-ink/6 px-2 text-[11px] text-ink-2 hover:bg-ink/12 hover:text-ink"
+                              title={t("Thêm hoặc đổi thành viên")}
+                            >
+                              <UserPlus className="size-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                onOpenGroupKnowledge(boundGroup.id);
+                              }}
+                              className="inline-flex h-6 items-center gap-1 rounded bg-ink/6 px-2 text-[11px] text-ink-2 hover:bg-ink/12 hover:text-ink"
+                              title={t("Kiến thức nhóm")}
+                            >
+                              <BookOpen className="size-3" />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onInspectNode(node.id);
+                            }}
+                            className="inline-flex h-6 flex-1 items-center justify-center gap-1 rounded bg-ink/6 px-2 text-[11px] text-ink-2 hover:bg-ink/12 hover:text-ink"
+                          >
+                            <Settings2 className="size-3" />
+                            <span>{t("Cấu hình nút")}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (node.kind === "employee") {
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={() => (boundEmp ? onOpenEmployeeChat(boundEmp.id) : onInspectNode(node.id))}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col justify-between rounded-[13px] border-2 border-sky-500/45 bg-surface/95 p-2.5 shadow-sm transition-shadow",
+                      selected && "ring-2 ring-accent shadow-md",
+                    )}
+                  >
+                    {renderPort("in")}
+                    {renderPort("out")}
+                    {renderPort("asset")}
+
+                    <div className="flex items-center gap-2">
+                      {boundEmp ? (
+                        <EmployeeAvatar avatar={boundEmp.avatar} size={30} />
+                      ) : (
+                        <div className="flex size-8 items-center justify-center rounded-full bg-sky-500/15 text-sky-600">
+                          <UserPlus className="size-4" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-ink">{boundEmp?.name ?? node.title}</div>
+                        <div className="truncate font-mono text-[10px] text-ink-2">
+                          {boundEmp ? `@${boundEmp.handle}` : t("Chưa gắn nhân viên")}
+                        </div>
+                      </div>
+                      {boundEmp && (
+                        <span
+                          className={cx(
+                            "size-2 shrink-0 rounded-full",
+                            boundEmp.status === "working"
+                              ? "animate-pulse bg-accent"
+                              : boundEmp.status === "needs_account"
+                                ? "bg-attention"
+                                : "bg-ok",
+                          )}
+                        />
+                      )}
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between gap-1 border-t border-line/60 pt-1.5">
+                      <span className="truncate text-[10px] text-ink-3">
+                        {boundEmp
+                          ? boundEmp.description || (boundEmp.accountAlias ? boundEmp.accountAlias : t("Chưa gắn"))
+                          : node.config.note || t("Nhấp đúp để gắn nhân viên")}
+                      </span>
+                      {boundEmp && (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onOpenEmployeeChat(boundEmp.id);
+                          }}
+                          className="inline-flex h-5 shrink-0 items-center gap-1 rounded bg-sky-500/15 px-1.5 text-[10px] font-medium text-sky-700 hover:bg-sky-500/25 dark:text-sky-300"
+                        >
+                          <MessageSquare className="size-2.5" />
+                          <span>{t("Chat")}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              if (node.kind === "input") {
+                const src = (node.config.sourceType ?? "manual") as WorkflowInputSource;
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={() => onInspectNode(node.id)}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col justify-between rounded-[13px] border-2 border-emerald-600/50 bg-surface/95 p-2.5 shadow-sm",
+                      selected && "ring-2 ring-accent shadow-md",
+                    )}
+                  >
+                    {renderPort("out")}
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        {src === "portal" ? <Globe className="size-4" /> : src === "webhook" ? <Webhook className="size-4" /> : <LogIn className="size-4" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-ink">{node.title}</div>
+                        <div className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300">{t(INPUT_SOURCE_LABEL[src])}</div>
+                      </div>
+                    </div>
+                    <p className="mt-1.5 truncate text-[10px] text-ink-2">
+                      {node.config.endpoint || node.config.scheduleCron || node.config.note || t("Kéo cổng phải để cấp yêu cầu cho nhóm")}
+                    </p>
+                  </div>
+                );
+              }
+
+              if (node.kind === "output") {
+                const target = (node.config.targetType ?? "review_gate") as WorkflowOutputTarget;
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={() => onInspectNode(node.id)}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col justify-between rounded-[13px] border-2 border-amber-600/50 bg-surface/95 p-2.5 shadow-sm",
+                      selected && "ring-2 ring-accent shadow-md",
+                    )}
+                  >
+                    {renderPort("in")}
+                    {renderPort("out")}
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                        {target === "local_dir" ? <FolderOpen className="size-4" /> : <LogOut className="size-4" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-ink">{node.title}</div>
+                        <div className="text-[10px] font-medium text-amber-700 dark:text-amber-300">{t(OUTPUT_TARGET_LABEL[target])}</div>
+                      </div>
+                    </div>
+                    <p className="mt-1.5 truncate text-[10px] text-ink-2">
+                      {node.config.localPath || node.config.webhookUrl || node.config.note || t("Nhận kết quả từ nhóm hoặc trả về đầu nguồn")}
+                    </p>
+                  </div>
+                );
+              }
+
+              if (node.kind === "asset") {
+                const ak = (node.config.assetKind ?? "skill") as WorkflowAssetKind;
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={() => onInspectNode(node.id)}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col justify-between rounded-[13px] border-2 border-dashed border-violet-500/55 bg-surface/95 p-2.5 shadow-sm",
+                      selected && "ring-2 ring-accent shadow-md",
+                    )}
+                  >
+                    {renderPort("asset_out")}
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-700 dark:text-violet-300">
+                        {ak === "local_dir" ? <FolderOpen className="size-4" /> : ak === "doc" ? <FileText className="size-4" /> : <Sparkles className="size-4" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-ink">{node.title}</div>
+                        <div className="text-[10px] font-medium text-violet-700 dark:text-violet-300">{t(ASSET_KIND_LABEL[ak])}</div>
+                      </div>
+                    </div>
+                    <p className="mt-1.5 truncate text-[10px] text-ink-2">
+                      {ak === "local_dir"
+                        ? node.config.localPath || t("Chưa chọn thư mục — nhấp đúp để chọn")
+                        : node.config.slug || node.config.content?.slice(0, 60) || t("Kéo chấm tím bên dưới để gắn vào nhóm")}
+                    </p>
+                    {onSyncAsset && (
+                      <div className="mt-1.5 flex items-center justify-end border-t border-line/60 pt-1">
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onSyncAsset(node.id);
+                          }}
+                          className="inline-flex h-5 items-center gap-1 rounded bg-violet-500/15 px-1.5 text-[10px] font-medium text-violet-700 hover:bg-violet-500/25 dark:text-violet-300"
+                        >
+                          <RefreshCw className="size-2.5" />
+                          <span>{t("Đồng bộ vào nhóm")}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              if (node.kind === "tool") {
+                const prov = (node.config.provider ?? "arena_ai") as WorkflowToolProvider;
+                const runSt = nodeRunStatus?.get(node.id);
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={() => onInspectNode(node.id)}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col justify-between rounded-[13px] border-2 border-cyan-600/55 bg-surface/95 p-2.5 shadow-sm",
+                      selected && "ring-2 ring-accent shadow-md",
+                      runSt === "running" && "ring-2 ring-sky-500",
+                      runSt === "waiting_review" && "ring-2 ring-amber-500",
+                      runSt === "failed" && "ring-2 ring-danger",
+                    )}
+                  >
+                    {renderPort("in")}
+                    {renderPort("out")}
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-700 dark:text-cyan-300">
+                        <Cpu className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-ink">{node.title}</div>
+                        <div className="text-[10px] font-medium text-cyan-700 dark:text-cyan-300">{t(TOOL_PROVIDER_LABEL[prov])}</div>
+                      </div>
+                      {runSt && (
+                        <span
+                          className={cx(
+                            "size-2 shrink-0 rounded-full",
+                            runSt === "running"
+                              ? "animate-pulse bg-sky-500"
+                              : runSt === "waiting_review"
+                                ? "bg-amber-500"
+                                : runSt === "failed"
+                                  ? "bg-danger"
+                                  : "bg-ok",
+                          )}
+                        />
+                      )}
+                    </div>
+                    <p className="mt-1 truncate text-[10px] text-ink-2">
+                      {node.config.model || node.config.baseUrl || node.config.note || t("Nhấp đúp để gắn khoá API / cầu nối")}
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-line/60 pt-1">
+                      <span className="inline-flex items-center gap-1 text-[10px] text-ink-3">
+                        <KeyRound className="size-2.5" />
+                        <span>{node.config.hasSecret ? t("Đã lưu khoá") : node.config.aspectRatio || "9:16"}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onInspectNode(node.id);
+                        }}
+                        className="inline-flex h-5 items-center gap-1 rounded bg-cyan-500/15 px-1.5 text-[10px] font-medium text-cyan-700 hover:bg-cyan-500/25 dark:text-cyan-300"
+                      >
+                        <Settings2 className="size-2.5" />
+                        <span>{t("Cấu hình")}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
+              // Router node
+              return (
+                <div
+                  key={node.id}
+                  data-wf-node
+                  style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
+                  onMouseDown={(e) => startNodeDrag(e, node)}
+                  onDoubleClick={() => onInspectNode(node.id)}
+                  onContextMenu={(e) => openNodeMenu(e, node)}
+                  className={cx(
+                    "absolute flex flex-col justify-between rounded-[13px] border-2 border-indigo-500/50 bg-surface/95 p-2.5 shadow-sm",
+                    selected && "ring-2 ring-accent shadow-md",
+                  )}
+                >
+                  {renderPort("in")}
+                  {renderPort("out")}
+                  <div className="flex items-center gap-2">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+                      <GitBranch className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-bold text-ink">{node.title}</div>
+                      <div className="text-[10px] font-medium text-indigo-700 dark:text-indigo-300">{t("Phân nhánh điều kiện")}</div>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 truncate text-[10px] text-ink-2">
+                    {node.config.note || t("Nối nhiều tuyến đầu ra theo từ khoá điều kiện")}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Bottom-left Fusion Hint Pill */}
+        <div className="pointer-events-none sticky bottom-2 left-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3 py-1 text-[11px] text-ink-2 shadow-xs backdrop-blur">
+          <span>{t("Chuột phải để tạo nút · Kéo khung chọn nhiều nhân viên để gộp nhóm · Kéo chấm cổng để nối dây · Space + kéo để di chuyển")}</span>
+        </div>
+      </div>
+
+      {/* Right-Click Context Menu */}
+      {ctxMenu && (
+        <div
+          style={{ left: menuPosition.left, top: menuPosition.top }}
+          onMouseDown={(e) => e.stopPropagation()}
+          className="fixed z-50 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-xl"
+        >
+          {ctxMenu.kind === "canvas" && (
+            <div className="flex flex-col gap-0.5 text-xs">
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-3">{t("Tạo nút mới tại đây")}</div>
+              <MenuBtn
+                icon={<UserPlus className="size-3.5 text-sky-600" />}
+                label={t("Tạo nhân viên AI mới")}
+                onClick={() => {
+                  const pos = { x: ctxMenu.canvasX, y: ctxMenu.canvasY };
+                  setCtxMenu(null);
+                  onCreateEmployeeAt(pos);
+                }}
+              />
+              <MenuBtn
+                icon={<Users className="size-3.5 text-[#b4232c]" />}
+                label={t("Tạo nhóm / phòng ban mới")}
+                onClick={() => {
+                  const pos = { x: ctxMenu.canvasX, y: ctxMenu.canvasY };
+                  setCtxMenu(null);
+                  onCreateGroupAt(pos);
+                }}
+              />
+              <div className="my-1 border-t border-line/70" />
+              <MenuBtn
+                icon={<LogIn className="size-3.5 text-emerald-600" />}
+                label={t("Cổng đầu vào (Web / API / Thủ công)")}
+                onClick={() => {
+                  onCreateNode({ kind: "input", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { sourceType: "manual" } });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<LogOut className="size-3.5 text-amber-600" />}
+                label={t("Cổng đầu ra (Duyệt / Lưu / Trả nguồn)")}
+                onClick={() => {
+                  onCreateNode({ kind: "output", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { targetType: "review_gate" } });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<GitBranch className="size-3.5 text-indigo-600" />}
+                label={t("Nút phân nhánh điều kiện")}
+                onClick={() => {
+                  onCreateNode({ kind: "router", x: ctxMenu.canvasX, y: ctxMenu.canvasY });
+                  setCtxMenu(null);
+                }}
+              />
+              <div className="my-1 border-t border-line/70" />
+              <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Phụ kiện mô hình & Công cụ ngoài")}</div>
+              <MenuBtn
+                icon={<Cpu className="size-3.5 text-cyan-600" />}
+                label={t("Arena AI (Đa mô hình sinh ảnh)")}
+                onClick={() => {
+                  onCreateNode({ kind: "tool", title: "Arena AI", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { provider: "arena_ai", toolMode: "image" } });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<Cpu className="size-3.5 text-cyan-600" />}
+                label={t("ChatGPT / OpenAI API")}
+                onClick={() => {
+                  onCreateNode({ kind: "tool", title: "ChatGPT API", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { provider: "openai_compat", toolMode: "image" } });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<Film className="size-3.5 text-cyan-600" />}
+                label={t("Google Colab / Flow Tạo hoạt hình")}
+                onClick={() => {
+                  onCreateNode({ kind: "tool", title: "Colab / Flow Video", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { provider: "colab_bridge", toolMode: "video" } });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<ExternalLink className="size-3.5 text-cyan-600" />}
+                label={t("Ghép thành phẩm FFmpeg")}
+                onClick={() => {
+                  onCreateNode({ kind: "tool", title: "FFmpeg Compose", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { provider: "ffmpeg_compose", toolMode: "compose" } });
+                  setCtxMenu(null);
+                }}
+              />
+              <div className="my-1 border-t border-line/70" />
+              <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Tài sản & Kiến thức đội nhóm")}</div>
+              <MenuBtn
+                icon={<Sparkles className="size-3.5 text-violet-600" />}
+                label={t("Kho Skill (SKILL.md)")}
+                onClick={() => {
+                  onCreateNode({ kind: "asset", title: t("Kho Skill"), x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { assetKind: "skill" } });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<FileText className="size-3.5 text-violet-600" />}
+                label={t("Tài liệu văn bản nhóm")}
+                onClick={() => {
+                  onCreateNode({ kind: "asset", title: t("Tài liệu nhóm"), x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { assetKind: "doc" } });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<Wand2 className="size-3.5 text-violet-600" />}
+                label={t("Thẻ mẫu lệnh (Prompt)")}
+                onClick={() => {
+                  onCreateNode({ kind: "asset", title: t("Thẻ mẫu lệnh"), x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { assetKind: "prompt_template" } });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<FolderOpen className="size-3.5 text-violet-600" />}
+                label={t("Thư mục tham khảo cục bộ")}
+                onClick={() => {
+                  onCreateNode({ kind: "asset", title: t("Thư mục tham khảo"), x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { assetKind: "local_dir" } });
+                  setCtxMenu(null);
+                }}
+              />
+
+              {(unplacedEmployees.length > 0 || unplacedGroups.length > 0) && (
+                <>
+                  <div className="my-1 border-t border-line/70" />
+                  <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Đặt nhân viên / nhóm có sẵn")}</div>
+                  {unplacedGroups.slice(0, 4).map((g) => (
+                    <MenuBtn
+                      key={g.id}
+                      icon={<Users className="size-3.5 text-ink-2" />}
+                      label={g.name}
+                      onClick={() => {
+                        onCreateNode({ kind: "group", title: g.name, refId: g.id, x: ctxMenu.canvasX, y: ctxMenu.canvasY });
+                        setCtxMenu(null);
+                      }}
+                    />
+                  ))}
+                  {unplacedEmployees.slice(0, 4).map((emp) => (
+                    <MenuBtn
+                      key={emp.id}
+                      icon={<UserPlus className="size-3.5 text-ink-2" />}
+                      label={`${emp.name} (@${emp.handle})`}
+                      onClick={() => {
+                        onCreateNode({ kind: "employee", title: emp.name, refId: emp.id, x: ctxMenu.canvasX, y: ctxMenu.canvasY });
+                        setCtxMenu(null);
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+
+          {ctxMenu.kind === "node" && (() => {
+            const node = nodeMap.get(ctxMenu.nodeId);
+            if (!node) return null;
+            const boundGroup = node.kind === "group" && node.refId ? grpMap.get(node.refId) ?? null : null;
+            const boundEmp = node.kind === "employee" && node.refId ? empMap.get(node.refId) ?? null : null;
+            return (
+              <div className="flex flex-col gap-0.5 text-xs">
+                <div className="truncate px-2 py-1 text-[11px] font-semibold text-ink">{boundGroup?.name ?? boundEmp?.name ?? node.title}</div>
+                {node.kind === "group" && boundGroup && (
+                  <>
+                    <MenuBtn
+                      icon={<MessagesSquare className="size-3.5 text-accent-ink" />}
+                      label={t("Mở / Tạo hội thoại nhóm")}
+                      onClick={() => {
+                        onOpenGroupChat(boundGroup.id, "chat");
+                        setCtxMenu(null);
+                      }}
+                    />
+                    <MenuBtn
+                      icon={<Play className="size-3.5 text-emerald-600" />}
+                      label={t("Giao việc nhóm (Trưởng nhóm điều phối)")}
+                      onClick={() => {
+                        onOpenGroupChat(boundGroup.id, "task");
+                        setCtxMenu(null);
+                      }}
+                    />
+                    <MenuBtn
+                      icon={<BookOpen className="size-3.5 text-violet-600" />}
+                      label={t("Kiến thức & ghi chú nhóm")}
+                      onClick={() => {
+                        onOpenGroupKnowledge(boundGroup.id);
+                        setCtxMenu(null);
+                      }}
+                    />
+                    <MenuBtn
+                      icon={<UserPlus className="size-3.5 text-sky-600" />}
+                      label={t("Quản lý thành viên & trưởng nhóm")}
+                      onClick={() => {
+                        onQuickAddGroupMembers(boundGroup);
+                        setCtxMenu(null);
+                      }}
+                    />
+                    {boundGroup.memberIds.length > 0 && (
+                      <div className="my-0.5 border-t border-line/60 pt-0.5">
+                        {boundGroup.memberIds.slice(0, 4).map((mid) => {
+                          const m = empMap.get(mid);
+                          if (!m || m.id === boundGroup.leaderId) return null;
+                          return (
+                            <MenuBtn
+                              key={mid}
+                              icon={<Crown className="size-3.5 text-amber-600" />}
+                              label={t("Chọn {name} làm trưởng nhóm", { name: m.name })}
+                              onClick={() => {
+                                onSetGroupLeader(boundGroup, m.id);
+                                setCtxMenu(null);
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {node.kind === "employee" && (
+                  <>
+                    {boundEmp && (
+                      <>
+                        <MenuBtn
+                          icon={<MessageSquare className="size-3.5 text-sky-600" />}
+                          label={t("Chat riêng ngay trên sơ đồ")}
+                          onClick={() => {
+                            onOpenEmployeeChat(boundEmp.id);
+                            setCtxMenu(null);
+                          }}
+                        />
+                        <MenuBtn
+                          icon={<Users className="size-3.5 text-ink-2" />}
+                          label={t("Mở trang hồ sơ nhân viên")}
+                          onClick={() => {
+                            onOpenEmployeeProfile(boundEmp.id);
+                            setCtxMenu(null);
+                          }}
+                        />
+                      </>
+                    )}
+                    <MenuBtn
+                      icon={<Boxes className="size-3.5 text-[#b4232c]" />}
+                      label={
+                        selectedEmployeeNodeIds.length > 1
+                          ? t("Gộp {n} nhân viên đã chọn thành nhóm", { n: formatNumber(selectedEmployeeNodeIds.length) })
+                          : t("Đóng gói thành nhóm mới")
+                      }
+                      onClick={() => {
+                        const ids = selectedEmployeeNodeIds.includes(node.id) ? selectedEmployeeNodeIds : [node.id];
+                        setCtxMenu(null);
+                        onGroupSelectedEmployees(ids);
+                      }}
+                    />
+                  </>
+                )}
+
+                {node.kind === "asset" && onSyncAsset && (
+                  <MenuBtn
+                    icon={<RefreshCw className="size-3.5 text-violet-600" />}
+                    label={t("Đồng bộ ngay vào các nhóm đã nối")}
+                    onClick={() => {
+                      onSyncAsset(node.id);
+                      setCtxMenu(null);
+                    }}
+                  />
+                )}
+
+                {node.kind !== "asset" && onStartRunFromNode && (
+                  <MenuBtn
+                    icon={<Play className="size-3.5 text-emerald-600" />}
+                    label={t("Chạy luồng bắt đầu từ nút này")}
+                    onClick={() => {
+                      onStartRunFromNode(node.id);
+                      setCtxMenu(null);
+                    }}
+                  />
+                )}
+
+                <MenuBtn
+                  icon={<Settings2 className="size-3.5 text-ink-2" />}
+                  label={t("Cấu hình thuộc tính nút")}
+                  onClick={() => {
+                    onInspectNode(node.id);
+                    setCtxMenu(null);
+                  }}
+                />
+                <div className="my-1 border-t border-line/70" />
+                <MenuBtn
+                  danger
+                  icon={<Trash2 className="size-3.5" />}
+                  label={selectedNodeIds.length > 1 ? t("Gỡ {n} nút khỏi sơ đồ", { n: formatNumber(selectedNodeIds.length) }) : t("Gỡ nút khỏi sơ đồ")}
+                  onClick={() => {
+                    const ids = selectedSet.has(node.id) ? selectedNodeIds : [node.id];
+                    onDeleteNodes(ids);
+                    setCtxMenu(null);
+                  }}
+                />
+              </div>
+            );
+          })()}
+
+          {ctxMenu.kind === "edge" && (
+            <div className="flex flex-col gap-0.5 text-xs">
+              <MenuBtn
+                icon={<Settings2 className="size-3.5 text-ink-2" />}
+                label={t("Cấu hình luật dây nối")}
+                onClick={() => {
+                  onInspectEdge(ctxMenu.edgeId);
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                danger
+                icon={<Trash2 className="size-3.5" />}
+                label={t("Xoá dây nối")}
+                onClick={() => {
+                  onDeleteEdge(ctxMenu.edgeId);
+                  setCtxMenu(null);
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MenuBtn({
+  icon,
+  label,
+  danger,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors",
+        danger ? "text-danger-ink hover:bg-danger-soft/70" : "text-ink hover:bg-ink/8",
+      )}
+    >
+      <span className="shrink-0">{icon}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </button>
+  );
+}

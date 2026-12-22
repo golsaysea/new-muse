@@ -14,8 +14,8 @@ export type RouteMatch =
   | { name: "accounts"; id?: string; panel?: "preview" | "takeover" | "login" }
   | { name: "settings"; tab: string }
   | { name: "guide"; slug?: string }
-  /** Build 4.0/5.0 — /employees · /employees/groups · /employees/portal · /employees/tasks[/:code] · /employees/:id[/tasks/:code]. */
-  | { name: "employees"; id?: string; tab?: "tasks" | "groups" | "portal"; taskCode?: string };
+  /** Build 4.0/5.0/6.0 — /employees (Mind-Map default) · /employees/team · /employees/groups · /employees/portal · /employees/tasks[/:code] · /employees/:id[/tasks/:code]. */
+  | { name: "employees"; id?: string; tab?: "tasks" | "groups" | "portal" | "team"; taskCode?: string };
 
 export const NAV = [
   { route: "/studio", label: "Studio", key: "1" },
@@ -54,10 +54,11 @@ export function match(route: string): RouteMatch {
     case "guide":
       return b ? { name: "guide", slug: b } : { name: "guide" };
     case "employees":
-      // An employee id starts with `em_`, so "tasks" / "groups" in its place selects the tab.
+      // An employee id starts with `em_`, so "tasks" / "groups" / "portal" / "team" in its place selects the tab.
       if (b === "tasks") return { name: "employees", tab: "tasks", taskCode: c };
       if (b === "groups") return { name: "employees", tab: "groups" };
       if (b === "portal") return { name: "employees", tab: "portal" };
+      if (b === "team") return { name: "employees", tab: "team" };
       return { name: "employees", id: b, taskCode: c === "tasks" ? d : undefined };
     default:
       return { name: "studio" };

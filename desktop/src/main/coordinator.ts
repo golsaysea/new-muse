@@ -2322,6 +2322,16 @@ export class Coordinator {
     return this.accountView(acc.id)!;
   }
 
+  loginEmailHints(): Record<string, string> {
+    return this.repo.getLoginEmailHints();
+  }
+
+  setLoginEmailHint(id: string, email: string | null): Record<string, string> {
+    this.mustAccount(id);
+    this.repo.setLoginEmailHint(id, email);
+    return this.repo.getLoginEmailHints();
+  }
+
   /** AC-ROT-03 — “Vẫn dùng để tạo ảnh/video”: whether an employee's account still takes automatic image/video work. */
   setMediaWhenStaffed(id: string, on: boolean): Account {
     this.mustAccount(id);

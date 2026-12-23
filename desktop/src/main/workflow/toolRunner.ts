@@ -5,7 +5,9 @@ import { promisify } from "node:util";
 import {
   DEFAULT_TOOL_BASE_URL,
   DEFAULT_TOOL_MODEL,
+  DEFAULT_TOOL_WEB_URL,
   safeExternalHttpUrl,
+  type OpenToolBrowserResult,
   type WorkflowNode,
   type WorkflowRunFile,
   type WorkflowToolMode,
@@ -66,6 +68,16 @@ export interface ToolRunnerDeps {
   fetchImpl: typeof fetch;
   makePreviewUrl: (filePath: string) => string;
   now: () => number;
+  openBrowser?: (opts: {
+    slotId: string;
+    title: string;
+    url: string;
+    mode: "builtin_session" | "local_browser_cdp";
+    browserId?: string;
+    browserExePath?: string;
+    cdpPort?: number;
+    promptToCopy?: string;
+  }) => Promise<OpenToolBrowserResult>;
 }
 
 /**
@@ -88,6 +100,43 @@ export async function runToolNode(
   const model = (node.config.model || DEFAULT_TOOL_MODEL[provider]).trim();
   const prefix = (node.config.promptPrefix || "").trim();
   const prompt = prefix ? `${prefix}\n\n${inputText}`.trim() : inputText.trim();
+
+  // Persistent built-in session OR user's own local Chrome/Edge via CDP (login-once cookies, never asks AI for passwords)
+  const browserMode = node.config.browserMode ?? "api";
+  if (provider !== "ffmpeg_compose" && (browserMode === "builtin_session" || browserMode === "local_browser_cdp")) {
+    const rawUrl = (node.config.toolWebUrl || DEFAULT_TOOL_WEB_URL[provider] || "").trim();
+    const safeWeb = safeExternalHttpUrl(rawUrl);
+    if (safeWeb && deps.openBrowser) {
+      try {
+        const opened = await deps.openBrowser({
+          slotId: node.id,
+          title: node.title,
+          url: safeWeb,
+          mode: browserMode,
+          browserId: node.config.browserId,
+          browserExePath: node.config.browserExePath,
+          cdpPort: node.config.cdpPort,
+          promptToCopy: prompt,
+        });
+        const label =
+          opened.mode === "local_browser_cdp"
+            ? `${opened.browserName ?? "Browser"} (CDP :${opened.cdpPort ?? 9222})`
+            : "Cửa sổ đăng nhập tích hợp";
+        return {
+          status: "needs_manual",
+          message: `Đã mở ${safeWeb} qua ${label} và chép sẵn lệnh vào khay nhớ tạm — hoàn tất tạo trên web rồi đính kèm ảnh/MP4 tại bảng Duyệt để đi tiếp.`,
+          files: [...inputFiles],
+        };
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        return {
+          status: "needs_manual",
+          message: `Không tự mở được trình duyệt (${reason}) — hãy mở ${safeWeb} thủ công rồi đính kèm tệp tại bảng Duyệt.`,
+          files: [...inputFiles],
+        };
+      }
+    }
+  }
   const targetDir = (node.config.outputDir || "").trim() || outputDir;
   fs.mkdirSync(targetDir, { recursive: true });
 

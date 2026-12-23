@@ -26,13 +26,16 @@ import {
   WORKFLOW_DESC_MAX,
   WORKFLOW_TITLE_MAX,
   type WorkflowAssetSyncResult,
+  type WorkflowCleanupResult,
   type WorkflowEdge,
   type WorkflowEdgeKind,
   type WorkflowGraph,
+  type WorkflowGraphSummary,
   type WorkflowNode,
   type WorkflowNodeConfig,
   type WorkflowNodeKind,
   type WorkflowPortSide,
+  type WorkflowTemplateItem,
   type WorkflowTriggerMode,
   type WorkflowViewport,
 } from "../../shared/workflow";
@@ -114,6 +117,200 @@ export class WorkflowService {
       throw new CommandError("Không tìm thấy sơ đồ luồng việc này", "not_found");
     }
     return this.decorateGraph(this.seedDefaultGraph());
+  }
+
+  /** Lists all mind-map projects (ensuring at least the default workspace exists). */
+  listGraphs(): WorkflowGraphSummary[] {
+    if (!this.store.getGraph(DEFAULT_WORKFLOW_GRAPH_ID)) {
+      this.seedDefaultGraph();
+    }
+    return this.store.listGraphs();
+  }
+
+  /** Creates a brand-new project canvas with a starter Request Intake Port. */
+  createGraph(input: { name: unknown; description?: unknown }): WorkflowGraph {
+    const name = cleanSingleLine(input.name, WORKFLOW_TITLE_MAX);
+    if (!name) throw new CommandError("Nhập tên dự án", "validation");
+    const desc = typeof input.description === "string" ? cleanSingleLine(input.description, WORKFLOW_DESC_MAX) : "";
+    const now = this.now();
+    const graph = this.store.tx(() => {
+      const created = this.store.createGraph({ name, description: desc, now });
+      this.store.insertNode({
+        graphId: created.id,
+        kind: "input",
+        title: "Cổng tiếp nhận yêu cầu",
+        x: 64,
+        y: 160,
+        w: DEFAULT_NODE_SIZE.input.w,
+        h: DEFAULT_NODE_SIZE.input.h,
+        config: { sourceType: "manual" },
+        now,
+      });
+      return this.store.getGraph(created.id)!;
+    });
+    this.emitGraph(graph);
+    return this.decorateGraph(graph);
+  }
+
+  /** Duplicates an existing project canvas (nodes, wires, tool/asset configs) into a new independent project. */
+  duplicateGraph(sourceGraphId: string, nameInput: unknown): WorkflowGraph {
+    const src = this.store.getGraph(sourceGraphId);
+    if (!src) throw new CommandError("Không tìm thấy sơ đồ luồng việc này", "not_found");
+    const name = cleanSingleLine(nameInput, WORKFLOW_TITLE_MAX) || `${src.name} (Bản sao)`;
+    const now = this.now();
+    const cloned = this.store.tx(() => {
+      const created = this.store.createGraph({ name, description: src.description, viewport: src.viewport, now });
+      const idMap = new Map<string, string>();
+      for (const n of src.nodes) {
+        const copy = this.store.insertNode({
+          graphId: created.id,
+          kind: n.kind,
+          title: n.title,
+          refId: n.refId,
+          parentNodeId: null,
+          x: n.x,
+          y: n.y,
+          w: n.w,
+          h: n.h,
+          config: { ...n.config, hasSecret: undefined },
+          now,
+        });
+        idMap.set(n.id, copy.id);
+      }
+      for (const n of src.nodes) {
+        if (n.parentNodeId && idMap.has(n.parentNodeId)) {
+          this.store.updateNode(idMap.get(n.id)!, { parentNodeId: idMap.get(n.parentNodeId)! }, now);
+        }
+      }
+      for (const e of src.edges) {
+        const from = idMap.get(e.fromNodeId);
+        const to = idMap.get(e.toNodeId);
+        if (!from || !to) continue;
+        this.store.insertEdge({
+          graphId: created.id,
+          fromNodeId: from,
+          fromPort: e.fromPort,
+          toNodeId: to,
+          toPort: e.toPort,
+          kind: e.kind,
+          label: e.label,
+          triggerMode: e.triggerMode,
+          conditionKeyword: e.conditionKeyword,
+          promptTemplate: e.promptTemplate,
+          maxLoops: e.maxLoops,
+          cooldownSec: e.cooldownSec,
+          enabled: e.enabled,
+          now,
+        });
+      }
+      return this.store.getGraph(created.id)!;
+    });
+    this.emitGraph(cloned);
+    return this.decorateGraph(cloned);
+  }
+
+  /** Deletes a project canvas (refuses to delete the final remaining project). */
+  deleteGraph(graphId: string): { deleted: boolean; nextGraphId: string } {
+    const all = this.listGraphs();
+    if (all.length <= 1) {
+      throw new CommandError("Không thể xoá dự án duy nhất còn lại", "conflict");
+    }
+    const existing = this.store.getGraph(graphId);
+    if (!existing) throw new CommandError("Không tìm thấy sơ đồ luồng việc này", "not_found");
+    // Clean up any Vault secrets tied to tool nodes inside the deleted project
+    if (this.vault) {
+      for (const n of existing.nodes) {
+        if (n.kind === "tool") {
+          try {
+            this.vault.delete(toolSecretKey(n.id));
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    }
+    this.store.deleteGraph(graphId);
+    const remaining = this.store.listGraphs();
+    const nextGraphId = remaining[0]?.id ?? DEFAULT_WORKFLOW_GRAPH_ID;
+    const next = this.getGraph(nextGraphId);
+    this.emitGraph(next);
+    return { deleted: true, nextGraphId };
+  }
+
+  /** Lists reusable Tool and Team Asset nodes across ALL projects so any project can pull from the Master Library. */
+  listGlobalTemplates(): WorkflowTemplateItem[] {
+    const raw = this.store.listAllNodesByKinds(["tool", "asset"]);
+    const seen = new Set<string>();
+    const out: WorkflowTemplateItem[] = [];
+    for (const n of raw) {
+      const sig =
+        n.kind === "tool"
+          ? `tool:${n.title}:${n.config.provider ?? ""}:${n.config.model ?? ""}:${n.config.baseUrl ?? ""}:${n.config.browserMode ?? ""}`
+          : `asset:${n.title}:${n.config.assetKind ?? ""}:${n.config.slug ?? ""}:${n.config.localPath ?? ""}`;
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      out.push({
+        sourceNodeId: n.id,
+        sourceGraphId: n.graphId,
+        sourceGraphName: n.graphName,
+        kind: n.kind as "tool" | "asset",
+        title: n.title,
+        config: n.kind === "tool" ? { ...n.config, hasSecret: this.hasSecretFor(n.id) } : n.config,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Sweeps orphan/broken nodes (pointing to deleted employees or deleted groups, OR employees with broken/missing accounts when requested)
+   * across all projects (or one project) and cleans dead member references out of groups.
+   */
+  cleanupBrokenNodes(opts: { graphId?: string; removeBrokenAccountNodes?: boolean } = {}): WorkflowCleanupResult {
+    const now = this.now();
+    const emps = this.employees.list();
+    const empById = new Map(emps.map((e) => [e.id, e]));
+    const grpList = this.groups.listGroups();
+    const grpIds = new Set(grpList.map((g) => g.id));
+
+    let cleanedGroups = 0;
+    for (const g of grpList) {
+      const validMembers = g.memberIds.filter((id) => empById.has(id));
+      const validLeader = g.leaderId && validMembers.includes(g.leaderId) ? g.leaderId : (validMembers[0] ?? null);
+      if (validMembers.length !== g.memberIds.length || validLeader !== g.leaderId) {
+        this.groups.updateGroup(g.id, { memberIds: validMembers, leaderId: validLeader });
+        cleanedGroups++;
+      }
+    }
+
+    const targets = opts.graphId ? [opts.graphId] : this.listGraphs().map((g) => g.id);
+    let removedNodes = 0;
+    const affectedGraphIds: string[] = [];
+
+    for (const gid of targets) {
+      const g = this.store.getGraph(gid);
+      if (!g) continue;
+      const deadNodeIds: string[] = [];
+      for (const n of g.nodes) {
+        if (n.kind === "employee") {
+          if (!n.refId || !empById.has(n.refId)) {
+            deadNodeIds.push(n.id);
+          } else if (opts.removeBrokenAccountNodes) {
+            const emp = empById.get(n.refId)!;
+            if (emp.status === "needs_account" || !emp.accountId || Boolean(emp.accountTrouble)) deadNodeIds.push(n.id);
+          }
+        } else if (n.kind === "group") {
+          if (n.refId && !grpIds.has(n.refId)) deadNodeIds.push(n.id);
+        }
+      }
+      if (deadNodeIds.length > 0) {
+        removedNodes += this.store.deleteNodes(gid, deadNodeIds, now);
+        affectedGraphIds.push(gid);
+        const updated = this.store.getGraph(gid);
+        if (updated) this.emitGraph(updated);
+      }
+    }
+
+    return { removedNodes, cleanedGroups, affectedGraphIds };
   }
 
   /** Stores or clears an encrypted API Key / Bearer Token in OS Vault for a Tool node (never written to SQLite). */

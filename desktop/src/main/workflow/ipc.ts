@@ -7,12 +7,14 @@ import {
   type WorkflowViewport,
 } from "../../shared/workflow";
 import { CommandError } from "../commandError";
+import type { BrowserBridge } from "./browserBridge";
 import type { WorkflowEngine } from "./engine";
 import type { WorkflowService } from "./service";
 
 export interface WorkflowShell {
   pickDirectory(): Promise<string | null>;
   openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee"): Promise<string | null>;
+  pickExecutable?(): Promise<string | null>;
 }
 
 export class WorkflowIpc {
@@ -20,6 +22,7 @@ export class WorkflowIpc {
     private readonly workflow: WorkflowService | null | undefined,
     private readonly engine: WorkflowEngine | null | undefined,
     private readonly sh: WorkflowShell,
+    private readonly browsers?: BrowserBridge | null,
   ) {}
 
   static handles(name: string): boolean {
@@ -36,12 +39,38 @@ export class WorkflowIpc {
     return this.engine;
   }
 
+  private mustBrowsers(): BrowserBridge {
+    if (!this.browsers) throw new CommandError("Cầu nối trình duyệt chưa sẵn sàng", "unavailable");
+    return this.browsers;
+  }
+
   async run(name: string, a: Record<string, unknown> & { id?: string }): Promise<unknown> {
     const w = this.mustWorkflow();
     const graphId = typeof a.graphId === "string" && a.graphId ? a.graphId : DEFAULT_WORKFLOW_GRAPH_ID;
     switch (name) {
       case "workflow.get":
         return w.getGraph(graphId);
+      case "workflow.listGraphs":
+        return w.listGraphs();
+      case "workflow.createGraph":
+        return w.createGraph({ name: a.name, description: a.description });
+      case "workflow.duplicateGraph":
+        return w.duplicateGraph(String(a.graphId), a.name);
+      case "workflow.deleteGraph":
+        return w.deleteGraph(String(a.graphId));
+      case "workflow.globalTemplates":
+        return w.listGlobalTemplates();
+      case "workflow.cleanupBroken":
+        return w.cleanupBrokenNodes({
+          graphId: typeof a.graphId === "string" ? a.graphId : undefined,
+          removeBrokenAccountNodes: !!a.removeBrokenAccountNodes,
+        });
+      case "workflow.approveNodePending":
+        return this.mustEngine().approveAllPendingForNode(
+          graphId,
+          String(a.nodeId),
+          typeof a.reviewerNote === "string" ? a.reviewerNote : "",
+        );
       case "workflow.updateGraph":
         return w.updateGraph(graphId, {
           name: a.name,
@@ -168,6 +197,38 @@ export class WorkflowIpc {
       }
       case "workflow.auditList":
         return this.mustEngine().listAudit(typeof a.limit === "number" ? a.limit : 100);
+      case "workflow.browserDetect": {
+        const extra = Array.isArray(a.extraPorts) ? (a.extraPorts as number[]) : [];
+        return this.mustBrowsers().detectEnvironment(extra);
+      }
+      case "workflow.openToolBrowser": {
+        const b = this.mustBrowsers();
+        const graph = w.getGraph(graphId);
+        const node = typeof a.nodeId === "string" ? graph.nodes.find((n) => n.id === a.nodeId) ?? null : null;
+        const url = node
+          ? b.resolveToolWebUrl(node, typeof a.url === "string" ? a.url : undefined)
+          : typeof a.url === "string" && a.url.trim()
+            ? a.url.trim()
+            : "https://chatgpt.com";
+        const mode =
+          a.mode === "builtin_session" || a.mode === "local_browser_cdp"
+            ? a.mode
+            : node?.config.browserMode === "local_browser_cdp"
+              ? "local_browser_cdp"
+              : "builtin_session";
+        return b.openToolBrowser({
+          slotId: node?.id ?? "manual_tool",
+          title: node?.title ?? "Trình duyệt công cụ AI",
+          url,
+          mode,
+          browserId: typeof a.browserId === "string" ? a.browserId : node?.config.browserId,
+          browserExePath: typeof a.browserExePath === "string" ? a.browserExePath : node?.config.browserExePath,
+          cdpPort: typeof a.cdpPort === "number" ? a.cdpPort : node?.config.cdpPort,
+          promptToCopy: typeof a.promptToCopy === "string" ? a.promptToCopy : undefined,
+        });
+      }
+      case "workflow.pickBrowserExe":
+        return { path: this.sh.pickExecutable ? await this.sh.pickExecutable() : null };
     }
     throw new CommandError("Lệnh không hợp lệ", "unknown_command");
   }

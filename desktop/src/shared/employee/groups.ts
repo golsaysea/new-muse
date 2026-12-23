@@ -22,7 +22,7 @@ export type GroupMode = "study" | "task" | "chat";
 export type CrossMode = "leaders" | "all";
 export type GroupSessionState = "idle" | "running" | "paused" | "done" | "failed";
 export type GroupSenderType = "user" | "leader" | "member" | "system";
-export type GroupPostAction = "note" | "leader" | "employee" | "all";
+export type GroupPostAction = "note" | "leader" | "employee" | "all" | "relay";
 
 export interface Group {
   id: string;
@@ -316,6 +316,30 @@ export function pickNextSpeaker(opts: {
     }
     const waveDir = waveUser ? parseControlDirectives(waveUser.content, participants) : null;
     const waveRole = waveUser?.senderRole ?? "";
+
+    // 0. Active live relay mode (`user:relay:<rounds>`): members talk back-and-forth across multiple live turns automatically!
+    if (waveRole.startsWith("user:relay:")) {
+      const requested = Number.parseInt(waveRole.slice("user:relay:".length), 10);
+      const relayCap = Math.max(2, Math.min(8, Number.isFinite(requested) ? requested : 4));
+      const limit = Math.min(relayCap, session.maxRounds);
+      if (waveAiMsgs.length >= limit) return { action: "wait_user" };
+      const activePool = participants.filter((p) => p.hasAccount);
+      const pool = activePool.length > 0 ? activePool : participants;
+      if (waveAiMsgs.length === 0) {
+        const opener = pool.find((p) => p.employeeId === primaryLeader.employeeId) ?? pool[0]!;
+        return { action: "ask", participant: opener, reason: "leader_open" };
+      }
+      if (lastAi && lastMsg?.senderType !== "user") {
+        const dir = parseControlDirectives(lastAi.content, pool);
+        const chainedId = [dir.explicitNextId, ...dir.mentionedIds].find(
+          (id): id is string => !!id && id !== lastAi.senderId,
+        );
+        const chained = chainedId ? pool.find((p) => p.employeeId === chainedId) : null;
+        if (chained) return { action: "ask", participant: chained, reason: "mentioned" };
+      }
+      const next = pool.find((p) => !spokenInWave.has(p.employeeId)) ?? pool.find((p) => p.employeeId !== lastAi?.senderId) ?? pool[0]!;
+      return { action: "ask", participant: next, reason: "round_robin" };
+    }
 
     // 1. Broadcast mode (`@all`/`@所有人`, or `user:all` when the message didn't narrow to specific `@handle`s): everyone speaks once in order, then waits for user.
     if (waveDir?.mentionAll || (waveRole === "user:all" && (waveDir?.mentionedIds.length ?? 0) === 0)) {

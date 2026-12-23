@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { shrinkImage } from "./imageFit";
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, screen, shell, systemPreferences, Tray } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, screen, session, shell, systemPreferences, Tray } from "electron";
 import { registerAllLocales } from "@content/locales/all";
 import { BRAND } from "../shared/brand";
 import { EVENT_BATCH_MS, HEARTBEAT_MS } from "../shared/constants";
@@ -37,9 +37,11 @@ import { TaskService } from "./employee/tasks";
 import { staffHooks, taskHost, type Staff } from "./employee/wire";
 import { PortalService } from "./portal/service";
 import { PortalStore } from "./portal/store";
+import { BrowserBridge } from "./workflow/browserBridge";
 import { WorkflowEngine } from "./workflow/engine";
 import { WorkflowService } from "./workflow/service";
 import { WorkflowStore } from "./workflow/store";
+import { isOpenableUrl } from "../shared/extraPages";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
 import { MediaStore } from "./media";
@@ -392,6 +394,8 @@ async function boot(): Promise<void> {
     beforeSend: (id, signal) => coordRef?.exec.paced(id, signal) ?? Promise.resolve(),
     vibesEnabled: () => false,
     activeSite: (id) => coordRef?.activeSite(id) ?? null,
+    loginEmailFor: (id) => repo.getLoginEmailHint(id),
+    copyText: (text) => clipboard.writeText(text),
     log: (level, msg, data) => logger.log(level, "account", msg, data),
     icon,
   });
@@ -596,6 +600,80 @@ async function boot(): Promise<void> {
     },
     vault,
   );
+  const toolWindows = new Map<string, BrowserWindow>();
+  const openPersistentToolWindow = async (slotId: string, url: string, title: string): Promise<void> => {
+    const safeSlot = slotId.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48) || "default";
+    let win = toolWindows.get(safeSlot);
+    if (!win || win.isDestroyed()) {
+      const part = session.fromPartition(`persist:tool-${safeSlot}`);
+      await part.setProxy({ mode: "system" }).catch(() => undefined);
+      win = new BrowserWindow({
+        width: 1220,
+        height: 820,
+        minWidth: 840,
+        minHeight: 560,
+        title: `${BRAND.name} — ${title}`,
+        icon,
+        autoHideMenuBar: true,
+        backgroundColor: "#F6F3EC",
+        webPreferences: {
+          session: part,
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          spellcheck: false,
+        },
+      });
+      win.setMenu(null);
+      win.webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+      const guardNav = (e: { preventDefault(): void }, nextUrl: string) => {
+        if (!isOpenableUrl(nextUrl)) e.preventDefault();
+      };
+      win.webContents.on("will-navigate", guardNav);
+      win.webContents.on("will-redirect", guardNav);
+      win.webContents.setWindowOpenHandler(({ url: popupUrl }) =>
+        isOpenableUrl(popupUrl)
+          ? {
+              action: "allow",
+              overrideBrowserWindowOptions: {
+                parent: win,
+                autoHideMenuBar: true,
+                width: 540,
+                height: 740,
+                webPreferences: { session: part, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
+              },
+            }
+          : { action: "deny" },
+      );
+      win.on("closed", () => {
+        if (toolWindows.get(safeSlot) === win) toolWindows.delete(safeSlot);
+      });
+      toolWindows.set(safeSlot, win);
+    }
+    win.setTitle(`${BRAND.name} — ${title}`);
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    const cur = win.webContents.getURL();
+    let sameOrigin = false;
+    try {
+      sameOrigin = !!cur && new URL(cur).origin === new URL(url).origin;
+    } catch {
+      sameOrigin = false;
+    }
+    if (!sameOrigin) {
+      await win.loadURL(url).catch((e) => {
+        if (!/ERR_ABORTED/.test(String(e))) logger.log("warn", "browser", "tool window load failed", { error: String(e) });
+      });
+    }
+  };
+  const browserBridge = new BrowserBridge({
+    profileRoot: () => path.join(paths.local, "tool-browsers"),
+    openBuiltinSession: openPersistentToolWindow,
+    copyText: (text) => clipboard.writeText(text),
+    fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+  });
   const workflowEngine = new WorkflowEngine(workflowStore, workflow, employeeStore, tasks, groups, vault, {
     now: () => Date.now(),
     emit,
@@ -604,6 +682,7 @@ async function boot(): Promise<void> {
     fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
     outputRoot: () => coord.settings().libraryDir,
     makePreviewUrl: (filePath) => localMediaUrl(filePath),
+    openBrowser: (opts) => browserBridge.openToolBrowser(opts),
   });
   // Test mode only: capabilities "verified" from the first tick, so a restart E2E does not race `__test.setVerified` (B37).
   if (TEST && process.env.NEW_MUSE_TEST_VERIFIED) {
@@ -635,6 +714,7 @@ async function boot(): Promise<void> {
     coord,
     services,
     staff,
+    workflow: { workflow, engine: workflowEngine, groups, browsers: browserBridge },
     vault,
     emit,
     notify: (n) => notify(n),
@@ -894,6 +974,10 @@ async function boot(): Promise<void> {
     void api.shutdown();
     void coord.stop();
     accounts.closeAll();
+    for (const tw of toolWindows.values()) {
+      if (!tw.isDestroyed()) tw.destroy();
+    }
+    toolWindows.clear();
     probe.destroy();
     tray?.destroy();
     flush();
@@ -958,6 +1042,11 @@ async function boot(): Promise<void> {
       // Test mode: E2E scripts cannot drive the native dialog, so they name the folder up front.
       if (TEST && process.env.NEW_MUSE_TEST_PICK_DIR) return process.env.NEW_MUSE_TEST_PICK_DIR;
       const r = await dialog.showOpenDialog(mainWindow!, { properties: ["openDirectory", "createDirectory"], defaultPath: coord.settings().libraryDir });
+      return r.canceled ? null : r.filePaths[0] ?? null;
+    },
+    pickExecutable: async () => {
+      const filters = process.platform === "win32" ? [{ name: "Trình duyệt (.exe)", extensions: ["exe"] }] : undefined;
+      const r = await dialog.showOpenDialog(mainWindow!, { properties: ["openFile"], filters });
       return r.canceled ? null : r.filePaths[0] ?? null;
     },
     openPath: (p) => shell.openPath(p),
@@ -1079,6 +1168,7 @@ async function boot(): Promise<void> {
     portal,
     workflow,
     workflowEngine,
+    browsers: browserBridge,
   });
 
   // Windows without a working COM activator relaunches the exe with the toast's launch argument; the

@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.8",
+    date: "2026-12-23",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add 12 Antigravity MCP workflow/browser tools with local Chrome/Edge/Brave detection & CDP bridge + persistent tool login windows; add Bulk Custom-Domain Email Import with a Safe-Batch Guided Login Queue (auto email prefill, cooldowns, zero password storage); add Multi-Project Mind-Map Switcher, Global Master Library with broken-account force-detach/force-delete & orphan node cleanup, canvas-node Muse browser takeover, 1-click individual & group-wide approvals, and Active Multi-Round Group Relay Chat.",
+        vi: "Bổ sung 12 công cụ MCP Antigravity điều khiển sơ đồ & trình duyệt (nhận diện Chrome/Edge/Brave cục bộ, cầu nối CDP và cửa sổ đăng nhập lưu phiên riêng); thêm nhập hàng loạt email tên miền riêng kèm hàng chờ đăng nhập theo đợt an toàn (tự điền email, nghỉ chống khoá, không lưu mật khẩu); nâng cấp Đa dự án Sơ đồ tư duy, Tổng kho toàn cục với xoá cưỡng chế nhân viên/tài khoản hỏng & dọn nút mồ côi, điều khiển cửa sổ Muse trực tiếp từ nút, phê duyệt nhanh cá nhân/toàn nhóm và thảo luận nhóm tiếp sức nhiều vòng chủ động.",
+        zh: "新增 12 个 Antigravity MCP 工作流与浏览器控制工具（自动识别本机 Chrome/Edge/Brave、支持 CDP 接管及内置持久登录窗口）；新增自有域名邮箱批量导入与安全分批登录队列（自动填邮箱、分批冷却防风控、绝不存密码）；新增多项目思维导图切换、全局统库（全员/全组/模板跨项目调用、故障员工强制解绑/强制删除与孤儿节点一键清理）、节点右键直接接管 Muse 窗口、单人/整组一键批准与多轮主动接力群聊。",
+        ja: "ローカル Chrome/Edge/Brave 検出・CDPブリッジ・永続ログイン窓口を備えた12個の Antigravity MCP ツールを追加。独自ドメインメールの一括取り込み＆安全バッチログインキュー（メール自動入力・冷却待機・パスワード非保存）、マルチプロジェクト切替、全スタッフ・テンプレートを集約するマスターライブラリ（異常スタッフ強制削除・孤立ノード整理）、ノード右クリックからの Muse ブラウザ操作、個別・グループ一括承認、複数ラウンド自律リレー議論を搭載しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.7",
     date: "2026-12-23",
     bytes: null,

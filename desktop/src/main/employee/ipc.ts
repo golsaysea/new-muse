@@ -170,8 +170,13 @@ export class StaffIpc {
       case "employee.remove":
         e.remove(a.id, a.confirmName);
         return null;
+      case "employee.forceRemove":
+        e.forceRemove(a.id);
+        return null;
       case "employee.detach":
         return e.detach(a.id);
+      case "employee.forceDetach":
+        return e.forceDetach(a.id);
       case "employee.sync":
         return e.sync(a.id);
       case "employee.readFile":
@@ -261,7 +266,14 @@ export class StaffIpc {
         return this.mustGroups().postMessage(a.id, a.content, {
           action: a.action as GroupPostAction | undefined,
           targetEmployeeId: a.targetEmployeeId as string | null | undefined,
+          relayRounds: typeof a.relayRounds === "number" ? a.relayRounds : undefined,
+          autonomous: typeof a.autonomous === "boolean" ? a.autonomous : undefined,
         });
+      case "group.approvePending":
+        return this.mustGroups().approvePendingForGroup(
+          String(a.groupId),
+          typeof a.replyText === "string" ? a.replyText : undefined,
+        );
       case "group.sessionRemove":
         this.mustGroups().deleteSession(a.id);
         return null;

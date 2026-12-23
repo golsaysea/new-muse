@@ -1,5 +1,6 @@
 import type {
   WorkflowAssetKind,
+  WorkflowBrowserMode,
   WorkflowEdge,
   WorkflowEdgeKind,
   WorkflowInputSource,
@@ -110,6 +111,27 @@ export const DEFAULT_TOOL_MODEL: Record<WorkflowToolProvider, string> = {
   colab_bridge: "wan2.1-i2v",
   ffmpeg_compose: "slideshow-mp4",
 };
+
+export const DEFAULT_TOOL_WEB_URL: Record<WorkflowToolProvider, string> = {
+  openai_compat: "https://chatgpt.com",
+  arena_ai: "https://arena.ai",
+  google_flow: "https://labs.google/fx/tools/flow",
+  colab_bridge: "https://colab.research.google.com",
+  ffmpeg_compose: "",
+};
+
+export const VALID_BROWSER_MODES: ReadonlySet<WorkflowBrowserMode> = new Set([
+  "api",
+  "builtin_session",
+  "local_browser_cdp",
+]);
+
+export const DEFAULT_CDP_PORTS: readonly number[] = [9222, 9223, 9224, 9225, 9229, 9333];
+
+export function clampCdpPort(v: unknown): number {
+  const n = typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 9222;
+  return Math.max(1024, Math.min(65535, n));
+}
 
 /** Copy-ready Python FastAPI server for any Google Colab notebook (ComfyUI / Wan2.1 / CogVideoX / AnimateDiff). */
 export const COLAB_BRIDGE_SNIPPET = `# Paste into a Google Colab cell to connect your GPU notebook to New-muse
@@ -268,6 +290,15 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
         : "9:16";
     if (typeof src.outputDir === "string") out.outputDir = cleanSingleLine(src.outputDir, 1_000);
     if (typeof src.promptPrefix === "string") out.promptPrefix = cleanMultiLine(src.promptPrefix, 2_000);
+    out.browserMode = VALID_BROWSER_MODES.has(src.browserMode as WorkflowBrowserMode)
+      ? (src.browserMode as WorkflowBrowserMode)
+      : prov === "google_flow"
+        ? "builtin_session"
+        : "api";
+    if (typeof src.browserId === "string") out.browserId = cleanSingleLine(src.browserId, 60);
+    if (typeof src.browserExePath === "string") out.browserExePath = cleanSingleLine(src.browserExePath, 1_000);
+    if (typeof src.cdpPort === "number") out.cdpPort = clampCdpPort(src.cdpPort);
+    if (typeof src.toolWebUrl === "string") out.toolWebUrl = cleanSingleLine(src.toolWebUrl, 500);
     if (typeof src.hasSecret === "boolean") out.hasSecret = src.hasSecret;
   } else if (kind === "router") {
     if (typeof src.defaultRouteLabel === "string") out.defaultRouteLabel = cleanSingleLine(src.defaultRouteLabel, 80);

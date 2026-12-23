@@ -414,6 +414,176 @@ const workflow: Catalog = {
   "Đã đồng bộ {name} tới {n} nhân viên ({path})": "{name} を {n} 名のスタッフに同期しました ({path})",
   "Chạy & Duyệt ({n})": "実行＆承認 ({n})",
   "Chạy & Duyệt": "実行＆承認",
+
+  // Build 6.3 — ローカルブラウザ検出、CDPブリッジ、永続ログイン窓口＆Antigravity MCP
+  "Liên kết trang web công cụ không hợp lệ (chỉ chấp nhận https:// hoặc localhost)":
+    "ツールのWeb URLが無効です（https:// または localhost のみ許可）",
+  "Cửa sổ phiên đăng nhập tích hợp chưa sẵn sàng": "内蔵の永続ログイン画面の準備ができていません",
+  "Không tìm thấy tệp thực thi trình duyệt đã chọn": "指定されたブラウザの実行ファイルが見つかりません",
+  "Không tìm thấy trình duyệt Chrome / Edge / Brave trên máy — hãy chọn tệp trình duyệt thủ công hoặc dùng Cửa sổ tích hợp":
+    "Chrome / Edge / Brave が検出されませんでした — ブラウザの実行ファイルを手動指定するか、内蔵ログイン画面を使ってください",
+  "Cửa sổ đăng nhập tích hợp": "内蔵永続ログイン画面",
+  "Đã mở {safeWeb} qua {label} và chép sẵn lệnh vào khay nhớ tạm — hoàn tất tạo trên web rồi đính kèm ảnh/MP4 tại bảng Duyệt để đi tiếp.":
+    "{label} で {safeWeb} を開き、プロンプトをクリップボードへコピーしました — Web上で生成後にレビュー画面へ画像/MP4を添付すると続行します。",
+  "Không tự mở được trình duyệt ({reason}) — hãy mở {safeWeb} thủ công rồi đính kèm tệp tại bảng Duyệt.":
+    "ブラウザを自動で開けませんでした ({reason}) — 手動で {safeWeb} を開き、レビュー画面へファイルを添付してください。",
+  "Cầu nối trình duyệt chưa sẵn sàng": "ローカルブラウザブリッジの準備ができていません",
+  "Trình duyệt công cụ AI": "AIツールブラウザ",
+  "Trình duyệt (.exe)": "ブラウザ (.exe)",
+  "Tìm thấy {n} trình duyệt cài sẵn và {c} cổng CDP đang chạy":
+    "インストール済みブラウザ {n} 件、稼働中のCDPポート {c} 件を検出しました",
+  "Đã mở {name} (cổng CDP {port})": "{name} を開きました (CDPポート {port})",
+  "Đã mở cửa sổ đăng nhập giữ phiên của New-muse": "New-museの永続ログイン画面を開きました",
+  "Cách kết nối / Đăng nhập": "接続・ログイン方式",
+  "Gọi API / Cầu nối tự động (Khoá Vault)": "自動API・ブリッジ連携 (ボルト鍵)",
+  "Cửa sổ đăng nhập giữ Cookie (New-muse)": "内蔵Cookie保持ウィンドウ (New-muse)",
+  "Nhận diện trình duyệt trên máy (Chrome / Edge / CDP)": "ローカルブラウザ検出 (Chrome / Edge / CDP)",
+  "Trang web công cụ": "ツールWeb URL",
+  "Bạn tự đăng nhập 1 lần để lưu Cookie — tuyệt đối không đưa mật khẩu cho AI.":
+    "一度ご自身でログインしてCookieを保持します — AIへパスワードを渡す必要はありません。",
+  "Trình duyệt máy & Cổng CDP": "ローカルブラウザ＆CDPポート",
+  "Đang quét…": "スキャン中…",
+  "Quét trình duyệt trên máy": "ローカルブラウザをスキャン",
+  "Chưa thấy trình duyệt nào mở cổng CDP — bấm nút mở bên dưới để tự khởi chạy hồ sơ riêng.":
+    "稼働中のCDPポートが見つかりません — 下のボタンから専用プロファイルで起動できます。",
+  "Cổng CDP": "CDPポート",
+  "Tệp trình duyệt riêng (tuỳ chọn)": "カスタムブラウザ実行ファイル（任意）",
+  "Mở bằng trình duyệt của tôi (CDP)": "自分のブラウザで開く (CDP)",
+  "Mở cửa sổ đăng nhập giữ Cookie": "永続ログイン画面を開く",
+  "Mở trang web ChatGPT": "ChatGPT サイトを開く",
+  "Giữ Cookie": "Cookie保持",
+  "Kết nối AI ngoài (MCP)": "外部AI連携 (MCP)",
+  "Chép cấu hình MCP (Antigravity)": "MCP設定をコピー (Antigravity)",
+  "Đã chép cấu hình MCP — hãy thay msk_YOUR_KEY bằng khoá trong Cài đặt › API":
+    "MCP設定をコピーしました — msk_YOUR_KEY を設定 › API のキーに置き換えてください",
+  "Mở cài đặt API & MCP": "API・MCP設定を開く",
+
+  // Build 6.4 — 独自ドメインメール一括登録＆安全バッチログインキュー
+  "Vượt giới hạn 50 tài khoản mỗi lần nhập": "1回の上限（50アカウント）を超えています",
+  "Địa chỉ email không hợp lệ": "メールアドレスの形式が無効です",
+  "Nhập hàng loạt": "一括登録",
+  "Không nhập được tài khoản nào": "登録できたアカウントはありません",
+  "Đã thêm {n} tài khoản mới (bỏ qua {s})": "{n} 件のアカウントを追加しました（スキップ {s} 件）",
+  "Nhập hàng loạt tài khoản Muse (Email tên miền riêng)": "Museアカウント一括登録（独自ドメインメール）",
+  "Chỉ nhập danh sách ({n})": "リストのみ登録 ({n})",
+  "Nhập & Mở hàng chờ đăng nhập an toàn": "登録して安全ログインキューを開始",
+  "Không lưu mật khẩu · Tự điền sẵn email · Chia đợt nhỏ chống khoá":
+    "パスワード非保存 · メール自動入力 · 少人数バッチで安全保護",
+  "Dán mỗi dòng 1 email (ví dụ: team01@domain.com hoặc Tên gợi nhớ, team01@domain.com). Nếu dòng có thêm cột mật khẩu sẽ tự động bị lược bỏ.":
+    "1行につき1件貼り付け（例: team01@domain.com または 名前, team01@domain.com）。余分なパスワード列は自動で除外されます。",
+  "Danh sách tài khoản (tối đa 50 dòng/lần)": "アカウント一覧（1回最大50行）",
+  "Hợp lệ: {n}": "有効: {n}",
+  "Bỏ qua: {n}": "スキップ: {n}",
+  "Đã lược bỏ cột thừa trên {n} dòng": "{n} 行の余分な列を除外しました",
+  "Tự phân bổ proxy khoẻ riêng biệt (ưu tiên 1 tài khoản / 1 proxy)":
+    "正常なプロキシを個別割り当て（1アカウント1プロキシ優先）",
+  "Tự tạo sẵn nhân viên AI tương ứng trên Sơ đồ tư duy":
+    "マインドマップ用のAIスタッフも同時に作成",
+  "Không có tài khoản nào cần đăng nhập (hoặc chưa có proxy/mạng hệ thống)":
+    "ログイン待ちのアカウントがありません（またはプロキシ未設定）",
+  "Hoàn tất đợt đăng nhập an toàn ({done}/{total} thành công)":
+    "安全ログインバッチ完了（{done}/{total} 件成功）",
+  "Hàng chờ đăng nhập theo đợt an toàn ({n} tài khoản chờ)":
+    "安全バッチログインキュー（待機 {n} 件）",
+  "Đang mở {i}/{total}": "ログイン中 {i}/{total}",
+  "Nghỉ an toàn {s}s": "安全待機 {s}秒",
+  "Xong đợt: {done}/{total}": "完了: {done}/{total}",
+  "Mở hộp thư tên miền": "独自メール画面を開く",
+  "Cài đặt đợt": "バッチ設定",
+  "Bắt đầu đợt ({n} tài khoản)": "安全バッチ開始 ({n}件)",
+  "Dừng đợt": "キュー停止",
+  "Bước {i}/{total}: {alias}": "ステップ {i}/{total}: {alias}",
+  "Email đã tự điền & chép sẵn: {email} — xác nhận đăng nhập xong sẽ tự chuyển tài khoản tiếp theo.":
+    "メール自動入力・コピー済: {email} — 認証完了すると自動で次のアカウントへ進みます。",
+  "Hoàn tất đăng nhập trong cửa sổ Muse đang mở — xong sẽ tự đóng và chuyển sang tài khoản tiếp theo.":
+    "開いているMuseウィンドウでログインを完了すると、自動で閉じて次へ進みます。",
+  "Đã chép {email}": "{email} をコピーしました",
+  "Chép email": "メールをコピー",
+  "Đang nghỉ an toàn {s} giây trước khi mở tài khoản tiếp theo ({i}/{total}) để tránh Meta giới hạn tần suất…":
+    "Metaの頻度制限を避けるため、次（{i}/{total}）を開くまで {s} 秒待機中…",
+  "Mở tiếp ngay": "すぐ次を開く",
+  "Số tài khoản mỗi đợt an toàn (1–{max})": "1バッチあたりの安全上限 (1–{max})",
+  "Thời gian nghỉ giữa mỗi tài khoản ({min}–{max}s)": "アカウント間のクールダウン ({min}–{max}秒)",
+  "Trang hộp thư tên miền của bạn (tuỳ chọn)": "独自ドメインのWebメールURL（任意）",
+  "Đã bỏ qua {n} tài khoản — bạn có thể bấm bắt đầu đợt mới bất cứ lúc nào.":
+    "{n} 件をスキップしました — いつでも次の安全バッチを開始できます。",
+
+  // Build 6.5 — マルチプロジェクト・マスターライブラリ・強制クリーン・ノード制御・自動リレー
+  "Đã cưỡng chế xoá nhân viên lỗi": "不具合スタッフを強制削除しました",
+  "Đã cưỡng chế ngắt tài khoản hỏng": "不具合アカウントを強制解除しました",
+  "Nhập tên dự án": "プロジェクト名を入力してください",
+  "{name} (Bản sao)": "{name} (コピー)",
+  "Không thể xoá dự án duy nhất còn lại": "最後のプロジェクトは削除できません",
+  "Đặt nhân viên / nhóm có sẵn ({n})": "既存スタッフ・グループを配置 ({n})",
+  "Mở Tổng kho (Tất cả nhân viên & mẫu)": "マスターライブラリを開く（全スタッフ＆テンプレート）",
+  "Phê duyệt toàn nhóm (Tuỳ chọn & Cổng duyệt)": "グループ一括承認（選択肢＆フローゲート）",
+  "Điều khiển cửa sổ Muse": "Muse ブラウザを操作",
+  "Đăng nhập lại tài khoản Muse": "Muse アカウントに再ログイン",
+  "Ngắt tài khoản hỏng": "不具合アカウントを解除",
+  "Xoá cưỡng chế nhân viên lỗi": "不具合スタッフを強制削除",
+  "Đã gửi phê duyệt: {opt}": "承認を送信しました: {opt}",
+  "Điều khiển Muse": "Muse 操作",
+  "Phê duyệt nhanh:": "クイック承認:",
+  "Đã dọn {nodes} nút mồ côi/lỗi và làm sạch {groups} nhóm":
+    "孤立・不具合ノード {nodes} 件を整理し、{groups} グループを修復しました",
+  "Đã cưỡng chế ngắt tài khoản hỏng khỏi {name}": "{name} から不具合アカウントを強制解除しました",
+  "Đã cưỡng chế xoá hoàn toàn {name}": "{name} を強制削除しました",
+  "Tìm nhân viên, nhóm, phụ kiện hoặc mẫu tài sản trong tổng kho…":
+    "マスターライブラリ内のスタッフ・グループ・ツール・テンプレートを検索…",
+  "Phát hiện {broken} nhân viên lỗi/chưa gắn tài khoản · {orphan} nút mồ côi":
+    "異常・未連携スタッフ {broken} 名 · 孤立ノード {orphan} 件を検出",
+  "Dọn nút mồ côi toàn dự án": "全プロジェクトの孤立ノードを整理",
+  "Gỡ cả nút tài khoản hỏng khỏi sơ đồ": "異常アカウントのノードもマップから外す",
+  "Tổng kho nhân viên ({n})": "全スタッフ一覧 ({n})",
+  "Chưa có nhân viên nào phù hợp.": "該当するスタッフはいません。",
+  "Chưa gắn tài khoản": "アカウント未連携",
+  "Có trên dự án này": "このプロジェクトに配置済",
+  "Đặt vào dự án": "プロジェクトへ配置",
+  "Xoá cưỡng chế": "強制削除",
+  "Tổng kho nhóm ({n})": "全グループ一覧 ({n})",
+  "Chưa có nhóm nào.": "まだグループがありません。",
+  "Duyệt toàn nhóm": "グループ一括承認",
+  "Kho phụ kiện & Tài sản dùng chung ({n})": "共有AIツール＆アセットテンプレート ({n})",
+  "Các nút phụ kiện AI (GPT / Flow / Colab) và Skill / tài liệu bạn tạo sẽ tự gom về đây để dùng lại ở mọi dự án.":
+    "作成したAIツール（GPT / Flow / Colab）やSkill・資料ノードはここに集約され、全プロジェクトで再利用できます。",
+  "Dùng": "配置",
+  "Xoá cưỡng chế nhân viên {name}?": "スタッフ「{name}」を強制削除しますか？",
+  "Sẽ huỷ mọi việc đang kẹt của nhân viên này, gỡ khỏi tất cả nhóm và mọi dự án sơ đồ tư duy. Tài khoản Muse gốc không bị xoá.":
+    "停止中のタスクをすべて取り消し、全グループおよび全プロジェクトから外します。元のMuseアカウント自体は消えません。",
+  "Đã phê duyệt {tasks} lượt Muse & {gates} cổng luồng cho cả nhóm":
+    "グループ全体で Muse 応答 {tasks} 件とフローゲート {gates} 件を承認しました",
+  "Hiện không có yêu cầu chờ duyệt nào trong nhóm này": "このグループに承認待ちはありません",
+  "Đã ngắt tài khoản lỗi khỏi {name}": "{name} から異常アカウントを解除しました",
+  "Đã xoá cưỡng chế nhân viên {name}": "スタッフ {name} を強制削除しました",
+  "Đã tạo dự án sơ đồ {name}": "マッププロジェクト「{name}」を作成しました",
+  "Đã nhân bản sang dự án {name}": "プロジェクト「{name}」へ複製しました",
+  "Đã xoá dự án {name}": "プロジェクト「{name}」を削除しました",
+  "Chọn dự án sơ đồ": "マッププロジェクトを切替",
+  "Sơ đồ đội ngũ AI": "AIチームマップ",
+  "Tạo dự án sơ đồ mới": "新規マッププロジェクトを作成",
+  "Nhân bản dự án hiện tại": "現在のプロジェクトを複製",
+  "Xoá dự án hiện tại": "現在のプロジェクトを削除",
+  "Tổng kho ({n})": "ライブラリ ({n})",
+  "Tổng kho": "ライブラリ",
+  "Tạo dự án": "プロジェクト作成",
+  "Mỗi dự án là một bảng sơ đồ riêng biệt, dùng chung toàn bộ nhân viên, nhóm và mẫu nút từ Tổng kho.":
+    "各プロジェクトは独立したキャンバスを持ち、マスターライブラリの全スタッフ・グループ・テンプレートを共有します。",
+  "Tên dự án": "プロジェクト名",
+  "VD: Kênh YouTube Shorts tháng 5": "例: 5月 YouTube Shorts チャンネル",
+  "Mô tả ngắn (tuỳ chọn)": "短い説明（任意）",
+  "Mục tiêu hoặc quy trình chính của dự án này…": "このプロジェクトの目的や主な流れ…",
+  "Xoá dự án {name}?": "プロジェクト「{name}」を削除しますか？",
+  "Chỉ xoá bố cục sơ đồ của dự án này. Tất cả nhân viên, nhóm và tài khoản Muse trong Tổng kho vẫn được giữ nguyên.":
+    "このプロジェクトの配置のみ削除します。マスターライブラリの全スタッフ・グループ・Museアカウントはそのまま残ります。",
+  "Xoá dự án": "プロジェクトを削除",
+  "Thao tác này sẽ huỷ mọi tác vụ đang treo, gỡ nhân viên khỏi tất cả nhóm và các dự án sơ đồ.":
+    "滞留タスクを強制取り消しし、全グループおよび全マップからこのスタッフを外します。",
+  "Đã phê duyệt {n} lượt chờ trong nhóm {name}": "グループ「{name}」の承認待ち {n} 件を承認しました",
+  "Không có lượt nào đang chờ phê duyệt trong nhóm này": "このグループに承認待ちのターンはありません",
+  "Tự tiếp sức thảo luận nhiều vòng (chủ động)": "複数ラウンド自動リレー議論（自律進行）",
+  "Số vòng tiếp sức": "リレー回数",
+  "{n} vòng nối tiếp": "{n} ラウンド連続",
+  "Tự duyệt toàn nhóm (tự chủ)": "グループ自動承認（自律モード）",
 };
 
 export default workflow;

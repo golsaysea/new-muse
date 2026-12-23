@@ -1,15 +1,19 @@
 import {
   Boxes,
+  CheckCheck,
   Copy,
   Crown,
   ExternalLink,
   FolderOpen,
   GitBranch,
+  Globe,
   KeyRound,
   MessageSquare,
+  MonitorPlay,
   Plus,
   RefreshCw,
   Save,
+  Search,
   Send,
   Settings2,
   Trash2,
@@ -22,9 +26,13 @@ import {
   COLAB_BRIDGE_SNIPPET,
   DEFAULT_TOOL_BASE_URL,
   DEFAULT_TOOL_MODEL,
+  DEFAULT_TOOL_WEB_URL,
   WORKFLOW_MAX_LOOPS_MAX,
   WORKFLOW_MAX_LOOPS_MIN,
+  type BrowserEnvironmentInfo,
+  type OpenToolBrowserResult,
   type WorkflowAssetKind,
+  type WorkflowBrowserMode,
   type WorkflowEdge,
   type WorkflowEdgeKind,
   type WorkflowGraph,
@@ -161,9 +169,98 @@ function NodeInspector({
   const [aspectRatio, setAspectRatio] = useState<NonNullable<WorkflowNode["config"]["aspectRatio"]>>(node.config.aspectRatio ?? "9:16");
   const [outputDir, setOutputDir] = useState(node.config.outputDir ?? "");
   const [promptPrefix, setPromptPrefix] = useState(node.config.promptPrefix ?? "");
+  const [browserMode, setBrowserMode] = useState<WorkflowBrowserMode>(
+    node.config.browserMode ?? (node.config.provider === "google_flow" ? "builtin_session" : "api"),
+  );
+  const [browserId, setBrowserId] = useState(node.config.browserId ?? "");
+  const [browserExePath, setBrowserExePath] = useState(node.config.browserExePath ?? "");
+  const [cdpPort, setCdpPort] = useState<number>(node.config.cdpPort ?? 9222);
+  const [toolWebUrl, setToolWebUrl] = useState(
+    node.config.toolWebUrl ?? DEFAULT_TOOL_WEB_URL[node.config.provider ?? "arena_ai"],
+  );
+  const [browserEnv, setBrowserEnv] = useState<BrowserEnvironmentInfo | null>(null);
+  const [scanningBrowsers, setScanningBrowsers] = useState(false);
+  const [openingBrowser, setOpeningBrowser] = useState(false);
   const [secretInput, setSecretInput] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const scanLocalBrowsers = async () => {
+    setScanningBrowsers(true);
+    try {
+      const env = await call<BrowserEnvironmentInfo>(
+        "workflow.browserDetect",
+        { extraPorts: cdpPort ? [cdpPort] : [] },
+        { quiet: true },
+      );
+      setBrowserEnv(env);
+      if (!browserId && !browserExePath && env.installed.length > 0) {
+        setBrowserId(env.installed[0]!.id);
+      }
+      if (env.runningCdp.length > 0 && !env.runningCdp.some((c) => c.port === cdpPort)) {
+        setCdpPort(env.runningCdp[0]!.port);
+      }
+      pushToast(
+        {
+          tone: "ok",
+          title: t("Tìm thấy {n} trình duyệt cài sẵn và {c} cổng CDP đang chạy", {
+            n: env.installed.length,
+            c: env.runningCdp.length,
+          }),
+        },
+        3000,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setScanningBrowsers(false);
+    }
+  };
+
+  const pickBrowserExe = async () => {
+    try {
+      const res = await call<{ path: string | null }>("workflow.pickBrowserExe", {}, { quiet: true });
+      if (res.path) {
+        setBrowserExePath(res.path);
+        setBrowserId("custom");
+      }
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const launchToolBrowser = async (mode: "builtin_session" | "local_browser_cdp") => {
+    setOpeningBrowser(true);
+    try {
+      const res = await call<OpenToolBrowserResult>(
+        "workflow.openToolBrowser",
+        {
+          nodeId: node.id,
+          graphId: graph.id,
+          url: toolWebUrl || DEFAULT_TOOL_WEB_URL[provider],
+          mode,
+          browserId: browserId && browserId !== "custom" ? browserId : undefined,
+          browserExePath: browserExePath || undefined,
+          cdpPort,
+        },
+        { quiet: true },
+      );
+      pushToast(
+        {
+          tone: "ok",
+          title:
+            res.mode === "local_browser_cdp"
+              ? t("Đã mở {name} (cổng CDP {port})", { name: res.browserName ?? "Browser", port: res.cdpPort ?? cdpPort })
+              : t("Đã mở cửa sổ đăng nhập giữ phiên của New-muse"),
+        },
+        3000,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setOpeningBrowser(false);
+    }
+  };
 
   const pickDirectory = async (target: "local" | "output" = "local") => {
     try {
@@ -226,6 +323,11 @@ function NodeInspector({
         config.aspectRatio = aspectRatio;
         config.outputDir = outputDir;
         config.promptPrefix = promptPrefix;
+        config.browserMode = browserMode;
+        config.browserId = browserId;
+        config.browserExePath = browserExePath;
+        config.cdpPort = cdpPort;
+        config.toolWebUrl = toolWebUrl;
       }
       await onSave({
         title,
@@ -492,7 +594,9 @@ function NodeInspector({
                 setProvider(next);
                 setBaseUrl(DEFAULT_TOOL_BASE_URL[next]);
                 setModel(DEFAULT_TOOL_MODEL[next]);
+                setToolWebUrl(DEFAULT_TOOL_WEB_URL[next]);
                 setToolMode(next === "google_flow" || next === "colab_bridge" ? "video" : next === "ffmpeg_compose" ? "compose" : "image");
+                if (next === "google_flow" && browserMode === "api") setBrowserMode("builtin_session");
               }}
             >
               <option value="arena_ai">{t("Arena AI (Đa mô hình sinh ảnh & văn bản)")}</option>
@@ -582,16 +686,173 @@ function NodeInspector({
             </div>
           )}
 
-          {(provider === "arena_ai" || provider === "google_flow") && (
+          {provider !== "ffmpeg_compose" && (
+            <div className="flex flex-col gap-2.5 rounded-lg border border-line bg-surface-2/60 p-2.5">
+              <Field label={t("Cách kết nối / Đăng nhập")} htmlFor="wf-tool-bmode">
+                <Select
+                  id="wf-tool-bmode"
+                  value={browserMode}
+                  onChange={(e) => setBrowserMode(e.target.value as WorkflowBrowserMode)}
+                >
+                  <option value="api">{t("Gọi API / Cầu nối tự động (Khoá Vault)")}</option>
+                  <option value="builtin_session">{t("Cửa sổ đăng nhập giữ Cookie (New-muse)")}</option>
+                  <option value="local_browser_cdp">{t("Nhận diện trình duyệt trên máy (Chrome / Edge / CDP)")}</option>
+                </Select>
+              </Field>
+
+              {browserMode !== "api" && (
+                <>
+                  <Field
+                    label={t("Trang web công cụ")}
+                    htmlFor="wf-tool-weburl"
+                    hint={t("Bạn tự đăng nhập 1 lần để lưu Cookie — tuyệt đối không đưa mật khẩu cho AI.")}
+                  >
+                    <TextInput
+                      id="wf-tool-weburl"
+                      value={toolWebUrl}
+                      placeholder="https://chatgpt.com / https://labs.google/fx/tools/flow"
+                      onChange={(e) => setToolWebUrl(e.target.value)}
+                    />
+                  </Field>
+
+                  {browserMode === "local_browser_cdp" && (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[11px] font-semibold text-ink">{t("Trình duyệt máy & Cổng CDP")}</span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-[11px]"
+                          icon={<Search className="size-3" />}
+                          disabled={scanningBrowsers}
+                          onClick={() => void scanLocalBrowsers()}
+                        >
+                          {scanningBrowsers ? t("Đang quét…") : t("Quét trình duyệt trên máy")}
+                        </Button>
+                      </div>
+
+                      {browserEnv && (
+                        <div className="flex flex-col gap-1.5 rounded-md border border-line/70 bg-surface p-2 text-[11px]">
+                          {browserEnv.installed.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {browserEnv.installed.map((b) => (
+                                <button
+                                  key={b.id}
+                                  type="button"
+                                  className={cx(
+                                    "rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors",
+                                    browserId === b.id && !browserExePath
+                                      ? "border-accent bg-accent-soft text-accent-ink"
+                                      : "border-line bg-surface-2 text-ink-2 hover:text-ink",
+                                  )}
+                                  onClick={() => {
+                                    setBrowserId(b.id);
+                                    setBrowserExePath("");
+                                  }}
+                                >
+                                  {b.name} ({b.profiles.length})
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {browserEnv.runningCdp.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {browserEnv.runningCdp.map((c) => (
+                                <button
+                                  key={c.port}
+                                  type="button"
+                                  className={cx(
+                                    "rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium",
+                                    cdpPort === c.port
+                                      ? "border-emerald-600/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                      : "border-line bg-surface-2 text-ink-2",
+                                  )}
+                                  onClick={() => setCdpPort(c.port)}
+                                >
+                                  CDP :{c.port} · {c.tabs.length} tab
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="text-[10px] text-ink-3">
+                              {t("Chưa thấy trình duyệt nào mở cổng CDP — bấm nút mở bên dưới để tự khởi chạy hồ sơ riêng.")}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <Field label={t("Cổng CDP")} htmlFor="wf-tool-cdp">
+                          <TextInput
+                            id="wf-tool-cdp"
+                            type="number"
+                            value={String(cdpPort)}
+                            onChange={(e) => setCdpPort(Math.max(1024, Math.min(65535, Number(e.target.value) || 9222)))}
+                          />
+                        </Field>
+                        <div className="col-span-2">
+                          <Field label={t("Tệp trình duyệt riêng (tuỳ chọn)")} htmlFor="wf-tool-exe">
+                            <div className="flex items-center gap-1">
+                              <TextInput
+                                id="wf-tool-exe"
+                                value={browserExePath}
+                                placeholder="chrome.exe / msedge.exe"
+                                onChange={(e) => setBrowserExePath(e.target.value)}
+                              />
+                              <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => void pickBrowserExe()}>
+                                {t("Chọn")}
+                              </Button>
+                            </div>
+                          </Field>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={<Globe className="size-3.5" />}
+                      disabled={openingBrowser}
+                      onClick={() => void launchToolBrowser(browserMode === "local_browser_cdp" ? "local_browser_cdp" : "builtin_session")}
+                    >
+                      {browserMode === "local_browser_cdp"
+                        ? t("Mở bằng trình duyệt của tôi (CDP)")
+                        : t("Mở cửa sổ đăng nhập giữ Cookie")}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {(provider === "arena_ai" || provider === "google_flow" || provider === "openai_compat") && (
             <Button
               size="sm"
               variant="ghost"
               icon={<ExternalLink className="size-3.5" />}
               onClick={() =>
-                void call("app.openUrl", { url: provider === "arena_ai" ? "https://arena.ai/" : "https://labs.google/fx/tools/flow" }, { quiet: true })
+                void call(
+                  "app.openUrl",
+                  {
+                    url:
+                      toolWebUrl ||
+                      (provider === "arena_ai"
+                        ? "https://arena.ai/"
+                        : provider === "google_flow"
+                          ? "https://labs.google/fx/tools/flow"
+                          : "https://chatgpt.com/"),
+                  },
+                  { quiet: true },
+                )
               }
             >
-              {provider === "arena_ai" ? t("Mở trang web Arena AI") : t("Mở trang web Google Flow")}
+              {provider === "arena_ai"
+                ? t("Mở trang web Arena AI")
+                : provider === "google_flow"
+                  ? t("Mở trang web Google Flow")
+                  : t("Mở trang web ChatGPT")}
             </Button>
           )}
         </>
@@ -736,10 +997,12 @@ export function EmployeeDirectChatPane({
   employee,
   employees,
   onSelectEmployee,
+  onControlAccount,
 }: {
   employee: EmployeeView | null;
   employees: EmployeeView[];
   onSelectEmployee: (empId: string) => void;
+  onControlAccount?: (accountId: string) => void;
 }) {
   const empId = employee?.id ?? "";
   const list = useTaskList({ employee: empId }, { key: `direct:${empId}`, limit: 20, enabled: !!empId });
@@ -792,6 +1055,19 @@ export function EmployeeDirectChatPane({
         setSelectedCode(created.code);
       }
       setText("");
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendReplyOption = async (optionText: string) => {
+    if (!activeCode || busy) return;
+    setBusy(true);
+    try {
+      await call("task.reply", { code: activeCode, message: optionText }, { quiet: true });
+      pushToast({ tone: "ok", title: t("Đã gửi phê duyệt: {opt}", { opt: optionText.slice(0, 60) }) }, 2500);
     } catch (err) {
       pushToast({ tone: "danger", title: errText(err) }, 4500);
     } finally {
@@ -869,6 +1145,17 @@ export function EmployeeDirectChatPane({
           >
             {t("Mới")}
           </Button>
+          {employee.accountId && onControlAccount && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              icon={<MonitorPlay className="size-3.5" />}
+              onClick={() => onControlAccount(employee.accountId!)}
+            >
+              {t("Điều khiển Muse")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -906,6 +1193,25 @@ export function EmployeeDirectChatPane({
                       <span>{employee.name}</span>
                     </div>
                     <AnswerBody text={turn.answer.text} clamp={false} />
+                    {turn.answer.choices && turn.answer.choices.length > 0 && turn.no === detail.turns[detail.turns.length - 1]?.no && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-accent-ink">
+                          <CheckCheck className="size-3" />
+                          {t("Phê duyệt nhanh:")}
+                        </span>
+                        {turn.answer.choices.flatMap((c) => c.options).slice(0, 6).map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void sendReplyOption(opt)}
+                            className="rounded-full border border-accent/40 bg-accent-soft/60 px-2.5 py-0.5 text-[11px] font-medium text-accent-ink hover:bg-accent-soft disabled:opacity-50"
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : turn.error ? (
                   <Band tone="danger">{t(turn.error)}</Band>

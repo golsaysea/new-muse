@@ -19,6 +19,7 @@ import type { Services } from "../services";
 import { CaddyManager, type CaddyDeps } from "./caddy";
 import { DomainMonitor, makeHttpsProbe, makePublicIpLookup, type DomainMonitorDeps } from "./domainCheck";
 import { McpHandler } from "./mcp";
+import type { WorkflowMcpDeps } from "./mcpWorkflow";
 import { OAuthHttp } from "./oauth/http";
 import { loadOrCreateKeyPair } from "./oauth/keys";
 import { OAuthService } from "./oauth/service";
@@ -55,6 +56,8 @@ export interface ApiControllerDeps {
   monitor?: Partial<Omit<DomainMonitorDeps, "instanceId" | "apiPort" | "caddyInfo" | "onChange" | "log">>;
   /** Build 4.0 — employees and their tasks (the same services the app window uses); absent = no staff routes or tools. */
   staff?: Staff | null;
+  /** Build 6.3 — mind-map workflows, AI groups, and local browser/CDP bridge for MCP agents. */
+  workflow?: WorkflowMcpDeps | null;
   /** Overrides the 300 ms delay on bad keys (tests). */
   failDelayMs?: number;
   networkInterfaces?: () => ReturnType<typeof os.networkInterfaces>;
@@ -140,6 +143,7 @@ export class ApiController {
     const mcp = new McpHandler({
       service: this.service,
       staff: this.staff,
+      workflow: d.workflow ?? null,
       version: d.version,
       take: (ctx, bucket) => this.take(ctx.id, bucket),
     });

@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Kept equal to the desktop package version by a test, so `new-muse --version` names the build it came with. */
-export const VERSION = "1.0.7";
+export const VERSION = "1.0.8";
 /** 0 done · 1 wrong use or refused request · 2 the app could not be reached or failed · 3 the task (or change of
  *  account) ended unsuccessfully · 4 `--timeout` ran out while the task was still going. */
 export const EXIT = { ok: 0, usage: 1, server: 2, failed: 3, pending: 4 };

@@ -43,6 +43,7 @@ export interface GroupHost {
 
 export class GroupService {
   private readonly handlingTasks = new Set<number>();
+  private readonly autonomousSessions = new Set<string>();
   private readonly sessionListeners = new Set<(session: GroupSession) => void>();
 
   constructor(
@@ -341,7 +342,7 @@ export class GroupService {
   postMessage(
     id: string,
     content: unknown,
-    opts: { action?: GroupPostAction; targetEmployeeId?: string | null } = {},
+    opts: { action?: GroupPostAction; targetEmployeeId?: string | null; relayRounds?: number; autonomous?: boolean } = {},
   ): GroupSessionDetail {
     const s = this.mustSession(id);
     const action: GroupPostAction = opts.action ?? "leader";
@@ -350,14 +351,21 @@ export class GroupService {
     }
     const vg = validateSessionGoal(content, true);
     if (!vg.ok) throw new CommandError(vg.reason, "validation");
+    if (typeof opts.autonomous === "boolean") {
+      if (opts.autonomous) this.autonomousSessions.add(id);
+      else this.autonomousSessions.delete(id);
+    }
+    const relayRounds = Math.max(2, Math.min(8, Math.round(opts.relayRounds ?? 4)));
     const senderRole =
       action === "note"
         ? "user:note"
-        : action === "all"
-          ? "user:all"
-          : action === "employee" && opts.targetEmployeeId
-            ? `user:employee:${opts.targetEmployeeId}`
-            : "user:leader";
+        : action === "relay"
+          ? `user:relay:${relayRounds}`
+          : action === "all"
+            ? "user:all"
+            : action === "employee" && opts.targetEmployeeId
+              ? `user:employee:${opts.targetEmployeeId}`
+              : "user:leader";
     const msg = this.store.appendGroupMessage(
       {
         sessionId: id,
@@ -380,7 +388,40 @@ export class GroupService {
       action === "employee" && !userDir.mentionAll && userDir.mentionedIds.length === 0
         ? (opts.targetEmployeeId ?? null)
         : null;
-    return this.startSession(id, { targetEmployeeId: forced });
+    return this.startSession(id, {
+      targetEmployeeId: forced,
+      ...(action === "relay" ? { maxRounds: Math.max(s.maxRounds, relayRounds) } : {}),
+    });
+  }
+
+  /**
+   * Group-wide quick approve: finds done tasks of members in `groupId` whose latest turn returned interactive Muse
+   * choice prompts (e.g. confirm / allow / proceed) and sends the approval reply cleanly in one click.
+   */
+  approvePendingForGroup(groupId: string, replyText?: string): { approvedTasks: string[] } {
+    const g = this.mustGroup(groupId);
+    const memberIds = [...new Set([g.leaderId, ...g.memberIds].filter((x): x is string => !!x))];
+    const approvedTasks: string[] = [];
+    for (const empId of memberIds) {
+      const emp = this.store.getEmployee(empId);
+      if (!emp || !emp.accountId) continue;
+      const recent = this.tasks.list({ employee: empId, states: ["done"], limit: 5 });
+      for (const t of recent) {
+        try {
+          const d = this.tasks.detail(t.code);
+          const last = d.turns[d.turns.length - 1];
+          const firstOpt = last?.answer?.choices?.[0]?.options?.[0];
+          if (!firstOpt) continue;
+          const msg = (replyText || "").trim() || firstOpt;
+          this.tasks.reply(t.code, msg);
+          approvedTasks.push(t.code);
+          break;
+        } catch {
+          /* task may already be running or invalid */
+        }
+      }
+    }
+    return { approvedTasks };
   }
 
   deleteSession(id: string): void {
@@ -482,7 +523,7 @@ export class GroupService {
         employee: participant.employeeId,
         prompt,
         title: `[${s.title}] ${participant.name}`,
-        autonomous: false,
+        autonomous: this.autonomousSessions.has(sessionId),
         idempotencyKey: `grp:${s.id}:r${nextRound}:${now}`,
       });
       const updated = this.store.updateGroupSession(

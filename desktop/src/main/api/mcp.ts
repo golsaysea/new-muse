@@ -23,6 +23,7 @@ import {
   toolScope,
   toolsFor,
   TOOLS,
+  WORKFLOW_TOOL_DEFS,
   type RpcRequest,
 } from "../../shared/api/mcpProtocol";
 import { ApiError, problemDetail } from "../../shared/api/problem";
@@ -49,12 +50,15 @@ import { mcpCancelSchema, mcpChatSchema, mcpDeleteOutputSchema, mcpExtendSchema,
 import { MCP_INLINE_FILES_MAX, MCP_INLINE_TOTAL_MAX } from "../../shared/chat";
 import { scopeAllows, scopeRefusal } from "../../shared/api/scope";
 import { STAFF_TOOLS, type StaffToolName } from "../../shared/api/staffTools";
+import { WORKFLOW_TOOLS, type WorkflowToolName } from "../../shared/api/workflowTools";
 import { runStaffTool, type StaffToolOut } from "./mcpStaff";
+import { runWorkflowTool, type WorkflowMcpDeps } from "./mcpWorkflow";
 import type { ApiService, KeyCtx } from "./service";
 import type { StaffApi } from "./staff";
 
 /** Staff tools by name; `heavy` ones start work on Muse or change an employee and are charged like a job. */
 const STAFF_TOOL = new Map(STAFF_TOOLS.map((t) => [t.name as string, t]));
+const WORKFLOW_TOOL = new Map(WORKFLOW_TOOLS.map((t) => [t.name as string, t]));
 
 // MCP Streamable HTTP endpoint (spec §4.8): JSON responses only (no SSE), stateless, two protocol eras.
 
@@ -98,6 +102,8 @@ export class McpHandler {
       service: ApiService;
       /** Build 4.0 §2.6 — employees and their tasks; absent = those tools do not exist. */
       staff?: StaffApi | null;
+      /** Build 6.3 — mind-map workflows, AI groups & local browser/CDP tools; absent = hidden. */
+      workflow?: WorkflowMcpDeps | null;
       version: string;
       /** Throws ApiError(429) when the key's bucket is empty. */
       take: (ctx: KeyCtx, bucket: ApiBucket) => void;
@@ -208,7 +214,7 @@ export class McpHandler {
       case "ping":
         return done({});
       case "tools/list":
-        return done({ tools: toolsFor(version, req.ctx.scope, !!this.d.staff), ...MCP_CACHE_PER_CALLER });
+        return done({ tools: toolsFor(version, req.ctx.scope, !!this.d.staff, !!this.d.workflow), ...MCP_CACHE_PER_CALLER });
       case "resources/list":
         return done({ resources: [guideResource()], ...MCP_CACHE_SHARED });
       case "resources/read": {
@@ -245,7 +251,7 @@ export class McpHandler {
       case "ping":
         return ok({});
       case "tools/list":
-        return ok({ tools: toolsFor(version, req.ctx.scope, !!this.d.staff) });
+        return ok({ tools: toolsFor(version, req.ctx.scope, !!this.d.staff, !!this.d.workflow) });
       case "resources/list":
         return ok({ resources: [guideResource()] });
       case "resources/read": {
@@ -270,7 +276,15 @@ export class McpHandler {
     const p = (m.params ?? {}) as { name?: unknown; arguments?: unknown };
     if (typeof p.name !== "string") return { status: 400, error: { code: JSONRPC.INVALID_PARAMS, message: "params.name is required" } };
     const staffTool = STAFF_TOOL.get(p.name);
-    const tool = staffTool && !this.d.staff ? undefined : TOOLS.find((t) => t.name === p.name);
+    const wfTool = WORKFLOW_TOOL.get(p.name);
+    const tool =
+      staffTool && !this.d.staff
+        ? undefined
+        : wfTool
+          ? this.d.workflow
+            ? WORKFLOW_TOOL_DEFS.find((t) => t.name === p.name)
+            : undefined
+          : TOOLS.find((t) => t.name === p.name);
     if (!tool) return { status: 200, error: { code: JSONRPC.INVALID_PARAMS, message: `Unknown tool: ${p.name}` } };
     const args = p.arguments ?? {};
     const structured = supportsStructured(version);
@@ -278,9 +292,17 @@ export class McpHandler {
       // AC-API-02 — the permission comes first: the wrong key reads “not allowed”, not a complaint about its arguments.
       if (!scopeAllows(req.ctx.scope, toolScope(tool))) throw new ApiError(403, "insufficient_scope", scopeRefusal(toolScope(tool)));
       // Over the limit → isError tool result with retry_after, so the model reads why and when to retry.
-      const heavy = staffTool ? staffTool.heavy : tool.name === "muse_generate" || tool.name === "muse_extend_video" || tool.name === "muse_chat";
+      const heavy = staffTool
+        ? staffTool.heavy
+        : wfTool
+          ? wfTool.heavy
+          : tool.name === "muse_generate" || tool.name === "muse_extend_video" || tool.name === "muse_chat";
       this.d.take(req.ctx, heavy ? "create" : "read");
-      const out: ToolOut = staffTool ? { ...(await runStaffTool(this.d.staff as StaffApi, tool.name as StaffToolName, args, req)), jobs: [] } : await this.runTool(tool.name, args, req);
+      const out: ToolOut = staffTool
+        ? { ...(await runStaffTool(this.d.staff as StaffApi, tool.name as StaffToolName, args, req)), jobs: [] }
+        : wfTool
+          ? { ...(await runWorkflowTool(this.d.workflow as WorkflowMcpDeps, tool.name as WorkflowToolName, args)), jobs: [] }
+          : await this.runTool(tool.name, args, req);
       return { result: await this.toolResult(out, structured) };
     } catch (e) {
       if (e instanceof ApiError) return { result: errorResult(e, structured, localeFromAcceptLanguage(headerText(req.headers["accept-language"])) ?? getLocale()), logCode: e.code };

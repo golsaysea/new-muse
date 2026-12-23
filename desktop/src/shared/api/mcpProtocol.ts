@@ -3,6 +3,7 @@ import { REF_MAX_PER_JOB } from "../constants";
 import { API_LIST_MAX, API_WAIT_MAX_S, MCP_LEGACY_VERSIONS, MCP_MODERN_VERSIONS } from "./constants";
 import { scopeAllows } from "./scope";
 import { STAFF_TOOL_NAMES, STAFF_TOOLS } from "./staffTools";
+import { WORKFLOW_TOOLS } from "./workflowTools";
 import type { ApiScope } from "../types";
 
 // MCP Streamable HTTP, two eras (spec §4.8, research-api §3):
@@ -260,11 +261,26 @@ export const TOOLS: ToolDef[] = [
   },
 ];
 
+export const WORKFLOW_TOOL_DEFS: ToolDef[] = WORKFLOW_TOOLS.map(
+  (t): ToolDef => ({
+    name: t.name,
+    title: t.title,
+    description: t.description,
+    inputSchema: t.inputSchema,
+    outputSchema: t.outputSchema,
+    annotations: t.annotations,
+    write: t.scope !== "read",
+    scope: t.scope,
+  }),
+);
+
 /** Tool list as sent to a client of `version` (older revisions do not know title/outputSchema). */
-export function toolsFor(version: string, scope: ApiScope, staff = true): Record<string, unknown>[] {
+export function toolsFor(version: string, scope: ApiScope, staff = true, workflow = false): Record<string, unknown>[] {
   const structured = supportsStructured(version);
   // AC-API-02 — a key is shown only the tools it may call; `staff` false = this app runs without employees.
-  return TOOLS.filter((t) => scopeAllows(scope, toolScope(t)) && (staff || !STAFF_TOOL_NAMES.has(t.name))).map((t) => {
+  const base = TOOLS.filter((t) => scopeAllows(scope, toolScope(t)) && (staff || !STAFF_TOOL_NAMES.has(t.name)));
+  const extra = workflow ? WORKFLOW_TOOL_DEFS.filter((t) => scopeAllows(scope, toolScope(t))) : [];
+  return [...base, ...extra].map((t) => {
     const o: Record<string, unknown> = { name: t.name, description: t.description, inputSchema: t.inputSchema };
     if (structured) {
       o.title = t.title;

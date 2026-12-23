@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowLeft, ChevronDown, FileArchive, Globe, IdCard, ListChecks, Search, Send, Settings2, UserPlus, Workflow } from "lucide-react";
+import { ArrowLeft, ChevronDown, Copy, FileArchive, Globe, IdCard, ListChecks, Plug, Search, Send, Settings2, UserPlus, Workflow } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TaskState } from "@shared/employee/tasks";
 import type { EmployeeView } from "@shared/employee/types";
@@ -11,6 +11,7 @@ import { EMPLOYEE_TONE, employeeStatusLabel, formatAgo, useEmployees, useTaskLis
 import { useDebounced, useNow } from "../lib/hooks";
 import { usePortalOrders } from "../lib/portal";
 import { navigate } from "../lib/router";
+import { pushToast } from "../lib/store";
 import { cx } from "../lib/ui";
 import { ClientPortal } from "./ClientPortal";
 import { AssignTaskDialog, CreateEmployeeDialog, type CreateSource } from "./EmployeeDialogs";
@@ -150,6 +151,37 @@ export function EmployeeHome({ tab }: { tab: "team" | "groups" | "portal" | "tas
               }}
             />
           )}
+          <div className="my-1 border-t border-line/70" />
+          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-3">{t("Kết nối AI ngoài (MCP)")}</div>
+          <WorkspaceMenuBtn
+            icon={<Copy className="size-3.5 text-sky-600" />}
+            label={t("Chép cấu hình MCP (Antigravity)")}
+            onClick={() => {
+              setMenuOpen(false);
+              const snippet = JSON.stringify(
+                {
+                  mcpServers: {
+                    "new-muse": {
+                      url: "http://127.0.0.1:47821/mcp",
+                      headers: { Authorization: "Bearer msk_YOUR_KEY" },
+                    },
+                  },
+                },
+                null,
+                2,
+              );
+              void navigator.clipboard.writeText(snippet);
+              pushToast({ tone: "ok", title: t("Đã chép cấu hình MCP — hãy thay msk_YOUR_KEY bằng khoá trong Cài đặt › API") }, 4000);
+            }}
+          />
+          <WorkspaceMenuBtn
+            icon={<Plug className="size-3.5 text-emerald-600" />}
+            label={t("Mở cài đặt API & MCP")}
+            onClick={() => {
+              setMenuOpen(false);
+              navigate("/settings");
+            }}
+          />
         </div>
       )}
     </div>

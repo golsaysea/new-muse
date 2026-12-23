@@ -8,6 +8,7 @@ import {
   safeExternalHttpUrl,
   WORKFLOW_DEDUP_WINDOW_MS,
   WORKFLOW_MAX_RUN_STEPS,
+  type OpenToolBrowserResult,
   type WorkflowApproval,
   type WorkflowAuditEntry,
   type WorkflowEdge,
@@ -35,6 +36,16 @@ export interface WorkflowEngineHost {
   fetchImpl?: typeof fetch;
   outputRoot(): string;
   makePreviewUrl(filePath: string): string;
+  openBrowser?: (opts: {
+    slotId: string;
+    title: string;
+    url: string;
+    mode: "builtin_session" | "local_browser_cdp";
+    browserId?: string;
+    browserExePath?: string;
+    cdpPort?: number;
+    promptToCopy?: string;
+  }) => Promise<OpenToolBrowserResult>;
 }
 
 const TOOL_SECRET_PREFIX = "wf_tool_secret_";
@@ -280,6 +291,21 @@ export class WorkflowEngine {
     return this.getRunDetail(ap.runId);
   }
 
+  /** Approves all pending workflow approvals originating from a specific node (e.g. a Group node's pending handoffs). */
+  async approveAllPendingForNode(graphId: string, nodeId: string, reviewerNote = ""): Promise<{ approved: number }> {
+    const pending = this.store.listPendingApprovals(graphId).filter((a) => a.fromNodeId === nodeId);
+    let approved = 0;
+    for (const ap of pending) {
+      try {
+        await this.approveAndContinue({ approvalId: ap.id, edgeId: ap.edgeId, reviewerNote });
+        approved++;
+      } catch {
+        /* skip already resolved */
+      }
+    }
+    return { approved };
+  }
+
   async retryStep(stepId: string): Promise<WorkflowRunDetail> {
     const step = this.store.getStep(stepId);
     if (!step) throw new CommandError("Không tìm thấy bước chạy này", "not_found");
@@ -471,6 +497,7 @@ export class WorkflowEngine {
           fetchImpl: this.fetchFn(),
           makePreviewUrl: (p) => this.host.makePreviewUrl(p),
           now: () => this.now(),
+          openBrowser: this.host.openBrowser,
         });
         if (result.status === "failed") {
           throw new CommandError(result.error, "io");

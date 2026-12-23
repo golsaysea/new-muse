@@ -313,6 +313,31 @@ export class Repo {
   setMeta(key: string, value: string): void {
     this.db.prepare("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key, value);
   }
+  /** Non-secret login email hints keyed by account id (emails only — passwords are never stored). */
+  getLoginEmailHints(): Record<string, string> {
+    const raw = this.getMeta("account_login_emails");
+    if (!raw) return {};
+    try {
+      const obj = JSON.parse(raw) as Record<string, unknown>;
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(obj)) {
+        if (typeof v === "string" && v.trim()) out[k] = v.trim();
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+  getLoginEmailHint(accountId: string): string | null {
+    return this.getLoginEmailHints()[accountId] ?? null;
+  }
+  setLoginEmailHint(accountId: string, email: string | null): void {
+    const map = this.getLoginEmailHints();
+    const clean = (email ?? "").trim().toLowerCase();
+    if (clean) map[accountId] = clean;
+    else delete map[accountId];
+    this.setMeta("account_login_emails", JSON.stringify(map));
+  }
 
   // ---------- accounts ----------
   private mapVibes = (r: Row): VibesSite =>

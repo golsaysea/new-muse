@@ -419,6 +419,176 @@ const workflow: Catalog = {
   "Đã đồng bộ {name} tới {n} nhân viên ({path})": "已将「{name}」同步到 {n} 名员工（{path}）",
   "Chạy & Duyệt ({n})": "运行与审核（{n}）",
   "Chạy & Duyệt": "运行与审核",
+
+  // Build 6.3 — 本机浏览器识别、CDP 桥接、持久化登录窗口与 Antigravity MCP
+  "Liên kết trang web công cụ không hợp lệ (chỉ chấp nhận https:// hoặc localhost)":
+    "工具网页链接无效（仅允许 https:// 或本机 localhost）",
+  "Cửa sổ phiên đăng nhập tích hợp chưa sẵn sàng": "内置持久化登录窗口尚未就绪",
+  "Không tìm thấy tệp thực thi trình duyệt đã chọn": "找不到所选的浏览器可执行文件",
+  "Không tìm thấy trình duyệt Chrome / Edge / Brave trên máy — hãy chọn tệp trình duyệt thủ công hoặc dùng Cửa sổ tích hợp":
+    "本机未检测到 Chrome / Edge / Brave — 可手动选择浏览器 .exe，或改用内置持久化窗口",
+  "Cửa sổ đăng nhập tích hợp": "内置持久化登录窗口",
+  "Đã mở {safeWeb} qua {label} và chép sẵn lệnh vào khay nhớ tạm — hoàn tất tạo trên web rồi đính kèm ảnh/MP4 tại bảng Duyệt để đi tiếp.":
+    "已通过 {label} 打开 {safeWeb} 并将提示词复制到剪贴板 — 在网页生成完成后，到审核区上传图片/MP4 即可继续流程。",
+  "Không tự mở được trình duyệt ({reason}) — hãy mở {safeWeb} thủ công rồi đính kèm tệp tại bảng Duyệt.":
+    "未能自动打开浏览器（{reason}）— 请手动打开 {safeWeb}，完成后在审核区上传文件即可继续。",
+  "Cầu nối trình duyệt chưa sẵn sàng": "本机浏览器桥接模块尚未就绪",
+  "Trình duyệt công cụ AI": "AI 工具浏览器",
+  "Trình duyệt (.exe)": "浏览器程序 (.exe)",
+  "Tìm thấy {n} trình duyệt cài sẵn và {c} cổng CDP đang chạy":
+    "检测到 {n} 个本机浏览器，以及 {c} 个正在运行的 CDP 端口",
+  "Đã mở {name} (cổng CDP {port})": "已打开 {name}（CDP 端口 {port}）",
+  "Đã mở cửa sổ đăng nhập giữ phiên của New-muse": "已打开 New-muse 内置持久化登录窗口",
+  "Cách kết nối / Đăng nhập": "连接 / 登录方式",
+  "Gọi API / Cầu nối tự động (Khoá Vault)": "自动调用 API / 桥接（Vault 密钥）",
+  "Cửa sổ đăng nhập giữ Cookie (New-muse)": "内置持久化登录窗口（免密码保活 Cookie）",
+  "Nhận diện trình duyệt trên máy (Chrome / Edge / CDP)": "识别我自己的本机浏览器（Chrome / Edge / CDP）",
+  "Trang web công cụ": "工具网页地址",
+  "Bạn tự đăng nhập 1 lần để lưu Cookie — tuyệt đối không đưa mật khẩu cho AI.":
+    "由你亲自手动登录 1 次以持久化保存 Cookie — 绝不把账号密码交给 AI。",
+  "Trình duyệt máy & Cổng CDP": "本机浏览器与 CDP 端口",
+  "Đang quét…": "正在扫描…",
+  "Quét trình duyệt trên máy": "扫描本机浏览器",
+  "Chưa thấy trình duyệt nào mở cổng CDP — bấm nút mở bên dưới để tự khởi chạy hồ sơ riêng.":
+    "暂未检测到已开启 CDP 端口的浏览器 — 点击下方按钮即可用独立持久化配置启动你的浏览器。",
+  "Cổng CDP": "CDP 端口",
+  "Tệp trình duyệt riêng (tuỳ chọn)": "自定义浏览器程序路径（可选）",
+  "Mở bằng trình duyệt của tôi (CDP)": "用我的浏览器打开（CDP）",
+  "Mở cửa sổ đăng nhập giữ Cookie": "打开持久化登录窗口",
+  "Mở trang web ChatGPT": "打开 ChatGPT 官网",
+  "Giữ Cookie": "持久会话",
+  "Kết nối AI ngoài (MCP)": "外部 AI 接入（MCP）",
+  "Chép cấu hình MCP (Antigravity)": "复制 Antigravity MCP 配置",
+  "Đã chép cấu hình MCP — hãy thay msk_YOUR_KEY bằng khoá trong Cài đặt › API":
+    "已复制 MCP 配置 — 请把 msk_YOUR_KEY 替换为「设置 › API & agent」中生成的密钥",
+  "Mở cài đặt API & MCP": "打开 API 与 MCP 设置",
+
+  // Build 6.4 — 批量导入域名邮箱账号与安全分批引导登录队列
+  "Vượt giới hạn 50 tài khoản mỗi lần nhập": "超出单次最多导入 50 个账号的上限",
+  "Địa chỉ email không hợp lệ": "邮箱地址格式无效",
+  "Nhập hàng loạt": "批量导入",
+  "Không nhập được tài khoản nào": "未能导入任何账号",
+  "Đã thêm {n} tài khoản mới (bỏ qua {s})": "已新增 {n} 个账号（跳过 {s} 个）",
+  "Nhập hàng loạt tài khoản Muse (Email tên miền riêng)": "批量导入 Muse 账号（自有域名邮箱）",
+  "Chỉ nhập danh sách ({n})": "仅导入列表（{n}）",
+  "Nhập & Mở hàng chờ đăng nhập an toàn": "导入并开启安全分批登录队列",
+  "Không lưu mật khẩu · Tự điền sẵn email · Chia đợt nhỏ chống khoá":
+    "绝不存密码 · 自动填好邮箱 · 小批次防风控",
+  "Dán mỗi dòng 1 email (ví dụ: team01@domain.com hoặc Tên gợi nhớ, team01@domain.com). Nếu dòng có thêm cột mật khẩu sẽ tự động bị lược bỏ.":
+    "每行粘贴 1 个邮箱（例如 team01@domain.com 或 别名, team01@domain.com）。如果带有多余密码列会自动安全剔除。",
+  "Danh sách tài khoản (tối đa 50 dòng/lần)": "账号列表（每次最多 50 行）",
+  "Hợp lệ: {n}": "有效：{n}",
+  "Bỏ qua: {n}": "跳过：{n}",
+  "Đã lược bỏ cột thừa trên {n} dòng": "已自动剔除 {n} 行的多余列",
+  "Tự phân bổ proxy khoẻ riêng biệt (ưu tiên 1 tài khoản / 1 proxy)":
+    "自动分配独立健康代理（优先 1 号 1 代理防关联）",
+  "Tự tạo sẵn nhân viên AI tương ứng trên Sơ đồ tư duy":
+    "顺手在思维导图批量建好对应 AI 员工",
+  "Không có tài khoản nào cần đăng nhập (hoặc chưa có proxy/mạng hệ thống)":
+    "当前没有待登录账号（或未配置代理/系统网络）",
+  "Hoàn tất đợt đăng nhập an toàn ({done}/{total} thành công)":
+    "本轮安全批次登录完成（{done}/{total} 成功）",
+  "Hàng chờ đăng nhập theo đợt an toàn ({n} tài khoản chờ)":
+    "安全分批登录队列（{n} 个账号待登录）",
+  "Đang mở {i}/{total}": "正在登录 {i}/{total}",
+  "Nghỉ an toàn {s}s": "安全冷却 {s} 秒",
+  "Xong đợt: {done}/{total}": "本批完成：{done}/{total}",
+  "Mở hộp thư tên miền": "打开域名邮箱网页",
+  "Cài đặt đợt": "批次设置",
+  "Bắt đầu đợt ({n} tài khoản)": "开始本轮安全批（{n} 个）",
+  "Dừng đợt": "停止队列",
+  "Bước {i}/{total}: {alias}": "第 {i}/{total} 个：{alias}",
+  "Email đã tự điền & chép sẵn: {email} — xác nhận đăng nhập xong sẽ tự chuyển tài khoản tiếp theo.":
+    "已自动填入并复制邮箱：{email} — 完成验证登录后会自动关闭并切到下一个账号。",
+  "Hoàn tất đăng nhập trong cửa sổ Muse đang mở — xong sẽ tự đóng và chuyển sang tài khoản tiếp theo.":
+    "请在已弹出的 Muse 窗口中完成验证登录 — 检测到成功后会自动保存 Cookie 并切下一个。",
+  "Đã chép {email}": "已复制 {email}",
+  "Chép email": "复制邮箱",
+  "Đang nghỉ an toàn {s} giây trước khi mở tài khoản tiếp theo ({i}/{total}) để tránh Meta giới hạn tần suất…":
+    "安全冷却中：等待 {s} 秒后自动打开下一个账号（{i}/{total}），避免触发 Meta 登录限频…",
+  "Mở tiếp ngay": "立即打开下一个",
+  "Số tài khoản mỗi đợt an toàn (1–{max})": "每批安全登录数量（1–{max}）",
+  "Thời gian nghỉ giữa mỗi tài khoản ({min}–{max}s)": "账号间安全冷却间隔（{min}–{max} 秒）",
+  "Trang hộp thư tên miền của bạn (tuỳ chọn)": "你的自有域名邮箱网址（可选，方便一键收码）",
+  "Đã bỏ qua {n} tài khoản — bạn có thể bấm bắt đầu đợt mới bất cứ lúc nào.":
+    "已跳过 {n} 个账号 — 稍后可随时再启动下一批安全登录。",
+
+  // Build 6.5 — 多项目思维导图、全局统库、强制清理、节点浏览器接管与群聊主动接力
+  "Đã cưỡng chế xoá nhân viên lỗi": "已强制删除故障员工",
+  "Đã cưỡng chế ngắt tài khoản hỏng": "已强制解绑故障账号",
+  "Nhập tên dự án": "请输入项目名称",
+  "{name} (Bản sao)": "{name}（副本）",
+  "Không thể xoá dự án duy nhất còn lại": "无法删除最后一个剩余项目",
+  "Đặt nhân viên / nhóm có sẵn ({n})": "放置已有员工 / 群组（{n}）",
+  "Mở Tổng kho (Tất cả nhân viên & mẫu)": "打开全局统库（全部员工与模板）",
+  "Phê duyệt toàn nhóm (Tuỳ chọn & Cổng duyệt)": "整组一键批准（Muse 确认项与流程闸门）",
+  "Điều khiển cửa sổ Muse": "接管控制 Muse 窗口",
+  "Đăng nhập lại tài khoản Muse": "重新登录 Muse 账号",
+  "Ngắt tài khoản hỏng": "强拆故障账号",
+  "Xoá cưỡng chế nhân viên lỗi": "强制删除故障员工",
+  "Đã gửi phê duyệt: {opt}": "已发送批准：{opt}",
+  "Điều khiển Muse": "控制 Muse",
+  "Phê duyệt nhanh:": "快捷批准：",
+  "Đã dọn {nodes} nút mồ côi/lỗi và làm sạch {groups} nhóm":
+    "已清理 {nodes} 个孤儿/故障节点，并修复 {groups} 个群组成员列表",
+  "Đã cưỡng chế ngắt tài khoản hỏng khỏi {name}": "已强制解绑 {name} 的故障账号",
+  "Đã cưỡng chế xoá hoàn toàn {name}": "已彻底强制删除 {name}",
+  "Tìm nhân viên, nhóm, phụ kiện hoặc mẫu tài sản trong tổng kho…":
+    "在全局统库中搜索员工、群组、AI 配件或资产模板…",
+  "Phát hiện {broken} nhân viên lỗi/chưa gắn tài khoản · {orphan} nút mồ côi":
+    "检测到 {broken} 名账号异常/未绑定员工 · {orphan} 个孤儿节点",
+  "Dọn nút mồ côi toàn dự án": "清理全项目孤儿节点",
+  "Gỡ cả nút tài khoản hỏng khỏi sơ đồ": "同时从画布移除故障账号节点",
+  "Tổng kho nhân viên ({n})": "全局员工库（{n}）",
+  "Chưa có nhân viên nào phù hợp.": "没有匹配的员工。",
+  "Chưa gắn tài khoản": "未绑定账号",
+  "Có trên dự án này": "已在本项目画布",
+  "Đặt vào dự án": "放入当前项目",
+  "Xoá cưỡng chế": "强制删除",
+  "Tổng kho nhóm ({n})": "全局群组库（{n}）",
+  "Chưa có nhóm nào.": "暂无群组。",
+  "Duyệt toàn nhóm": "整组批准",
+  "Kho phụ kiện & Tài sản dùng chung ({n})": "全局共享 AI 配件与资产模板（{n}）",
+  "Các nút phụ kiện AI (GPT / Flow / Colab) và Skill / tài liệu bạn tạo sẽ tự gom về đây để dùng lại ở mọi dự án.":
+    "你在任意项目中配置的 AI 配件（GPT / Flow / Colab）和 Skill / 文档节点都会汇总到这里，跨项目一键复用。",
+  "Dùng": "放入",
+  "Xoá cưỡng chế nhân viên {name}?": "确定强制删除员工「{name}」？",
+  "Sẽ huỷ mọi việc đang kẹt của nhân viên này, gỡ khỏi tất cả nhóm và mọi dự án sơ đồ tư duy. Tài khoản Muse gốc không bị xoá.":
+    "将强制取消该员工卡死的任务，并从所有群组与项目画布中彻底清除（底层 Muse 账号本身不会被删）。",
+  "Đã phê duyệt {tasks} lượt Muse & {gates} cổng luồng cho cả nhóm":
+    "已为整组批准 {tasks} 条 Muse 待确认项及 {gates} 个流程闸门",
+  "Hiện không có yêu cầu chờ duyệt nào trong nhóm này": "该群组当前没有待批准的请求",
+  "Đã ngắt tài khoản lỗi khỏi {name}": "已从 {name} 解绑故障账号",
+  "Đã xoá cưỡng chế nhân viên {name}": "已强制删除员工 {name}",
+  "Đã tạo dự án sơ đồ {name}": "已新建思维导图项目「{name}」",
+  "Đã nhân bản sang dự án {name}": "已复制为新项目「{name}」",
+  "Đã xoá dự án {name}": "已删除项目「{name}」",
+  "Chọn dự án sơ đồ": "切换思维导图项目",
+  "Sơ đồ đội ngũ AI": "AI 团队思维导图",
+  "Tạo dự án sơ đồ mới": "新建思维导图项目",
+  "Nhân bản dự án hiện tại": "复制当前项目",
+  "Xoá dự án hiện tại": "删除当前项目",
+  "Tổng kho ({n})": "总库（{n}）",
+  "Tổng kho": "总库",
+  "Tạo dự án": "新建项目",
+  "Mỗi dự án là một bảng sơ đồ riêng biệt, dùng chung toàn bộ nhân viên, nhóm và mẫu nút từ Tổng kho.":
+    "每个项目都是独立的思维导图画布，可随时从全局总库调用任意员工、群组和配件模板。",
+  "Tên dự án": "项目名称",
+  "VD: Kênh YouTube Shorts tháng 5": "例如：5 月 YouTube 短视频频道",
+  "Mô tả ngắn (tuỳ chọn)": "简短说明（可选）",
+  "Mục tiêu hoặc quy trình chính của dự án này…": "填写该项目的目标或主要工作流…",
+  "Xoá dự án {name}?": "确定删除项目「{name}」？",
+  "Chỉ xoá bố cục sơ đồ của dự án này. Tất cả nhân viên, nhóm và tài khoản Muse trong Tổng kho vẫn được giữ nguyên.":
+    "仅删除该项目的画布排版。全局总库中的所有员工、群组和 Muse 账号都会完整保留。",
+  "Xoá dự án": "删除项目",
+  "Thao tác này sẽ huỷ mọi tác vụ đang treo, gỡ nhân viên khỏi tất cả nhóm và các dự án sơ đồ.":
+    "此操作会强行取消挂起的卡死任务，并将该员工从全部群组与项目画布中移除。",
+  "Đã phê duyệt {n} lượt chờ trong nhóm {name}": "已为群组「{name}」批准 {n} 条待确认对话",
+  "Không có lượt nào đang chờ phê duyệt trong nhóm này": "当前群组没有等待批准的对话",
+  "Tự tiếp sức thảo luận nhiều vòng (chủ động)": "多轮主动接力讨论（成员自动互聊）",
+  "Số vòng tiếp sức": "接力轮数",
+  "{n} vòng nối tiếp": "连续 {n} 轮",
+  "Tự duyệt toàn nhóm (tự chủ)": "整组自动批准（自主模式）",
 };
 
 export default workflow;

@@ -1,4 +1,4 @@
-import { AppWindow, Check, Eye, Gauge, Globe, IdCard, LogIn, MonitorPlay, MoreHorizontal, Pause, Pencil, Play, Plus, RefreshCw, Shield, ShieldCheck, Trash2, Unplug, Users, Zap } from "lucide-react";
+import { AppWindow, Check, Eye, Gauge, Globe, IdCard, LogIn, MonitorPlay, MoreHorizontal, Pause, Pencil, Play, Plus, RefreshCw, Shield, ShieldCheck, Trash2, Unplug, Upload, Users, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAPABILITY_LABEL } from "@shared/capabilities";
 import { QUOTA_TIER_CHIP, quotaView } from "@shared/quota";
@@ -8,6 +8,7 @@ import type { Account, CapabilityKey, Proxy } from "@shared/types";
 import { validateAlias } from "@shared/validate";
 import { namesSummary, proxyUsers, suggestProxy } from "@shared/proxyShare";
 import { Avatar } from "../components/Avatar";
+import { BulkAccountImportDialog, SafeLoginQueuePanel } from "../components/BulkAccountDialog";
 import { Band } from "../components/EmployeeBits";
 import { ProxyPicker, SYSTEM_PROXY_SENTINEL } from "../components/ProxyPicker";
 import { Confirm, Dialog, Menu } from "../components/Overlay";
@@ -28,7 +29,15 @@ export function Accounts() {
   const accounts = useUi((s) => s.snap?.accounts ?? []);
   const proxies = useUi((s) => s.snap?.proxies ?? []);
   const [adding, setAdding] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [loginHints, setLoginHints] = useState<Record<string, string>>({});
+  const [pendingQueueIds, setPendingQueueIds] = useState<string[] | null>(null);
   const [rename, setRename] = useState<Account | null>(null);
+  useEffect(() => {
+    void call<Record<string, string>>("account.loginHints", {}, { quiet: true })
+      .then((h) => h && setLoginHints(h))
+      .catch(() => undefined);
+  }, [accounts.length]);
   const [changeProxy, setChangeProxy] = useState<Account | null>(null);
   const [remove, setRemove] = useState<Account | null>(null);
   const [takeoverAsk, setTakeoverAsk] = useState<Account | null>(null);
@@ -64,13 +73,24 @@ export function Accounts() {
         <SectionTitle
           sub={t("{accountsCount} tài khoản · {itemsCount} đang nhận việc", { accountsCount: formatNumber(accounts.length), itemsCount: formatNumber(accounts.filter((a) => a.state === "ready" || a.state === "busy").length) })}
           actions={
-            <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
-              {t("Thêm tài khoản")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button icon={<Upload className="size-4" />} onClick={() => setBulkOpen(true)}>
+                {t("Nhập hàng loạt")}
+              </Button>
+              <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
+                {t("Thêm tài khoản")}
+              </Button>
+            </div>
           }
         >
           {tc("nav", "Tài khoản")}
         </SectionTitle>
+        <SafeLoginQueuePanel
+          accounts={accounts}
+          loginHints={loginHints}
+          pendingStartIds={pendingQueueIds}
+          onClearPendingStart={() => setPendingQueueIds(null)}
+        />
         {accounts.length === 0 ? (
           <Empty
             icon={<Users className="size-6" />}
@@ -95,6 +115,15 @@ export function Accounts() {
       {previewId && <PreviewPanel id={previewId} onTakeover={(a) => startTakeover(a)} />}
       {takeoverId && <TakeoverOverlay key={`${takeoverId}${takeoverLogin ? ":login" : ""}`} id={takeoverId} site={takeoverSite} loginMode={takeoverLogin} />}
       <AddAccountDialog open={adding} onClose={() => setAdding(false)} />
+      <BulkAccountImportDialog
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        existingAliases={accounts.map((a) => a.alias)}
+        onImported={(createdIds, hints, startQueue) => {
+          setLoginHints(hints);
+          if (startQueue && createdIds.length > 0) setPendingQueueIds(createdIds);
+        }}
+      />
       {rename && <RenameDialog account={rename} onClose={() => setRename(null)} />}
       {changeProxy && <ProxyDialog account={changeProxy} onClose={() => setChangeProxy(null)} />}
       {remove && <RemoveDialog account={remove} onClose={() => setRemove(null)} />}

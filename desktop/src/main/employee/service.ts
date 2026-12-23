@@ -537,6 +537,62 @@ export class EmployeeService {
   }
 
   /**
+   * Force-removes a stuck or broken-account employee: cancels every open/running task first,
+   * clears any stuck sync/swap locks, and removes the employee cleanly so dead accounts never jam the canvas.
+   */
+  forceRemove(id: string): void {
+    this.must(id);
+    this.syncs.delete(id);
+    this.swapping.delete(id);
+    const now = this.now();
+    const cancelled: number[] = [];
+    this.store.tx(() => {
+      for (const t of this.store.openTasks(id)) {
+        const turn = this.store.lastTurn(t.seq);
+        if (turn && turn.state !== "done") this.store.updateTurn(t.seq, turn.no, { state: "cancelled", endedAt: now });
+        this.store.updateTask(t.seq, { state: "cancelled", endedAt: now, note: null, error: "Đã cưỡng chế xoá nhân viên lỗi" }, now);
+        this.store.addEvent(t.seq, "cancelled", { reason: "Đã cưỡng chế xoá nhân viên lỗi" }, now);
+        cancelled.push(t.seq);
+      }
+      this.store.deleteEmployee(id);
+    });
+    try {
+      this.blobs.removeEmployee(id);
+    } catch (err) {
+      this.host.log("warn", "employee", "force blob removal failed", { id, error: String((err as Error)?.message ?? err).slice(0, 200) });
+    }
+    for (const m of [this.progress, this.afterTurn, this.lastAttempt, this.chains]) m.delete(id);
+    for (const [k, v] of this.destCache) if (v.employeeId === id) this.destCache.delete(k);
+    this.host.emit("employee.deleted", { id });
+    for (const fn of this.removedListeners) fn(id, cancelled);
+  }
+
+  /**
+   * Force-detaches a broken account from an employee (cancelling any stuck running tasks and skipping remote backup)
+   * so the employee can immediately be re-bound to a healthy account or removed.
+   */
+  forceDetach(id: string): EmployeeView {
+    const e = this.must(id);
+    this.syncs.delete(id);
+    this.swapping.delete(id);
+    const now = this.now();
+    this.store.tx(() => {
+      for (const t of this.store.openTasks(id)) {
+        const turn = this.store.lastTurn(t.seq);
+        if (turn && turn.state !== "done") this.store.updateTurn(t.seq, turn.no, { state: "cancelled", endedAt: now });
+        this.store.updateTask(t.seq, { state: "cancelled", endedAt: now, note: null, error: "Đã cưỡng chế ngắt tài khoản hỏng" }, now);
+        this.store.addEvent(t.seq, "cancelled", { reason: "Đã cưỡng chế ngắt tài khoản hỏng" }, now);
+      }
+    });
+    const alias = e.accountId ? (this.host.account(e.accountId)?.alias ?? null) : null;
+    this.store.updateEmployee(id, { accountId: null, syncError: null, syncErrorAt: null }, now);
+    this.afterTurn.delete(id);
+    this.changed(id);
+    for (const fn of this.lostListeners) fn(id, alias);
+    return this.get(id);
+  }
+
+  /**
    * AC-EMP-04 — the account becomes loose and its files on Muse stay as they are. The copy here is brought up to date
    * one last time when the account can still be read; when it cannot, the copy already here is what the employee keeps.
    */

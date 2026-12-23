@@ -39,6 +39,10 @@ export interface AccountHost {
   vibesEnabled?(accountId: string): boolean;
   /** Which page of the account is in use right now (preview shows that one). */
   activeSite?(accountId: string): Site | null;
+  /** Optional non-secret email hint for pre-filling the Muse login email field (never passwords). */
+  loginEmailFor?(accountId: string): string | null;
+  /** Copies the account's email hint to clipboard when opening login so pasting is 1 keystroke. */
+  copyText?(text: string): void;
   log?(level: "info" | "warn" | "error", msg: string, data: Record<string, unknown>): void;
   icon?: string;
 }
@@ -439,6 +443,36 @@ export class AccountManager implements AccountUi {
         this.host.log?.("warn", "account login page failed", { site, error: redact(failure.message) });
         await this.showLoadErrorPage(w, site, failure.message);
         return failure.cls === "PROXY_FAILED" ? "proxy_failed" : "load_failed";
+      }
+    }
+    // Non-intrusive email prefill helper (never touches passwords or CAPTCHAs; user still verifies & submits).
+    if (site === "muse") {
+      const emailHint = this.host.loginEmailFor?.(accountId)?.trim() ?? "";
+      if (emailHint) {
+        try {
+          this.host.copyText?.(emailHint);
+        } catch {
+          /* clipboard best-effort */
+        }
+        const prefillScript = `(() => {
+          const email = ${JSON.stringify(emailHint)};
+          const tryFill = () => {
+            const el = document.querySelector('input[aria-label="Mobile number or email"], input[type="email"], input[name="email"]');
+            if (!(el instanceof HTMLInputElement)) return false;
+            if (el.value && el.value.trim()) return true;
+            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+            if (setter) setter.call(el, email); else el.value = email;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            el.focus();
+            return true;
+          };
+          if (tryFill()) return true;
+          let tries = 0;
+          const iv = setInterval(() => { tries++; if (tryFill() || tries >= 12) clearInterval(iv); }, 400);
+          return false;
+        })()`;
+        void page.eval(prefillScript, 4_000).catch(() => undefined);
       }
     }
     return new Promise<LoginResult>((resolve) => {

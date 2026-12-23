@@ -29,6 +29,7 @@ export type WorkflowOutputTarget = "upstream" | "local_dir" | "portal" | "webhoo
 export type WorkflowAssetKind = "skill" | "doc" | "prompt_template" | "local_dir";
 export type WorkflowToolProvider = "openai_compat" | "arena_ai" | "google_flow" | "colab_bridge" | "ffmpeg_compose";
 export type WorkflowToolMode = "text" | "image" | "video" | "compose";
+export type WorkflowBrowserMode = "api" | "builtin_session" | "local_browser_cdp";
 export type WorkflowEdgeKind = "flow" | "feedback" | "asset";
 export type WorkflowTriggerMode = "approval" | "manual" | "auto";
 export type WorkflowPortSide = "in" | "out" | "asset" | "asset_out";
@@ -57,6 +58,16 @@ export interface WorkflowNodeConfig {
   aspectRatio?: "9:16" | "16:9" | "1:1" | "4:5";
   outputDir?: string;
   promptPrefix?: string;
+  /** Tool execution transport: direct API/bridge, built-in persistent Electron login window, or user's local Chrome/Edge via CDP. */
+  browserMode?: WorkflowBrowserMode;
+  /** Detected local browser id (`chrome`, `edge`, `brave`, `vivaldi`, `opera`, `chromium`, `custom`). */
+  browserId?: string;
+  /** Optional custom browser executable path (e.g. portable Chrome or local browser binary). */
+  browserExePath?: string;
+  /** Localhost CDP debugging port (1024-65535, default 9222) when connecting to user's own browser. */
+  cdpPort?: number;
+  /** Web workspace URL opened in persistent window or local browser (e.g. https://chatgpt.com, https://labs.google/fx/tools/flow). */
+  toolWebUrl?: string;
   /** Read-only indicator populated by main process from OS Vault (never stores the raw secret). */
   hasSecret?: boolean;
   /** Router node settings */
@@ -126,6 +137,32 @@ export interface WorkflowGraph {
   createdAt: number;
   updatedAt: number;
   rev: number;
+}
+
+export interface WorkflowGraphSummary {
+  id: string;
+  name: string;
+  description: string;
+  paused: boolean;
+  nodeCount: number;
+  edgeCount: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WorkflowTemplateItem {
+  sourceNodeId: string;
+  sourceGraphId: string;
+  sourceGraphName: string;
+  kind: "tool" | "asset";
+  title: string;
+  config: WorkflowNodeConfig;
+}
+
+export interface WorkflowCleanupResult {
+  removedNodes: number;
+  cleanedGroups: number;
+  affectedGraphIds: string[];
 }
 
 export interface WorkflowPoint {
@@ -230,4 +267,45 @@ export interface WorkflowAuditEntry {
   summary: string;
   runId?: string | null;
   nodeId?: string | null;
+}
+
+export interface DetectedBrowserProfile {
+  dirName: string;
+  displayName: string;
+}
+
+export interface DetectedBrowser {
+  id: string;
+  name: string;
+  exePath: string;
+  userDataDir: string | null;
+  profiles: DetectedBrowserProfile[];
+}
+
+export interface RunningCdpTab {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface RunningCdpBrowser {
+  port: number;
+  browser: string;
+  webSocketDebuggerUrl: string | null;
+  tabs: RunningCdpTab[];
+}
+
+export interface BrowserEnvironmentInfo {
+  installed: DetectedBrowser[];
+  runningCdp: RunningCdpBrowser[];
+  scannedPorts: number[];
+}
+
+export interface OpenToolBrowserResult {
+  mode: "builtin_session" | "local_browser_cdp";
+  url: string;
+  cdpPort?: number;
+  browserName?: string;
+  reusedTab?: boolean;
+  launched?: boolean;
 }

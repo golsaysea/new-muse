@@ -419,6 +419,176 @@ const workflow: Catalog = {
   "Đã đồng bộ {name} tới {n} nhân viên ({path})": "Synced {name} to {n} employees ({path})",
   "Chạy & Duyệt ({n})": "Runs & QA ({n})",
   "Chạy & Duyệt": "Runs & QA",
+
+  // Build 6.3 — Local Browser Detection, CDP Bridge, Persistent Web Sessions & Antigravity MCP
+  "Liên kết trang web công cụ không hợp lệ (chỉ chấp nhận https:// hoặc localhost)":
+    "Invalid tool web URL (only https:// or localhost is allowed)",
+  "Cửa sổ phiên đăng nhập tích hợp chưa sẵn sàng": "Built-in persistent login window is not ready",
+  "Không tìm thấy tệp thực thi trình duyệt đã chọn": "Selected browser executable was not found",
+  "Không tìm thấy trình duyệt Chrome / Edge / Brave trên máy — hãy chọn tệp trình duyệt thủ công hoặc dùng Cửa sổ tích hợp":
+    "No Chrome / Edge / Brave installation detected — pick a browser binary manually or use the Built-in Window",
+  "Cửa sổ đăng nhập tích hợp": "Built-in Login Window",
+  "Đã mở {safeWeb} qua {label} và chép sẵn lệnh vào khay nhớ tạm — hoàn tất tạo trên web rồi đính kèm ảnh/MP4 tại bảng Duyệt để đi tiếp.":
+    "Opened {safeWeb} via {label} and copied the prompt to your clipboard — finish generating on the page and attach the image/MP4 in the Review panel to continue.",
+  "Không tự mở được trình duyệt ({reason}) — hãy mở {safeWeb} thủ công rồi đính kèm tệp tại bảng Duyệt.":
+    "Could not open browser automatically ({reason}) — open {safeWeb} manually and attach the output file in the Review panel.",
+  "Cầu nối trình duyệt chưa sẵn sàng": "Local browser bridge is not ready",
+  "Trình duyệt công cụ AI": "AI Tool Browser",
+  "Trình duyệt (.exe)": "Browser (.exe)",
+  "Tìm thấy {n} trình duyệt cài sẵn và {c} cổng CDP đang chạy":
+    "Found {n} installed browser(s) and {c} active CDP port(s)",
+  "Đã mở {name} (cổng CDP {port})": "Opened {name} (CDP port {port})",
+  "Đã mở cửa sổ đăng nhập giữ phiên của New-muse": "Opened New-muse persistent login window",
+  "Cách kết nối / Đăng nhập": "Connection / Login Mode",
+  "Gọi API / Cầu nối tự động (Khoá Vault)": "Automatic API / Bridge (Vault Key)",
+  "Cửa sổ đăng nhập giữ Cookie (New-muse)": "Built-in Persistent Cookie Window (New-muse)",
+  "Nhận diện trình duyệt trên máy (Chrome / Edge / CDP)": "Detect My Local Browser (Chrome / Edge / CDP)",
+  "Trang web công cụ": "Tool Web URL",
+  "Bạn tự đăng nhập 1 lần để lưu Cookie — tuyệt đối không đưa mật khẩu cho AI.":
+    "Sign in once yourself to keep cookies — never share passwords with AI.",
+  "Trình duyệt máy & Cổng CDP": "Local Browsers & CDP Ports",
+  "Đang quét…": "Scanning…",
+  "Quét trình duyệt trên máy": "Scan Local Browsers",
+  "Chưa thấy trình duyệt nào mở cổng CDP — bấm nút mở bên dưới để tự khởi chạy hồ sơ riêng.":
+    "No running CDP browser detected yet — click the button below to launch a dedicated persistent profile.",
+  "Cổng CDP": "CDP Port",
+  "Tệp trình duyệt riêng (tuỳ chọn)": "Custom Browser Binary (optional)",
+  "Mở bằng trình duyệt của tôi (CDP)": "Open in My Browser (CDP)",
+  "Mở cửa sổ đăng nhập giữ Cookie": "Open Persistent Cookie Window",
+  "Mở trang web ChatGPT": "Open ChatGPT Website",
+  "Giữ Cookie": "Persistent Cookie",
+  "Kết nối AI ngoài (MCP)": "External AI (MCP)",
+  "Chép cấu hình MCP (Antigravity)": "Copy MCP Config (Antigravity)",
+  "Đã chép cấu hình MCP — hãy thay msk_YOUR_KEY bằng khoá trong Cài đặt › API":
+    "Copied MCP config — replace msk_YOUR_KEY with a key from Settings › API",
+  "Mở cài đặt API & MCP": "Open API & MCP Settings",
+
+  // Build 6.4 — Bulk Account Import & Safe-Batch Guided Login Queue
+  "Vượt giới hạn 50 tài khoản mỗi lần nhập": "Exceeds the 50-account limit per import",
+  "Địa chỉ email không hợp lệ": "Invalid email address",
+  "Nhập hàng loạt": "Bulk Import",
+  "Không nhập được tài khoản nào": "No accounts were imported",
+  "Đã thêm {n} tài khoản mới (bỏ qua {s})": "Added {n} new accounts (skipped {s})",
+  "Nhập hàng loạt tài khoản Muse (Email tên miền riêng)": "Bulk Import Muse Accounts (Custom Domain Emails)",
+  "Chỉ nhập danh sách ({n})": "Import List Only ({n})",
+  "Nhập & Mở hàng chờ đăng nhập an toàn": "Import & Start Safe Login Queue",
+  "Không lưu mật khẩu · Tự điền sẵn email · Chia đợt nhỏ chống khoá":
+    "Never stores passwords · Auto-prefills email · Safe small batches",
+  "Dán mỗi dòng 1 email (ví dụ: team01@domain.com hoặc Tên gợi nhớ, team01@domain.com). Nếu dòng có thêm cột mật khẩu sẽ tự động bị lược bỏ.":
+    "Paste one email per line (e.g. team01@domain.com or Alias, team01@domain.com). Any extra password columns are automatically stripped.",
+  "Danh sách tài khoản (tối đa 50 dòng/lần)": "Account list (up to 50 lines per import)",
+  "Hợp lệ: {n}": "Valid: {n}",
+  "Bỏ qua: {n}": "Skipped: {n}",
+  "Đã lược bỏ cột thừa trên {n} dòng": "Stripped extra columns on {n} lines",
+  "Tự phân bổ proxy khoẻ riêng biệt (ưu tiên 1 tài khoản / 1 proxy)":
+    "Auto-assign distinct healthy proxies (1 account per proxy when available)",
+  "Tự tạo sẵn nhân viên AI tương ứng trên Sơ đồ tư duy":
+    "Also create matching AI employees for the Mind Map",
+  "Không có tài khoản nào cần đăng nhập (hoặc chưa có proxy/mạng hệ thống)":
+    "No accounts awaiting login (or no proxy/system network enabled)",
+  "Hoàn tất đợt đăng nhập an toàn ({done}/{total} thành công)":
+    "Safe login batch finished ({done}/{total} signed in)",
+  "Hàng chờ đăng nhập theo đợt an toàn ({n} tài khoản chờ)":
+    "Safe-Batch Login Queue ({n} waiting)",
+  "Đang mở {i}/{total}": "Signing in {i}/{total}",
+  "Nghỉ an toàn {s}s": "Safe cooldown {s}s",
+  "Xong đợt: {done}/{total}": "Batch done: {done}/{total}",
+  "Mở hộp thư tên miền": "Open Domain Webmail",
+  "Cài đặt đợt": "Batch Settings",
+  "Bắt đầu đợt ({n} tài khoản)": "Start Safe Batch ({n})",
+  "Dừng đợt": "Stop Batch",
+  "Bước {i}/{total}: {alias}": "Step {i}/{total}: {alias}",
+  "Email đã tự điền & chép sẵn: {email} — xác nhận đăng nhập xong sẽ tự chuyển tài khoản tiếp theo.":
+    "Email pre-filled & copied: {email} — finish signing in and the queue will auto-advance to the next account.",
+  "Hoàn tất đăng nhập trong cửa sổ Muse đang mở — xong sẽ tự đóng và chuyển sang tài khoản tiếp theo.":
+    "Finish signing in inside the open Muse window — once detected, it will close and advance automatically.",
+  "Đã chép {email}": "Copied {email}",
+  "Chép email": "Copy Email",
+  "Đang nghỉ an toàn {s} giây trước khi mở tài khoản tiếp theo ({i}/{total}) để tránh Meta giới hạn tần suất…":
+    "Safe cooldown {s}s before opening the next account ({i}/{total}) to avoid Meta rate limits…",
+  "Mở tiếp ngay": "Open Next Now",
+  "Số tài khoản mỗi đợt an toàn (1–{max})": "Accounts per safe batch (1–{max})",
+  "Thời gian nghỉ giữa mỗi tài khoản ({min}–{max}s)": "Cooldown between accounts ({min}–{max}s)",
+  "Trang hộp thư tên miền của bạn (tuỳ chọn)": "Your custom-domain webmail URL (optional)",
+  "Đã bỏ qua {n} tài khoản — bạn có thể bấm bắt đầu đợt mới bất cứ lúc nào.":
+    "Skipped {n} account(s) — you can start another safe batch anytime.",
+
+  // Build 6.5 — Multi-Project Mind Maps, Global Master Library, Force-Clean, Node Control & Active Relay
+  "Đã cưỡng chế xoá nhân viên lỗi": "Force-deleted broken employee",
+  "Đã cưỡng chế ngắt tài khoản hỏng": "Force-detached broken account",
+  "Nhập tên dự án": "Enter a project name",
+  "{name} (Bản sao)": "{name} (Copy)",
+  "Không thể xoá dự án duy nhất còn lại": "Cannot delete the only remaining project",
+  "Đặt nhân viên / nhóm có sẵn ({n})": "Place existing employees / groups ({n})",
+  "Mở Tổng kho (Tất cả nhân viên & mẫu)": "Open Master Library (All Employees & Templates)",
+  "Phê duyệt toàn nhóm (Tuỳ chọn & Cổng duyệt)": "Approve All for Group (Choices & Workflow Gates)",
+  "Điều khiển cửa sổ Muse": "Control Muse Browser Window",
+  "Đăng nhập lại tài khoản Muse": "Re-login Muse Account",
+  "Ngắt tài khoản hỏng": "Detach Broken Account",
+  "Xoá cưỡng chế nhân viên lỗi": "Force-Delete Broken Employee",
+  "Đã gửi phê duyệt: {opt}": "Sent approval: {opt}",
+  "Điều khiển Muse": "Control Muse",
+  "Phê duyệt nhanh:": "Quick approve:",
+  "Đã dọn {nodes} nút mồ côi/lỗi và làm sạch {groups} nhóm":
+    "Cleaned {nodes} orphan/broken nodes and repaired {groups} groups",
+  "Đã cưỡng chế ngắt tài khoản hỏng khỏi {name}": "Force-detached broken account from {name}",
+  "Đã cưỡng chế xoá hoàn toàn {name}": "Force-deleted {name}",
+  "Tìm nhân viên, nhóm, phụ kiện hoặc mẫu tài sản trong tổng kho…":
+    "Search employees, groups, AI tools, or asset templates in Master Library…",
+  "Phát hiện {broken} nhân viên lỗi/chưa gắn tài khoản · {orphan} nút mồ côi":
+    "Detected {broken} broken/unlinked employees · {orphan} orphan nodes",
+  "Dọn nút mồ côi toàn dự án": "Clean Orphan Nodes (All Projects)",
+  "Gỡ cả nút tài khoản hỏng khỏi sơ đồ": "Also Remove Broken-Account Nodes",
+  "Tổng kho nhân viên ({n})": "All Employees ({n})",
+  "Chưa có nhân viên nào phù hợp.": "No matching employees.",
+  "Chưa gắn tài khoản": "No Account Linked",
+  "Có trên dự án này": "On This Project",
+  "Đặt vào dự án": "Place in Project",
+  "Xoá cưỡng chế": "Force Delete",
+  "Tổng kho nhóm ({n})": "All Groups ({n})",
+  "Chưa có nhóm nào.": "No groups yet.",
+  "Duyệt toàn nhóm": "Approve Group",
+  "Kho phụ kiện & Tài sản dùng chung ({n})": "Shared AI Tools & Asset Templates ({n})",
+  "Các nút phụ kiện AI (GPT / Flow / Colab) và Skill / tài liệu bạn tạo sẽ tự gom về đây để dùng lại ở mọi dự án.":
+    "AI tool nodes (GPT / Flow / Colab) and Skill / doc assets you configure appear here for reuse across every project.",
+  "Dùng": "Use",
+  "Xoá cưỡng chế nhân viên {name}?": "Force-delete employee {name}?",
+  "Sẽ huỷ mọi việc đang kẹt của nhân viên này, gỡ khỏi tất cả nhóm và mọi dự án sơ đồ tư duy. Tài khoản Muse gốc không bị xoá.":
+    "This cancels any stuck tasks for this employee and removes them from all groups and mind-map projects. The underlying Muse account is kept.",
+  "Đã phê duyệt {tasks} lượt Muse & {gates} cổng luồng cho cả nhóm":
+    "Approved {tasks} Muse turns & {gates} workflow gates for the group",
+  "Hiện không có yêu cầu chờ duyệt nào trong nhóm này": "No pending approval requests in this group",
+  "Đã ngắt tài khoản lỗi khỏi {name}": "Detached broken account from {name}",
+  "Đã xoá cưỡng chế nhân viên {name}": "Force-deleted employee {name}",
+  "Đã tạo dự án sơ đồ {name}": "Created mind-map project {name}",
+  "Đã nhân bản sang dự án {name}": "Duplicated to project {name}",
+  "Đã xoá dự án {name}": "Deleted project {name}",
+  "Chọn dự án sơ đồ": "Select mind-map project",
+  "Sơ đồ đội ngũ AI": "AI Team Mind Map",
+  "Tạo dự án sơ đồ mới": "Create New Mind-Map Project",
+  "Nhân bản dự án hiện tại": "Duplicate Current Project",
+  "Xoá dự án hiện tại": "Delete Current Project",
+  "Tổng kho ({n})": "Library ({n})",
+  "Tổng kho": "Library",
+  "Tạo dự án": "Create Project",
+  "Mỗi dự án là một bảng sơ đồ riêng biệt, dùng chung toàn bộ nhân viên, nhóm và mẫu nút từ Tổng kho.":
+    "Each project is an independent mind-map canvas sharing all employees, groups, and templates from the Master Library.",
+  "Tên dự án": "Project Name",
+  "VD: Kênh YouTube Shorts tháng 5": "e.g. YouTube Shorts Channel — May",
+  "Mô tả ngắn (tuỳ chọn)": "Short Description (optional)",
+  "Mục tiêu hoặc quy trình chính của dự án này…": "Main goal or workflow for this project…",
+  "Xoá dự án {name}?": "Delete project {name}?",
+  "Chỉ xoá bố cục sơ đồ của dự án này. Tất cả nhân viên, nhóm và tài khoản Muse trong Tổng kho vẫn được giữ nguyên.":
+    "Only removes this project's canvas layout. All employees, groups, and Muse accounts in the Master Library remain safe.",
+  "Xoá dự án": "Delete Project",
+  "Thao tác này sẽ huỷ mọi tác vụ đang treo, gỡ nhân viên khỏi tất cả nhóm và các dự án sơ đồ.":
+    "This cancels stuck tasks and removes the employee from every group and mind-map project.",
+  "Đã phê duyệt {n} lượt chờ trong nhóm {name}": "Approved {n} pending turns in group {name}",
+  "Không có lượt nào đang chờ phê duyệt trong nhóm này": "No turns awaiting approval in this group",
+  "Tự tiếp sức thảo luận nhiều vòng (chủ động)": "Active Multi-Round Group Relay (Autonomous)",
+  "Số vòng tiếp sức": "Relay Rounds",
+  "{n} vòng nối tiếp": "{n} relay rounds",
+  "Tự duyệt toàn nhóm (tự chủ)": "Group Auto-Approve (Autonomous)",
 };
 
 export default workflow;

@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Boxes,
+  CheckCheck,
   Cpu,
   Crown,
   ExternalLink,
@@ -10,12 +11,14 @@ import {
   GitBranch,
   Globe,
   KeyRound,
+  Library,
   LogIn,
   LogOut,
   Maximize2,
   MessageSquare,
   MessagesSquare,
   Minus,
+  MonitorPlay,
   Pause,
   Play,
   Plus,
@@ -24,6 +27,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Unlink,
   UserPlus,
   Users,
   Wand2,
@@ -147,6 +151,12 @@ export interface WorkflowCanvasProps {
   onSetGroupLeader: (group: Group, employeeId: string) => void;
   onOpenEmployeeChat: (employeeId: string) => void;
   onOpenEmployeeProfile: (employeeId: string) => void;
+  onOpenLibrary?: () => void;
+  onControlAccount?: (accountId: string) => void;
+  onReloginAccount?: (accountId: string) => void;
+  onForceDetachEmployee?: (emp: EmployeeView) => void;
+  onForceRemoveEmployee?: (emp: EmployeeView) => void;
+  onApproveGroupNode?: (groupId: string, nodeId: string) => void;
   onApplyPreset: (preset: "sync_team" | "video_loop" | "studio_pipeline") => void;
   onSyncAsset?: (nodeId: string) => void;
   onStartRunFromNode?: (nodeId: string | null) => void;
@@ -182,6 +192,12 @@ export function WorkflowCanvas({
   onSetGroupLeader,
   onOpenEmployeeChat,
   onOpenEmployeeProfile,
+  onOpenLibrary,
+  onControlAccount,
+  onReloginAccount,
+  onForceDetachEmployee,
+  onForceRemoveEmployee,
+  onApproveGroupNode,
   onApplyPreset,
   onSyncAsset,
   onStartRunFromNode,
@@ -1301,7 +1317,15 @@ export function WorkflowCanvas({
                     <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-line/60 pt-1">
                       <span className="inline-flex items-center gap-1 text-[10px] text-ink-3">
                         <KeyRound className="size-2.5" />
-                        <span>{node.config.hasSecret ? t("Đã lưu khoá") : node.config.aspectRatio || "9:16"}</span>
+                        <span>
+                          {node.config.browserMode === "local_browser_cdp"
+                            ? `CDP :${node.config.cdpPort ?? 9222}`
+                            : node.config.browserMode === "builtin_session"
+                              ? t("Giữ Cookie")
+                              : node.config.hasSecret
+                                ? t("Đã lưu khoá")
+                                : node.config.aspectRatio || "9:16"}
+                        </span>
                       </span>
                       <button
                         type="button"
@@ -1484,29 +1508,47 @@ export function WorkflowCanvas({
               {(unplacedEmployees.length > 0 || unplacedGroups.length > 0) && (
                 <>
                   <div className="my-1 border-t border-line/70" />
-                  <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Đặt nhân viên / nhóm có sẵn")}</div>
-                  {unplacedGroups.slice(0, 4).map((g) => (
-                    <MenuBtn
-                      key={g.id}
-                      icon={<Users className="size-3.5 text-ink-2" />}
-                      label={g.name}
-                      onClick={() => {
-                        onCreateNode({ kind: "group", title: g.name, refId: g.id, x: ctxMenu.canvasX, y: ctxMenu.canvasY });
-                        setCtxMenu(null);
-                      }}
-                    />
-                  ))}
-                  {unplacedEmployees.slice(0, 4).map((emp) => (
-                    <MenuBtn
-                      key={emp.id}
-                      icon={<UserPlus className="size-3.5 text-ink-2" />}
-                      label={`${emp.name} (@${emp.handle})`}
-                      onClick={() => {
-                        onCreateNode({ kind: "employee", title: emp.name, refId: emp.id, x: ctxMenu.canvasX, y: ctxMenu.canvasY });
-                        setCtxMenu(null);
-                      }}
-                    />
-                  ))}
+                  <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">
+                    {t("Đặt nhân viên / nhóm có sẵn ({n})", { n: formatNumber(unplacedGroups.length + unplacedEmployees.length) })}
+                  </div>
+                  <div className="max-h-48 overflow-y-auto">
+                    {unplacedGroups.map((g) => (
+                      <MenuBtn
+                        key={g.id}
+                        icon={<Users className="size-3.5 text-ink-2" />}
+                        label={g.name}
+                        onClick={() => {
+                          onCreateNode({ kind: "group", title: g.name, refId: g.id, x: ctxMenu.canvasX, y: ctxMenu.canvasY });
+                          setCtxMenu(null);
+                        }}
+                      />
+                    ))}
+                    {unplacedEmployees.map((emp) => (
+                      <MenuBtn
+                        key={emp.id}
+                        icon={<UserPlus className="size-3.5 text-ink-2" />}
+                        label={`${emp.name} (@${emp.handle})`}
+                        onClick={() => {
+                          onCreateNode({ kind: "employee", title: emp.name, refId: emp.id, x: ctxMenu.canvasX, y: ctxMenu.canvasY });
+                          setCtxMenu(null);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {onOpenLibrary && (
+                <>
+                  <div className="my-1 border-t border-line/70" />
+                  <MenuBtn
+                    icon={<Library className="size-3.5 text-accent-ink" />}
+                    label={t("Mở Tổng kho (Tất cả nhân viên & mẫu)")}
+                    onClick={() => {
+                      onOpenLibrary();
+                      setCtxMenu(null);
+                    }}
+                  />
                 </>
               )}
             </div>
@@ -1554,9 +1596,19 @@ export function WorkflowCanvas({
                         setCtxMenu(null);
                       }}
                     />
+                    {onApproveGroupNode && (
+                      <MenuBtn
+                        icon={<CheckCheck className="size-3.5 text-emerald-600" />}
+                        label={t("Phê duyệt toàn nhóm (Tuỳ chọn & Cổng duyệt)")}
+                        onClick={() => {
+                          onApproveGroupNode(boundGroup.id, node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
                     {boundGroup.memberIds.length > 0 && (
-                      <div className="my-0.5 border-t border-line/60 pt-0.5">
-                        {boundGroup.memberIds.slice(0, 4).map((mid) => {
+                      <div className="my-0.5 max-h-36 overflow-y-auto border-t border-line/60 pt-0.5">
+                        {boundGroup.memberIds.map((mid) => {
                           const m = empMap.get(mid);
                           if (!m || m.id === boundGroup.leaderId) return null;
                           return (
@@ -1588,6 +1640,26 @@ export function WorkflowCanvas({
                             setCtxMenu(null);
                           }}
                         />
+                        {boundEmp.accountId && onControlAccount && (
+                          <MenuBtn
+                            icon={<MonitorPlay className="size-3.5 text-emerald-600" />}
+                            label={t("Điều khiển cửa sổ Muse")}
+                            onClick={() => {
+                              onControlAccount(boundEmp.accountId!);
+                              setCtxMenu(null);
+                            }}
+                          />
+                        )}
+                        {boundEmp.accountId && onReloginAccount && (
+                          <MenuBtn
+                            icon={<KeyRound className="size-3.5 text-amber-600" />}
+                            label={t("Đăng nhập lại tài khoản Muse")}
+                            onClick={() => {
+                              onReloginAccount(boundEmp.accountId!);
+                              setCtxMenu(null);
+                            }}
+                          />
+                        )}
                         <MenuBtn
                           icon={<Users className="size-3.5 text-ink-2" />}
                           label={t("Mở trang hồ sơ nhân viên")}
@@ -1596,6 +1668,27 @@ export function WorkflowCanvas({
                             setCtxMenu(null);
                           }}
                         />
+                        {boundEmp.accountId && onForceDetachEmployee && (
+                          <MenuBtn
+                            icon={<Unlink className="size-3.5 text-amber-600" />}
+                            label={t("Ngắt tài khoản hỏng")}
+                            onClick={() => {
+                              onForceDetachEmployee(boundEmp);
+                              setCtxMenu(null);
+                            }}
+                          />
+                        )}
+                        {onForceRemoveEmployee && (
+                          <MenuBtn
+                            danger
+                            icon={<Trash2 className="size-3.5" />}
+                            label={t("Xoá cưỡng chế nhân viên lỗi")}
+                            onClick={() => {
+                              onForceRemoveEmployee(boundEmp);
+                              setCtxMenu(null);
+                            }}
+                          />
+                        )}
                       </>
                     )}
                     <MenuBtn

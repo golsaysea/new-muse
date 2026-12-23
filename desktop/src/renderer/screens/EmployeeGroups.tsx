@@ -1,4 +1,4 @@
-import { AtSign, BookOpen, Check, Crown, GitBranch, List, MessageSquare, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Settings2, Trash2, Users, Workflow } from "lucide-react";
+import { AtSign, BookOpen, Check, CheckCheck, Copy, Crown, FolderKanban, GitBranch, Library, List, MessageSquare, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Settings2, Trash2, Users, Workflow } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clampGroupRounds,
@@ -25,6 +25,7 @@ import { DEFAULT_WORKFLOW_GRAPH_ID, type WorkflowAssetSyncResult, type WorkflowN
 import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBits";
 import { GroupMindMap } from "../components/GroupMindMap";
 import { WorkflowCanvas } from "../components/WorkflowCanvas";
+import { WorkflowLibraryPane } from "../components/WorkflowLibraryPane";
 import { EmployeeDirectChatPane, PackNodesToGroupDialog, WorkflowInspectorPane } from "../components/WorkflowPanels";
 import { WorkflowRunPanel } from "../components/WorkflowRunPanel";
 import { Confirm, Dialog } from "../components/Overlay";
@@ -33,9 +34,9 @@ import { call } from "../lib/api";
 import { formatAgo, useEmployees, useGroups, useGroupSessionDetail, useGroupSessions } from "../lib/employees";
 import { useNow } from "../lib/hooks";
 import { usePortalConfig, usePortalOrders } from "../lib/portal";
-import { useWorkflowGraph, useWorkflowRuns } from "../lib/workflow";
+import { useWorkflowProjects, useWorkflowRuns } from "../lib/workflow";
 import { navigate } from "../lib/router";
-import { pushToast } from "../lib/store";
+import { pushToast, useUi } from "../lib/store";
 import { cx } from "../lib/ui";
 import { CreateEmployeeDialog } from "./EmployeeDialogs";
 
@@ -73,9 +74,11 @@ export function EmployeeGroups({
   const employees = useEmployees();
   const groups = useGroups();
   const sessions = useGroupSessions();
+  const accounts = useUi((s) => s.snap?.accounts ?? []);
   const portalCfg = usePortalConfig();
   const portalOrders = usePortalOrders();
-  const workflowGraph = useWorkflowGraph();
+  const wfProjects = useWorkflowProjects();
+  const workflowGraph = wfProjects.activeGraph;
   const now = useNow(30_000);
 
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -84,7 +87,7 @@ export function EmployeeGroups({
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [viewLayout, setViewLayout] = useState<"fusion" | "fusion_full" | "split" | "list">("fusion");
-  const [viewPane, setViewPane] = useState<"chat" | "direct" | "inspector" | "runs" | "knowledge">("chat");
+  const [viewPane, setViewPane] = useState<"chat" | "direct" | "library" | "inspector" | "runs" | "knowledge">("chat");
   const [runEntryNodeId, setRunEntryNodeId] = useState<string | null>(null);
   const [editGroup, setEditGroup] = useState<Group | "new" | null>(null);
   const [pendingGroupCanvasPos, setPendingGroupCanvasPos] = useState<WorkflowPoint | null>(null);
@@ -96,7 +99,22 @@ export function EmployeeGroups({
   const [newSession, setNewSession] = useState<{ scope: GroupScope; mode: GroupMode; groupId: string | null; groupIds?: string[] } | null>(null);
   const [deleteSess, setDeleteSess] = useState<GroupSession | null>(null);
   const [pendingMention, setPendingMention] = useState<{ seq: number; text: string } | null>(null);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [newProjectName, setNewProjectName] = useState("");
+  const [newProjectDesc, setNewProjectDesc] = useState("");
+  const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
+  const [forceRemoveEmpTarget, setForceRemoveEmpTarget] = useState<EmployeeView | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const brokenEmpCount = useMemo(() => {
+    const accMap = new Map(accounts.map((a) => [a.id, a]));
+    const brokenStates = new Set(["needs_login", "proxy_error", "checkpoint", "paused"]);
+    return employees.filter((e) => {
+      if (!e.accountId) return true;
+      const a = accMap.get(e.accountId);
+      return !a || brokenStates.has(a.state);
+    }).length;
+  }, [employees, accounts]);
 
   const activeGroup = useMemo(() => groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null, [groups, selectedGroupId]);
   const directEmp = useMemo(() => employees.find((e) => e.id === selectedDirectEmpId) ?? employees[0] ?? null, [employees, selectedDirectEmpId]);
@@ -223,7 +241,7 @@ export function EmployeeGroups({
     });
   };
 
-  const wfGraphId = workflowGraph?.id ?? DEFAULT_WORKFLOW_GRAPH_ID;
+  const wfGraphId = wfProjects.activeGraphId || workflowGraph?.id || DEFAULT_WORKFLOW_GRAPH_ID;
   const wfRuns = useWorkflowRuns(wfGraphId);
   const nodeRunStatus = useMemo(() => {
     const m = new Map<string, WorkflowStepState>();
@@ -363,11 +381,191 @@ export function EmployeeGroups({
     setViewPane("direct");
   };
 
+  const openLibraryPane = () => {
+    if (viewLayout === "fusion_full") setViewLayout("fusion");
+    setViewPane("library");
+  };
+
+  const controlMuseAccount = async (accountId: string) => {
+    try {
+      await call("account.takeoverStart", { id: accountId, mode: "now", site: "muse" }, { quiet: true });
+      navigate(`/accounts/${accountId}/takeover`);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const reloginMuseAccount = async (accountId: string) => {
+    try {
+      await call("account.openLogin", { id: accountId, site: "muse" }, { quiet: true });
+      navigate(`/accounts/${accountId}/takeover?login=1`);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const approveGroupAll = async (groupId: string, nodeId?: string) => {
+    try {
+      const grpRes = await call<{ approvedTasks: string[] }>(
+        "group.approvePending",
+        { groupId },
+        { quiet: true },
+      );
+      const targetNodeId = nodeId ?? workflowGraph?.nodes.find((n) => n.kind === "group" && n.refId === groupId)?.id;
+      let approvedGates = 0;
+      if (targetNodeId) {
+        const wfRes = await call<{ approved: number }>(
+          "workflow.approveNodePending",
+          { graphId: wfGraphId, nodeId: targetNodeId },
+          { quiet: true },
+        );
+        approvedGates = wfRes.approved;
+      }
+      void wfRuns.reloadAll();
+      const taskCount = grpRes.approvedTasks.length;
+      const total = taskCount + approvedGates;
+      pushToast(
+        {
+          tone: total > 0 ? "ok" : "info",
+          title:
+            total > 0
+              ? t("Đã phê duyệt {tasks} lượt Muse & {gates} cổng luồng cho cả nhóm", {
+                  tasks: formatNumber(taskCount),
+                  gates: formatNumber(approvedGates),
+                })
+              : t("Hiện không có yêu cầu chờ duyệt nào trong nhóm này"),
+        },
+        4500,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const forceDetachEmpNow = async (emp: EmployeeView) => {
+    try {
+      await call("employee.forceDetach", { id: emp.id }, { quiet: true });
+      void wfProjects.reloadActive();
+      pushToast({ tone: "ok", title: t("Đã ngắt tài khoản lỗi khỏi {name}", { name: emp.name }) }, 3500);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const forceRemoveEmpNow = async () => {
+    if (!forceRemoveEmpTarget || busy) return;
+    setBusy(true);
+    try {
+      const name = forceRemoveEmpTarget.name;
+      await call("employee.forceRemove", { id: forceRemoveEmpTarget.id }, { quiet: true });
+      await call("workflow.cleanupBroken", { removeBrokenAccountNodes: false }, { quiet: true }).catch(() => undefined);
+      setForceRemoveEmpTarget(null);
+      void wfProjects.reloadActive();
+      void wfProjects.reloadProjects();
+      pushToast({ tone: "ok", title: t("Đã xoá cưỡng chế nhân viên {name}", { name }) }, 3500);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const nextLibraryPlacePos = (): WorkflowPoint => {
+    const count = workflowGraph?.nodes.length ?? 0;
+    const col = count % 4;
+    const row = Math.floor(count / 4);
+    return { x: 120 + col * 260, y: 120 + row * 170 };
+  };
+
+  const handleCreateProject = async () => {
+    const title = newProjectName.trim();
+    if (!title || busy) return;
+    setBusy(true);
+    try {
+      await wfProjects.createProject(title, newProjectDesc.trim());
+      setSelectedNodeIds([]);
+      setSelectedEdgeId(null);
+      setNewProjectName("");
+      setNewProjectDesc("");
+      setNewProjectOpen(false);
+      pushToast({ tone: "ok", title: t("Đã tạo dự án sơ đồ {name}", { name: title }) }, 3000);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDuplicateProject = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const cloned = await wfProjects.duplicateProject(wfGraphId);
+      setSelectedNodeIds([]);
+      setSelectedEdgeId(null);
+      pushToast({ tone: "ok", title: t("Đã nhân bản sang dự án {name}", { name: cloned.name }) }, 3000);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const curName = workflowGraph?.name ?? wfGraphId;
+      await wfProjects.deleteProject(wfGraphId);
+      setSelectedNodeIds([]);
+      setSelectedEdgeId(null);
+      setDeleteProjectOpen(false);
+      pushToast({ tone: "ok", title: t("Đã xoá dự án {name}", { name: curName }) }, 3000);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className={cx("flex min-h-0 flex-1 flex-col gap-2.5", compactHeader ? "pb-3" : "mt-4 pb-5")}>
-      {/* Top Workspace Toolbar: Quick actions + Fusion / Full / Tree / List switcher + Mind-Map Settings menu */}
+      {/* Top Workspace Toolbar: Multi-Project Switcher + Quick actions + Fusion / Full / Tree / List switcher + Mind-Map Settings menu */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-[10px] border border-line bg-surface/80 px-1.5 py-0.5">
+            <FolderKanban className="size-3.5 shrink-0 text-accent-ink" aria-hidden />
+            <Select
+              aria-label={t("Chọn dự án sơ đồ")}
+              value={wfGraphId}
+              onChange={(e) => {
+                wfProjects.switchProject(e.target.value);
+                setSelectedNodeIds([]);
+                setSelectedEdgeId(null);
+              }}
+              className="h-7 w-auto max-w-[190px] border-0 bg-transparent py-0 text-xs font-medium shadow-none focus:ring-0"
+            >
+              {(wfProjects.projects.length > 0
+                ? wfProjects.projects
+                : [{ id: wfGraphId, name: workflowGraph?.name ?? t("Sơ đồ đội ngũ AI"), nodeCount: workflowGraph?.nodes.length ?? 0 }]
+              ).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.nodeCount})
+                </option>
+              ))}
+            </Select>
+            <IconButton label={t("Tạo dự án sơ đồ mới")} size="sm" onClick={() => setNewProjectOpen(true)}>
+              <Plus className="size-3.5" />
+            </IconButton>
+            <IconButton label={t("Nhân bản dự án hiện tại")} size="sm" onClick={() => void handleDuplicateProject()}>
+              <Copy className="size-3.5" />
+            </IconButton>
+            {wfProjects.projects.length > 1 && (
+              <IconButton label={t("Xoá dự án hiện tại")} size="sm" onClick={() => setDeleteProjectOpen(true)}>
+                <Trash2 className="size-3.5" />
+              </IconButton>
+            )}
+          </div>
           <Button variant="primary" size="sm" icon={<Plus className="size-4" />} onClick={() => setEditGroup("new")}>
             {t("Tạo nhóm")}
           </Button>
@@ -477,6 +675,12 @@ export function EmployeeGroups({
                 onSetGroupLeader={(g, empId) => void setGroupLeaderNow(g, empId)}
                 onOpenEmployeeChat={openDirectChatForEmp}
                 onOpenEmployeeProfile={(empId) => navigate(`/employees/${empId}`)}
+                onOpenLibrary={openLibraryPane}
+                onControlAccount={(accId) => void controlMuseAccount(accId)}
+                onReloginAccount={(accId) => void reloginMuseAccount(accId)}
+                onForceDetachEmployee={(emp) => void forceDetachEmpNow(emp)}
+                onForceRemoveEmployee={(emp) => setForceRemoveEmpTarget(emp)}
+                onApproveGroupNode={(gid, nid) => void approveGroupAll(gid, nid)}
                 onApplyPreset={(preset) => void wfApplyPreset(preset)}
                 onSyncAsset={(nid) => void wfSyncAsset(nid)}
                 onStartRunFromNode={(nid) => {
@@ -693,7 +897,7 @@ export function EmployeeGroups({
       <main className="glass-card flex min-h-[360px] min-w-0 flex-1 flex-col overflow-hidden rounded-lg">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3.5 py-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Segmented<"chat" | "direct" | "inspector" | "runs" | "knowledge">
+            <Segmented<"chat" | "direct" | "library" | "inspector" | "runs" | "knowledge">
               label={t("Chế độ xem nhóm")}
               size="sm"
               value={viewPane}
@@ -701,6 +905,12 @@ export function EmployeeGroups({
               options={[
                 { value: "chat", label: t("Phòng chat"), icon: <MessagesSquare className="size-3.5" aria-hidden /> },
                 { value: "direct", label: t("Chat riêng"), icon: <MessageSquare className="size-3.5" aria-hidden />, disabled: employees.length === 0 },
+                {
+                  value: "library",
+                  label: brokenEmpCount > 0 ? t("Tổng kho ({n})", { n: formatNumber(brokenEmpCount) }) : t("Tổng kho"),
+                  icon: <Library className="size-3.5" aria-hidden />,
+                  disabled: !workflowGraph,
+                },
                 { value: "inspector", label: t("Thuộc tính"), icon: <Settings2 className="size-3.5" aria-hidden />, disabled: !workflowGraph },
                 {
                   value: "runs",
@@ -780,8 +990,40 @@ export function EmployeeGroups({
             onOpenEmployeeChat={openDirectChatForEmp}
             onSyncAsset={wfSyncAsset}
           />
+        ) : viewPane === "library" && workflowGraph ? (
+          <WorkflowLibraryPane
+            graph={workflowGraph}
+            employees={employees}
+            groups={groups}
+            templates={wfProjects.templates}
+            onPlaceEmployee={(emp) => {
+              const pos = nextLibraryPlacePos();
+              void wfCreateNode({ kind: "employee", title: emp.name, refId: emp.id, x: pos.x, y: pos.y });
+            }}
+            onPlaceGroup={(grp) => {
+              const pos = nextLibraryPlacePos();
+              void wfCreateNode({ kind: "group", title: grp.name, refId: grp.id, x: pos.x, y: pos.y });
+            }}
+            onPlaceTemplate={(tpl) => {
+              const pos = nextLibraryPlacePos();
+              void wfCreateNode({ kind: tpl.kind, title: tpl.title, x: pos.x, y: pos.y, config: { ...tpl.config } });
+            }}
+            onOpenEmployeeChat={openDirectChatForEmp}
+            onOpenGroupChat={(gid) => openChatForGroups([gid], "chat")}
+            onControlAccount={(accId) => void controlMuseAccount(accId)}
+            onApproveGroup={(gid) => approveGroupAll(gid)}
+            onCleaned={() => {
+              void wfProjects.reloadActive();
+              void wfProjects.reloadProjects();
+            }}
+          />
         ) : viewPane === "direct" ? (
-          <EmployeeDirectChatPane employee={directEmp} employees={employees} onSelectEmployee={(id) => setSelectedDirectEmpId(id)} />
+          <EmployeeDirectChatPane
+            employee={directEmp}
+            employees={employees}
+            onSelectEmployee={(id) => setSelectedDirectEmpId(id)}
+            onControlAccount={(accId) => void controlMuseAccount(accId)}
+          />
         ) : viewPane === "knowledge" && activeGroup ? (
           <GroupKnowledgePane key={activeGroup.id} group={activeGroup} employees={employees} />
         ) : resolvedSessionId && detail ? (
@@ -894,6 +1136,69 @@ export function EmployeeGroups({
         onConfirm={() => void removeSessionNow()}
         onCancel={() => setDeleteSess(null)}
       />
+
+      <Dialog
+        open={newProjectOpen}
+        onClose={() => setNewProjectOpen(false)}
+        title={t("Tạo dự án sơ đồ mới")}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setNewProjectOpen(false)}>
+              {t("Huỷ")}
+            </Button>
+            <Button variant="primary" loading={busy} disabled={!newProjectName.trim()} onClick={() => void handleCreateProject()}>
+              {t("Tạo dự án")}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-ink-2">
+            {t("Mỗi dự án là một bảng sơ đồ riêng biệt, dùng chung toàn bộ nhân viên, nhóm và mẫu nút từ Tổng kho.")}
+          </p>
+          <Field label={t("Tên dự án")} htmlFor="wf-project-name">
+            <TextInput
+              id="wf-project-name"
+              value={newProjectName}
+              placeholder={t("VD: Kênh YouTube Shorts tháng 5")}
+              onChange={(e) => setNewProjectName(e.target.value)}
+            />
+          </Field>
+          <Field label={t("Mô tả ngắn (tuỳ chọn)")} htmlFor="wf-project-desc">
+            <TextArea
+              id="wf-project-desc"
+              rows={2}
+              value={newProjectDesc}
+              placeholder={t("Mục tiêu hoặc quy trình chính của dự án này…")}
+              onChange={(e) => setNewProjectDesc(e.target.value)}
+            />
+          </Field>
+        </div>
+      </Dialog>
+
+      <Confirm
+        open={deleteProjectOpen}
+        danger
+        safeFocus
+        busy={busy}
+        title={t("Xoá dự án {name}?", { name: workflowGraph?.name ?? "" })}
+        body={t("Chỉ xoá bố cục sơ đồ của dự án này. Tất cả nhân viên, nhóm và tài khoản Muse trong Tổng kho vẫn được giữ nguyên.")}
+        confirmLabel={t("Xoá dự án")}
+        onConfirm={() => void handleDeleteProject()}
+        onCancel={() => setDeleteProjectOpen(false)}
+      />
+
+      <Confirm
+        open={forceRemoveEmpTarget !== null}
+        danger
+        safeFocus
+        busy={busy}
+        title={t("Xoá cưỡng chế nhân viên {name}?", { name: forceRemoveEmpTarget?.name ?? "" })}
+        body={t("Thao tác này sẽ huỷ mọi tác vụ đang treo, gỡ nhân viên khỏi tất cả nhóm và các dự án sơ đồ.")}
+        confirmLabel={t("Xoá cưỡng chế")}
+        onConfirm={() => void forceRemoveEmpNow()}
+        onCancel={() => setForceRemoveEmpTarget(null)}
+      />
     </div>
   );
 }
@@ -915,9 +1220,12 @@ function GroupSessionRoom({
   const now = useNow(10_000);
   const [text, setText] = useState("");
   const [action, setAction] = useState<GroupPostAction>(() => (session.mode === "chat" ? "all" : "leader"));
+  const [relayRounds, setRelayRounds] = useState(4);
+  const [autoApprove, setAutoApprove] = useState(true);
   const [targetId, setTargetId] = useState("");
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [mentionIdx, setMentionIdx] = useState(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -999,7 +1307,14 @@ function GroupSessionRoom({
     try {
       await call(
         "group.sessionPost",
-        { id: session.id, content: text, action, ...(action === "employee" && resolvedTarget ? { targetEmployeeId: resolvedTarget } : {}) },
+        {
+          id: session.id,
+          content: text,
+          action,
+          ...(action === "employee" && resolvedTarget ? { targetEmployeeId: resolvedTarget } : {}),
+          ...(action === "relay" ? { relayRounds } : {}),
+          ...(autoApprove ? { autonomous: true } : {}),
+        },
         { quiet: true },
       );
       setText("");
@@ -1008,6 +1323,34 @@ function GroupSessionRoom({
       pushToast({ tone: "danger", title: errText(err) }, 4500);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const approveGroupPendingNow = async () => {
+    if (!primaryGroup || approving) return;
+    setApproving(true);
+    try {
+      const res = await call<{ approvedTasks: string[] }>(
+        "group.approvePending",
+        { groupId: primaryGroup.id },
+        { quiet: true },
+      );
+      const n = res.approvedTasks.length;
+      pushToast(
+        {
+          tone: n > 0 ? "ok" : "info",
+          title:
+            n > 0
+              ? t("Đã phê duyệt {n} lượt chờ trong nhóm {name}", { n: formatNumber(n), name: primaryGroup.name })
+              : t("Không có lượt nào đang chờ phê duyệt trong nhóm này"),
+        },
+        4500,
+      );
+      onReload();
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setApproving(false);
     }
   };
 
@@ -1100,6 +1443,11 @@ function GroupSessionRoom({
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {primaryGroup && (
+            <Button size="sm" icon={<CheckCheck className="size-3.5" />} loading={approving} onClick={() => void approveGroupPendingNow()}>
+              {t("Duyệt toàn nhóm")}
+            </Button>
+          )}
           {participants.length > 0 && (messages.length > 0 || session.goal.trim().length > 0) && (
             <Button size="sm" icon={<RefreshCw className="size-3.5" />} loading={syncing} onClick={() => void syncChatToMembers()}>
               {t("Đồng bộ chat vào ký ức")}
@@ -1275,10 +1623,20 @@ function GroupSessionRoom({
         <div className="flex flex-wrap items-center gap-2 pb-2">
           <Select aria-label={t("Cách phản hồi")} value={action} onChange={(e) => setAction(e.target.value as GroupPostAction)} className="w-auto min-w-[230px]">
             <option value="all">{t("Gửi và để cả nhóm lần lượt đọc & trả lời")}</option>
+            <option value="relay">{t("Tự tiếp sức thảo luận nhiều vòng (chủ động)")}</option>
             <option value="leader">{t("Gửi và trả lời theo @nhắc tên / trưởng nhóm")}</option>
             <option value="employee">{t("Gửi và chỉ định thành viên trả lời")}</option>
             <option value="note">{t("Chỉ ghi vào nhóm (cả nhóm đều đọc được)")}</option>
           </Select>
+          {action === "relay" && (
+            <Select aria-label={t("Số vòng tiếp sức")} value={String(relayRounds)} onChange={(e) => setRelayRounds(Number(e.target.value) || 4)} className="w-auto min-w-[110px]">
+              {[2, 3, 4, 6, 8].map((r) => (
+                <option key={r} value={r}>
+                  {t("{n} vòng nối tiếp", { n: formatNumber(r) })}
+                </option>
+              ))}
+            </Select>
+          )}
           {action === "employee" && participants.length > 0 && (
             <Select aria-label={t("Chọn thành viên")} value={resolvedTarget} onChange={(e) => setTargetId(e.target.value)} className="w-auto min-w-[200px]">
               {participants.map((p) => (
@@ -1288,6 +1646,15 @@ function GroupSessionRoom({
               ))}
             </Select>
           )}
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-ink-2 select-none">
+            <input
+              type="checkbox"
+              checked={autoApprove}
+              onChange={(e) => setAutoApprove(e.target.checked)}
+              className="accent-accent"
+            />
+            <span>{t("Tự duyệt toàn nhóm (tự chủ)")}</span>
+          </label>
         </div>
         <div className="flex items-end gap-2">
           <TextArea

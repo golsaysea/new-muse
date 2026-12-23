@@ -4,6 +4,7 @@ import path from "node:path";
 import { COMMANDS, SETTINGS_VALIDATORS, type CommandName, type CommandResult } from "../shared/ipc";
 import { redact } from "../shared/redact";
 import { suggestProxy } from "../shared/proxyShare";
+import { isValidLoginEmail, parseBulkAccountLines } from "../shared/accountBulk";
 import { publicJob } from "../shared/jobMachine";
 import { canOpenFile, safeHttpUrl } from "../shared/chat";
 import type { Settings, Site } from "../shared/types";
@@ -20,6 +21,7 @@ import type { Staff } from "./employee/wire";
 import { PortalIpc } from "./portal/ipc";
 import type { PortalService } from "./portal/service";
 import { WorkflowIpc } from "./workflow/ipc";
+import type { BrowserBridge } from "./workflow/browserBridge";
 import type { WorkflowEngine } from "./workflow/engine";
 import type { WorkflowService } from "./workflow/service";
 
@@ -32,6 +34,7 @@ export interface ShellOps {
   quit(force: boolean): { needsConfirm: boolean; running: number };
   quitInfo(): { running: number };
   openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee"): Promise<string | null>;
+  pickExecutable?(): Promise<string | null>;
   saveFileDialog(defaultName: string, ext: "csv" | "zip"): Promise<string | null>;
   pickDirectory(): Promise<string | null>;
   openPath(p: string): Promise<string>;
@@ -90,11 +93,13 @@ export class IpcDispatcher {
       workflow?: WorkflowService | null;
       /** Build 6.2 — Live workflow runner, approvals & rework loops. */
       workflowEngine?: WorkflowEngine | null;
+      /** Build 6.3 — Local browser detector, CDP bridge & persistent tool web sessions. */
+      browsers?: BrowserBridge | null;
     },
   ) {
     this.staffIpc = opts.staff ? new StaffIpc(opts.staff, sh) : null;
     this.portalIpc = new PortalIpc(opts.portal);
-    this.workflowIpc = new WorkflowIpc(opts.workflow, opts.workflowEngine, sh);
+    this.workflowIpc = new WorkflowIpc(opts.workflow, opts.workflowEngine, sh, opts.browsers);
   }
   private readonly staffIpc: StaffIpc | null;
   private readonly portalIpc: PortalIpc;
@@ -322,6 +327,52 @@ export class IpcDispatcher {
       // ---------- accounts
       case "account.add":
         return c.addAccount(i as never);
+      case "account.bulkImport": {
+        const text = String(a.text ?? "");
+        const createEmployees = !!a.createEmployees;
+        const assignDistinctProxies = a.assignDistinctProxies !== false;
+        const existing = c.snapshot().accounts.map((x) => x.alias);
+        const parsed = parseBulkAccountLines(text, existing);
+        const created: { id: string; alias: string; email: string; proxyId: string | null; employeeId: string | null }[] = [];
+        const skipped = [...parsed.skipped];
+        let avatarIdx = c.snapshot().accounts.length % 8;
+        for (const item of parsed.items) {
+          try {
+            const acc = c.addAccount({
+              alias: item.alias,
+              avatar: avatarIdx % 8,
+              proxyId: assignDistinctProxies ? undefined : null,
+            });
+            avatarIdx++;
+            if (item.email) c.setLoginEmailHint(acc.id, item.email);
+            let employeeId: string | null = null;
+            if (createEmployees && this.opts.staff) {
+              try {
+                const emp = this.opts.staff.employees.create({
+                  name: acc.alias,
+                  description: item.email ? `Muse (${item.email})` : "",
+                });
+                employeeId = emp.id;
+              } catch {
+                /* employee creation is best-effort during bulk account import */
+              }
+            }
+            created.push({ id: acc.id, alias: acc.alias, email: item.email, proxyId: acc.proxyId, employeeId });
+          } catch (err) {
+            skipped.push({ line: item.email || item.alias, reason: err instanceof Error ? err.message : String(err) });
+          }
+        }
+        return { created, skipped, strippedExtraColumns: parsed.strippedExtraColumns, hints: c.loginEmailHints() };
+      }
+      case "account.loginHints":
+        return c.loginEmailHints();
+      case "account.setLoginHint": {
+        const rawEmail = a.email == null ? "" : String(a.email).trim();
+        if (rawEmail && !isValidLoginEmail(rawEmail)) {
+          throw new CommandError("Địa chỉ email không hợp lệ", "validation");
+        }
+        return c.setLoginEmailHint(a.id, rawEmail || null);
+      }
       case "account.rename":
         return c.renameAccount(a.id, String(a.alias), a.avatar as number | undefined);
       case "account.remove":

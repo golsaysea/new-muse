@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.8 — 2026-12-23
+
+- Add 12 Antigravity MCP workflow/browser tools with local Chrome/Edge/Brave detection & CDP bridge + persistent tool login windows; add Bulk Custom-Domain Email Import with a Safe-Batch Guided Login Queue (auto email prefill, cooldowns, zero password storage); add Multi-Project Mind-Map Switcher, Global Master Library with broken-account force-detach/force-delete & orphan node cleanup, canvas-node Muse browser takeover, 1-click individual & group-wide approvals, and Active Multi-Round Group Relay Chat.
+
 ## 1.0.7 — 2026-12-23
 
 - Add Fusion-style Mind-Map Workflow Canvas (now the default Employees view), External AI Tool/Model Provider nodes (Arena AI, ChatGPT/OpenAI API, Google Flow, Google Colab GPU bridge with 35-line FastAPI snippet, FFmpeg compose) with OS-Vault encrypted API keys, one-click Team Asset sync (Skills, Docs, Prompts, Reference Folders), and a live Workflow Execution Engine with built-in MP4 QA Review & Rework Gate.

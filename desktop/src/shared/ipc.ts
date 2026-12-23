@@ -94,6 +94,13 @@ export const COMMANDS = {
   "reference.fromAsset": z.object({ assetId: id }),
 
   "account.add": z.object({ alias: z.string().max(100), avatar: z.number().int().min(0).max(7), proxyId: z.string().max(100).nullable().optional(), mediaWhenStaffed: z.boolean().optional() }),
+  "account.bulkImport": z.object({
+    text: z.string().min(1).max(100_000),
+    createEmployees: z.boolean().optional(),
+    assignDistinctProxies: z.boolean().optional(),
+  }),
+  "account.loginHints": z.object({}),
+  "account.setLoginHint": z.object({ id, email: z.string().max(254).nullable() }),
   /** AC-ROT-03 — “Vẫn dùng để tạo ảnh/video” on an account's card. */
   "account.setMediaWhenStaffed": z.object({ id, on: z.boolean() }),
   "account.rename": z.object({ id, alias: z.string().max(100), avatar: z.number().int().min(0).max(7).optional() }),
@@ -224,7 +231,9 @@ export const COMMANDS = {
   "employee.importZip": z.object({ name: z.string().max(200).optional() }),
   "employee.update": z.object({ id, name: z.string().max(200).optional(), handle: z.string().max(100).optional(), description: z.string().max(2000).optional(), avatar: z.number().int().min(0).max(7).optional(), swapMode: applyMode.optional(), autoSwap: z.boolean().optional() }),
   "employee.remove": z.object({ id, confirmName: z.string().max(200) }),
+  "employee.forceRemove": z.object({ id }),
   "employee.detach": z.object({ id }),
+  "employee.forceDetach": z.object({ id }),
   "employee.sync": z.object({ id }),
   "employee.readFile": z.object({ id, path: profilePath }),
   "employee.writeFile": z.object({ id, path: profilePath, text: z.string().max(4_500_000), baseSha256: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional() }),
@@ -252,7 +261,15 @@ export const COMMANDS = {
   "group.sessionCreate": z.object({ title: z.string().max(240).optional(), scope: z.enum(["group", "cross"]), mode: z.enum(["study", "task", "chat"]), crossMode: z.enum(["leaders", "all"]).optional(), groupIds: z.array(id).min(1).max(30), primaryGroupId: id.nullable().optional(), goal: z.string().max(16_000), maxRounds: z.number().int().min(1).max(24).optional(), startNow: z.boolean().optional(), initialAction: z.enum(["leader", "all"]).optional() }),
   "group.sessionStart": z.object({ id, maxRounds: z.number().int().min(1).max(24).optional(), targetEmployeeId: id.nullable().optional() }),
   "group.sessionPause": z.object({ id, cancelActive: z.boolean().optional() }),
-  "group.sessionPost": z.object({ id, content: z.string().max(40_000), action: z.enum(["note", "leader", "employee", "all"]).optional(), targetEmployeeId: id.nullable().optional() }),
+  "group.sessionPost": z.object({
+    id,
+    content: z.string().max(40_000),
+    action: z.enum(["note", "leader", "employee", "all", "relay"]).optional(),
+    targetEmployeeId: id.nullable().optional(),
+    relayRounds: z.number().int().min(2).max(8).optional(),
+    autonomous: z.boolean().optional(),
+  }),
+  "group.approvePending": z.object({ groupId: id, replyText: z.string().max(1_000).optional() }),
   "group.sessionRemove": z.object({ id }),
   // Build 5.2 — Cloudflare Client Portal orders & delivery workflow.
   "portal.getConfig": z.object({}),
@@ -282,6 +299,13 @@ export const COMMANDS = {
   "portal.removeOrder": z.object({ id }),
   // Build 6.0 — Fusion-style Node-Graph Workflow Canvas.
   "workflow.get": z.object({ graphId: id.optional() }),
+  "workflow.listGraphs": z.object({}),
+  "workflow.createGraph": z.object({ name: z.string().min(1).max(120), description: z.string().max(1200).optional() }),
+  "workflow.duplicateGraph": z.object({ graphId: id, name: z.string().max(120).optional() }),
+  "workflow.deleteGraph": z.object({ graphId: id }),
+  "workflow.globalTemplates": z.object({}),
+  "workflow.cleanupBroken": z.object({ graphId: id.optional(), removeBrokenAccountNodes: z.boolean().optional() }),
+  "workflow.approveNodePending": z.object({ graphId: id.optional(), nodeId: id, reviewerNote: z.string().max(4_000).optional() }),
   "workflow.updateGraph": z.object({
     graphId: id.optional(),
     name: z.string().max(120).optional(),
@@ -386,6 +410,18 @@ export const COMMANDS = {
   "workflow.approvalReject": z.object({ approvalId: id, reviewerNote: z.string().max(4_000).optional() }),
   "workflow.approvalAttachFile": z.object({ approvalId: id }),
   "workflow.auditList": z.object({ limit: z.number().int().min(1).max(200).optional() }),
+  "workflow.browserDetect": z.object({ extraPorts: z.array(z.number().int().min(1024).max(65535)).max(12).optional() }),
+  "workflow.openToolBrowser": z.object({
+    nodeId: id.optional(),
+    graphId: id.optional(),
+    url: z.string().max(500).optional(),
+    mode: z.enum(["builtin_session", "local_browser_cdp"]).optional(),
+    browserId: z.string().max(60).optional(),
+    browserExePath: z.string().max(1_000).optional(),
+    cdpPort: z.number().int().min(1024).max(65535).optional(),
+    promptToCopy: z.string().max(40_000).optional(),
+  }),
+  "workflow.pickBrowserExe": z.object({}),
   "__test.freeze": z.object({ ms: z.number().int().min(1).max(30000) }),
   /**
    * Build 4.0 E2E: the next `times` calls of one command answer late and/or with an error, so the screens' slow and

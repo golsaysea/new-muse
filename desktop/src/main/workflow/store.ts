@@ -4,6 +4,7 @@ import {
   clampMaxLoops,
   clampZoom,
   DEFAULT_NODE_SIZE,
+  DEFAULT_WORKFLOW_GRAPH_ID,
   sanitizeNodeConfig,
   WORKFLOW_APPROVAL_ID_PREFIX,
   WORKFLOW_EDGE_ID_PREFIX,
@@ -17,6 +18,7 @@ import {
   type WorkflowEdge,
   type WorkflowEdgeKind,
   type WorkflowGraph,
+  type WorkflowGraphSummary,
   type WorkflowNode,
   type WorkflowNodeConfig,
   type WorkflowNodeKind,
@@ -123,6 +125,52 @@ export class WorkflowStore {
       updatedAt: Number(r.updated_at ?? 0),
       rev: Number(r.rev ?? 1),
     };
+  }
+
+  listGraphs(): WorkflowGraphSummary[] {
+    const rows = this.db
+      .prepare(
+        `SELECT g.*,
+                (SELECT COUNT(*) FROM workflow_nodes n WHERE n.graph_id = g.id) AS node_count,
+                (SELECT COUNT(*) FROM workflow_edges e WHERE e.graph_id = g.id) AS edge_count
+         FROM workflow_graphs g
+         ORDER BY CASE WHEN g.id = ? THEN 0 ELSE 1 END, g.updated_at DESC`,
+      )
+      .all(DEFAULT_WORKFLOW_GRAPH_ID) as Row[];
+    return rows.map((g) => ({
+      id: S(g.id),
+      name: S(g.name),
+      description: S(g.description),
+      paused: Number(g.paused) === 1,
+      nodeCount: Number(g.node_count ?? 0),
+      edgeCount: Number(g.edge_count ?? 0),
+      createdAt: Number(g.created_at ?? 0),
+      updatedAt: Number(g.updated_at ?? 0),
+    }));
+  }
+
+  deleteGraph(id: string): boolean {
+    return this.tx(() => {
+      this.db.prepare("DELETE FROM workflow_edges WHERE graph_id=?").run(id);
+      this.db.prepare("DELETE FROM workflow_nodes WHERE graph_id=?").run(id);
+      const r = this.db.prepare("DELETE FROM workflow_graphs WHERE id=?").run(id);
+      return Number(r.changes ?? 0) > 0;
+    });
+  }
+
+  listAllNodesByKinds(kinds: readonly WorkflowNodeKind[]): (WorkflowNode & { graphName: string })[] {
+    if (kinds.length === 0) return [];
+    const ph = kinds.map(() => "?").join(",");
+    const rows = this.db
+      .prepare(
+        `SELECT n.*, g.name AS graph_name
+         FROM workflow_nodes n
+         JOIN workflow_graphs g ON g.id = n.graph_id
+         WHERE n.kind IN (${ph})
+         ORDER BY n.updated_at DESC`,
+      )
+      .all(...kinds) as Row[];
+    return rows.map((r) => ({ ...this.mapNode(r), graphName: S(r.graph_name) }));
   }
 
   getGraph(id: string): WorkflowGraph | null {

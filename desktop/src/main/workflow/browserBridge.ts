@@ -48,136 +48,144 @@ interface BrowserCandidate {
   userDataDir: string | null;
 }
 
+function joinFor(platform: NodeJS.Platform, ...parts: string[]): string {
+  return platform === "win32" ? path.win32.join(...parts) : path.posix.join(...parts);
+}
+
 function browserCandidates(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): BrowserCandidate[] {
   if (platform === "win32") {
     const pf = env.PROGRAMFILES || "C:\\Program Files";
     const pf86 = env["PROGRAMFILES(X86)"] || "C:\\Program Files (x86)";
-    const local = env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
-    const roaming = env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
+    const local = env.LOCALAPPDATA || joinFor("win32", os.homedir(), "AppData", "Local");
+    const roaming = env.APPDATA || joinFor("win32", os.homedir(), "AppData", "Roaming");
     return [
       {
         id: "chrome",
         name: "Google Chrome",
         exePaths: [
-          path.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
-          path.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
-          path.join(local, "Google", "Chrome", "Application", "chrome.exe"),
+          joinFor("win32", pf, "Google", "Chrome", "Application", "chrome.exe"),
+          joinFor("win32", pf86, "Google", "Chrome", "Application", "chrome.exe"),
+          joinFor("win32", local, "Google", "Chrome", "Application", "chrome.exe"),
         ],
-        userDataDir: path.join(local, "Google", "Chrome", "User Data"),
+        userDataDir: joinFor("win32", local, "Google", "Chrome", "User Data"),
       },
       {
         id: "edge",
         name: "Microsoft Edge",
         exePaths: [
-          path.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
-          path.join(pf, "Microsoft", "Edge", "Application", "msedge.exe"),
-          path.join(local, "Microsoft", "Edge", "Application", "msedge.exe"),
+          joinFor("win32", pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+          joinFor("win32", pf, "Microsoft", "Edge", "Application", "msedge.exe"),
+          joinFor("win32", local, "Microsoft", "Edge", "Application", "msedge.exe"),
         ],
-        userDataDir: path.join(local, "Microsoft", "Edge", "User Data"),
+        userDataDir: joinFor("win32", local, "Microsoft", "Edge", "User Data"),
       },
       {
         id: "brave",
         name: "Brave Browser",
         exePaths: [
-          path.join(pf, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
-          path.join(pf86, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
-          path.join(local, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+          joinFor("win32", pf, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+          joinFor("win32", pf86, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+          joinFor("win32", local, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
         ],
-        userDataDir: path.join(local, "BraveSoftware", "Brave-Browser", "User Data"),
+        userDataDir: joinFor("win32", local, "BraveSoftware", "Brave-Browser", "User Data"),
       },
       {
         id: "vivaldi",
         name: "Vivaldi",
         exePaths: [
-          path.join(local, "Vivaldi", "Application", "vivaldi.exe"),
-          path.join(pf, "Vivaldi", "Application", "vivaldi.exe"),
+          joinFor("win32", local, "Vivaldi", "Application", "vivaldi.exe"),
+          joinFor("win32", pf, "Vivaldi", "Application", "vivaldi.exe"),
         ],
-        userDataDir: path.join(local, "Vivaldi", "User Data"),
+        userDataDir: joinFor("win32", local, "Vivaldi", "User Data"),
       },
       {
         id: "opera",
         name: "Opera",
         exePaths: [
-          path.join(local, "Programs", "Opera", "opera.exe"),
-          path.join(pf, "Opera", "opera.exe"),
+          joinFor("win32", local, "Programs", "Opera", "opera.exe"),
+          joinFor("win32", pf, "Opera", "opera.exe"),
         ],
-        userDataDir: path.join(roaming, "Opera Software", "Opera Stable"),
+        userDataDir: joinFor("win32", roaming, "Opera Software", "Opera Stable"),
       },
       {
         id: "chromium",
         name: "Chromium",
         exePaths: [
-          path.join(local, "Chromium", "Application", "chrome.exe"),
-          path.join(pf, "Chromium", "Application", "chrome.exe"),
+          joinFor("win32", local, "Chromium", "Application", "chrome.exe"),
+          joinFor("win32", pf, "Chromium", "Application", "chrome.exe"),
         ],
-        userDataDir: path.join(local, "Chromium", "User Data"),
+        userDataDir: joinFor("win32", local, "Chromium", "User Data"),
       },
     ];
   }
   if (platform === "darwin") {
     const home = env.HOME || os.homedir();
-    const appSup = path.join(home, "Library", "Application Support");
+    const appSup = joinFor("darwin", home, "Library", "Application Support");
     return [
       {
         id: "chrome",
         name: "Google Chrome",
         exePaths: ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],
-        userDataDir: path.join(appSup, "Google", "Chrome"),
+        userDataDir: joinFor("darwin", appSup, "Google", "Chrome"),
       },
       {
         id: "edge",
         name: "Microsoft Edge",
         exePaths: ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"],
-        userDataDir: path.join(appSup, "Microsoft Edge"),
+        userDataDir: joinFor("darwin", appSup, "Microsoft Edge"),
       },
       {
         id: "brave",
         name: "Brave Browser",
         exePaths: ["/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"],
-        userDataDir: path.join(appSup, "BraveSoftware", "Brave-Browser"),
+        userDataDir: joinFor("darwin", appSup, "BraveSoftware", "Brave-Browser"),
       },
       {
         id: "chromium",
         name: "Chromium",
         exePaths: ["/Applications/Chromium.app/Contents/MacOS/Chromium"],
-        userDataDir: path.join(appSup, "Chromium"),
+        userDataDir: joinFor("darwin", appSup, "Chromium"),
       },
     ];
   }
   const home = env.HOME || os.homedir();
-  const cfg = path.join(home, ".config");
+  const cfg = joinFor(platform, home, ".config");
   return [
     {
       id: "chrome",
       name: "Google Chrome",
       exePaths: ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"],
-      userDataDir: path.join(cfg, "google-chrome"),
+      userDataDir: joinFor(platform, cfg, "google-chrome"),
     },
     {
       id: "edge",
       name: "Microsoft Edge",
       exePaths: ["/usr/bin/microsoft-edge", "/usr/bin/microsoft-edge-stable"],
-      userDataDir: path.join(cfg, "microsoft-edge"),
+      userDataDir: joinFor(platform, cfg, "microsoft-edge"),
     },
     {
       id: "brave",
       name: "Brave Browser",
       exePaths: ["/usr/bin/brave-browser"],
-      userDataDir: path.join(cfg, "BraveSoftware", "Brave-Browser"),
+      userDataDir: joinFor(platform, cfg, "BraveSoftware", "Brave-Browser"),
     },
     {
       id: "chromium",
       name: "Chromium",
       exePaths: ["/usr/bin/chromium", "/usr/bin/chromium-browser"],
-      userDataDir: path.join(cfg, "chromium"),
+      userDataDir: joinFor(platform, cfg, "chromium"),
     },
   ];
 }
 
 /** Reads only profile display names from Chromium's `Local State` JSON (never reads cookies or passwords). */
-export function readChromiumProfiles(userDataDir: string | null, readFile: (p: string) => string | null): DetectedBrowserProfile[] {
+export function readChromiumProfiles(
+  userDataDir: string | null,
+  readFile: (p: string) => string | null,
+  platform: NodeJS.Platform = process.platform,
+): DetectedBrowserProfile[] {
   if (!userDataDir) return [];
-  const raw = readFile(path.join(userDataDir, "Local State"));
+  const raw = readFile(joinFor(platform, userDataDir, "Local State"));
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as { profile?: { info_cache?: Record<string, { name?: string; gaia_name?: string }> } };
@@ -216,7 +224,7 @@ export function detectInstalledBrowsers(
       name: c.name,
       exePath,
       userDataDir: ud,
-      profiles: readChromiumProfiles(ud, readFile),
+      profiles: readChromiumProfiles(ud, readFile, platform),
     });
   }
   return found;

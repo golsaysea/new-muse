@@ -14,7 +14,7 @@ describe("Local Browser Detection, CDP Bridge & Persistent Tool Sessions", () =>
     const chromeExe = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
     const chromeData = "C:\\Users\\Alice\\AppData\\Local\\Google\\Chrome\\User Data";
     const edgeExe = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
-    const localState = path.join(chromeData, "Local State");
+    const localState = path.win32.join(chromeData, "Local State");
 
     const found = detectInstalledBrowsers(
       "win32",
@@ -43,6 +43,21 @@ describe("Local Browser Detection, CDP Bridge & Persistent Tool Sessions", () =>
       { dirName: "Default", displayName: "Work Profile" },
       { dirName: "Profile 1", displayName: "Studio Account" },
     ]);
+
+    // Also verifies macOS & Linux POSIX path joining works identically regardless of host OS
+    const macChrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+    const macData = "/Users/alice/Library/Application Support/Google/Chrome";
+    const macFound = detectInstalledBrowsers(
+      "darwin",
+      { HOME: "/Users/alice" },
+      (p) => p === macChrome || p === macData,
+      (p) =>
+        p === "/Users/alice/Library/Application Support/Google/Chrome/Local State"
+          ? JSON.stringify({ profile: { info_cache: { Default: { name: "Mac Studio" } } } })
+          : null,
+    );
+    expect(macFound.map((b) => b.id)).toEqual(["chrome"]);
+    expect(macFound[0]!.profiles).toEqual([{ dirName: "Default", displayName: "Mac Studio" }]);
   });
 
   it("probes running localhost CDP ports, reuses matching tabs, launches isolated profiles, and opens builtin sessions safely", async () => {

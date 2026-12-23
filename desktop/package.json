@@ -1,7 +1,7 @@
 {
   "name": "new-muse",
   "productName": "New-muse",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "description": "New-muse — tạo ảnh và video qua Muse trên Windows",
   "main": "dist/main/main.cjs",

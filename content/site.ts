@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.7",
+    date: "2026-12-23",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add Fusion-style Mind-Map Workflow Canvas (now the default Employees view), External AI Tool/Model Provider nodes (Arena AI, ChatGPT/OpenAI API, Google Flow, Google Colab GPU bridge with 35-line FastAPI snippet, FFmpeg compose) with OS-Vault encrypted API keys, one-click Team Asset sync (Skills, Docs, Prompts, Reference Folders), and a live Workflow Execution Engine with built-in MP4 QA Review & Rework Gate.",
+        vi: "Nâng cấp Sơ đồ tư duy thành bảng luồng nút kiểu Fusion (mặc định khi mở mục Nhân viên), thêm nút Phụ kiện mô hình / công cụ ngoài (Arena AI, ChatGPT/OpenAI API, Google Flow, cầu nối Google Colab GPU, ghép video FFmpeg) với khoá API mã hoá trong Vault, đồng bộ một chạm kho Skill & tài liệu vào toàn nhóm, cùng bộ chạy luồng thực tế có cổng xem trước MP4 duyệt & trả về sửa lỗi.",
+        zh: "升级思维导图为默认员工工作台与达芬奇 Fusion 式节点画布：新增外部模型/工具配件节点（Arena AI、ChatGPT/OpenAI API、Google Flow、内置 35 行桥接代码的 Google Colab GPU、FFmpeg 合成，密钥统一经系统 Vault 加密保存）、团队 Skill/文档/参考目录一键批量同步、全流程影视产线蓝图，以及支持 MP4 在线预览与精准返修分支的实时执行引擎。",
+        ja: "Fusion式ノードワークフロー画布をスタッフ画面の既定ビューに刷新し、外部AIモデル・ツール連携（Arena AI / ChatGPT / Google Flow / Colab GPU / FFmpeg、APIキーはOSボルト暗号化保存）、チーム資産一括同期、およびMP4プレビューと修正分岐を備えた実行エンジンとAIスタジオ標準テンプレートを追加しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.6",
     date: "2026-12-19",
     bytes: null,

@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.7 — 2026-12-23
+
+- Add Fusion-style Mind-Map Workflow Canvas (now the default Employees view), External AI Tool/Model Provider nodes (Arena AI, ChatGPT/OpenAI API, Google Flow, Google Colab GPU bridge with 35-line FastAPI snippet, FFmpeg compose) with OS-Vault encrypted API keys, one-click Team Asset sync (Skills, Docs, Prompts, Reference Folders), and a live Workflow Execution Engine with built-in MP4 QA Review & Rework Gate.
+
 ## 1.0.6 — 2026-12-19
 
 - Enable System / Local Proxy & VPN mode (allowSystemNetwork) by default in Settings > Proxy while keeping dedicated healthy proxies prioritized when available.

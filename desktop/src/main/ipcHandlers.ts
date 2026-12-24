@@ -4,7 +4,7 @@ import path from "node:path";
 import { COMMANDS, SETTINGS_VALIDATORS, type CommandName, type CommandResult } from "../shared/ipc";
 import { redact } from "../shared/redact";
 import { suggestProxy } from "../shared/proxyShare";
-import { isValidLoginEmail, parseBulkAccountLines } from "../shared/accountBulk";
+import { isValidLoginEmail } from "../shared/accountBulk";
 import { publicJob } from "../shared/jobMachine";
 import { canOpenFile, safeHttpUrl } from "../shared/chat";
 import type { Settings, Site } from "../shared/types";
@@ -331,41 +331,19 @@ export class IpcDispatcher {
         const text = String(a.text ?? "");
         const createEmployees = !!a.createEmployees;
         const assignDistinctProxies = a.assignDistinctProxies !== false;
-        const existing = c.snapshot().accounts.map((x) => x.alias);
-        const parsed = parseBulkAccountLines(text, existing);
-        const created: { id: string; alias: string; email: string; proxyId: string | null; employeeId: string | null }[] = [];
-        const skipped = [...parsed.skipped];
-        let avatarIdx = c.snapshot().accounts.length % 8;
-        for (const item of parsed.items) {
-          try {
-            const acc = c.addAccount({
-              alias: item.alias,
-              avatar: avatarIdx % 8,
-              proxyId: assignDistinctProxies ? undefined : null,
-            });
-            avatarIdx++;
-            if (item.email) c.setLoginEmailHint(acc.id, item.email);
-            let employeeId: string | null = null;
-            if (createEmployees && this.opts.staff) {
-              try {
-                const emp = this.opts.staff.employees.create({
-                  name: acc.alias,
-                  description: item.email ? `Muse (${item.email})` : "",
-                });
-                employeeId = emp.id;
-              } catch {
-                /* employee creation is best-effort during bulk account import */
-              }
-            }
-            created.push({ id: acc.id, alias: acc.alias, email: item.email, proxyId: acc.proxyId, employeeId });
-          } catch (err) {
-            skipped.push({ line: item.email || item.alias, reason: err instanceof Error ? err.message : String(err) });
-          }
-        }
-        return { created, skipped, strippedExtraColumns: parsed.strippedExtraColumns, hints: c.loginEmailHints() };
+        const staffEmployees = createEmployees && this.opts.staff ? this.opts.staff.employees : null;
+        return c.bulkImportAccounts({
+          text,
+          assignDistinctProxies,
+          createEmployee: staffEmployees
+            ? (alias, email) => staffEmployees.create({ name: alias, description: email ? `Muse (${email})` : "" }).id
+            : undefined,
+        });
       }
       case "account.loginHints":
         return c.loginEmailHints();
+      case "account.loginWebmails":
+        return c.loginWebmailUrls();
       case "account.setLoginHint": {
         const rawEmail = a.email == null ? "" : String(a.email).trim();
         if (rawEmail && !isValidLoginEmail(rawEmail)) {

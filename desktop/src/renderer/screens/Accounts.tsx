@@ -31,11 +31,15 @@ export function Accounts() {
   const [adding, setAdding] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [loginHints, setLoginHints] = useState<Record<string, string>>({});
+  const [webmailUrls, setWebmailUrls] = useState<Record<string, string>>({});
   const [pendingQueueIds, setPendingQueueIds] = useState<string[] | null>(null);
   const [rename, setRename] = useState<Account | null>(null);
   useEffect(() => {
     void call<Record<string, string>>("account.loginHints", {}, { quiet: true })
       .then((h) => h && setLoginHints(h))
+      .catch(() => undefined);
+    void call<Record<string, string>>("account.loginWebmails", {}, { quiet: true })
+      .then((w) => w && setWebmailUrls(w))
       .catch(() => undefined);
   }, [accounts.length]);
   const [changeProxy, setChangeProxy] = useState<Account | null>(null);
@@ -88,6 +92,7 @@ export function Accounts() {
         <SafeLoginQueuePanel
           accounts={accounts}
           loginHints={loginHints}
+          webmailUrls={webmailUrls}
           pendingStartIds={pendingQueueIds}
           onClearPendingStart={() => setPendingQueueIds(null)}
         />
@@ -119,8 +124,9 @@ export function Accounts() {
         open={bulkOpen}
         onClose={() => setBulkOpen(false)}
         existingAliases={accounts.map((a) => a.alias)}
-        onImported={(createdIds, hints, startQueue) => {
+        onImported={(createdIds, hints, webmails, startQueue) => {
           setLoginHints(hints);
+          setWebmailUrls(webmails);
           if (startQueue && createdIds.length > 0) setPendingQueueIds(createdIds);
         }}
       />

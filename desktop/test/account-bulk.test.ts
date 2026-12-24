@@ -3,6 +3,8 @@ import {
   clampSafeBatchSize,
   clampSafeCooldownSec,
   isValidLoginEmail,
+  isValidWebmailUrl,
+  normalizeWebmailUrl,
   parseBulkAccountLines,
   SAFE_LOGIN_BATCH_MAX,
   SAFE_LOGIN_COOLDOWN_MAX_S,
@@ -67,5 +69,63 @@ describe("Bulk Account Import & Safe-Batch Login Queue", () => {
     });
     h.coord.setLoginEmailHint(a1.id, null);
     expect(h.coord.loginEmailHints()).toEqual({ [a2.id]: "team02@mydomain.com" });
+  });
+
+  it("parses HTTPS-only webmail bookmarks cleanly, rejects unsafe URLs, and persists/cleans them via bulkImportAccounts", () => {
+    const raw = [
+      "alice01@example.com | https://webmail.example.com/?email=alice01%40example.com",
+      "M002, bob02@example.com | https://webmail.example.com/?email=bob02%40example.com | leaked_pass_123",
+      "unsafe03@mydomain.com | http://insecure.example.com/inbox",
+      "xss04@mydomain.com | javascript:alert(1)",
+      "cred05@mydomain.com | https://user:secret@mail.example.com/",
+    ].join("\n");
+
+    const parsed = parseBulkAccountLines(raw);
+    expect(parsed.items).toEqual([
+      {
+        alias: "alice01",
+        email: "alice01@example.com",
+        webmailUrl: "https://webmail.example.com/?email=alice01%40example.com",
+      },
+      {
+        alias: "M002",
+        email: "bob02@example.com",
+        webmailUrl: "https://webmail.example.com/?email=bob02%40example.com",
+      },
+      { alias: "unsafe03", email: "unsafe03@mydomain.com" },
+      { alias: "xss04", email: "xss04@mydomain.com" },
+      { alias: "cred05", email: "cred05@mydomain.com" },
+    ]);
+    expect(parsed.strippedExtraColumns).toBe(4);
+    expect(JSON.stringify(parsed)).not.toContain("leaked_pass_123");
+    expect(JSON.stringify(parsed)).not.toContain("javascript:");
+    expect(isValidWebmailUrl("https://mail.example.com/?email=a%40b.com")).toBe(true);
+    expect(normalizeWebmailUrl("http://mail.example.com")).toBeNull();
+    expect(normalizeWebmailUrl("javascript:alert(1)")).toBeNull();
+    expect(normalizeWebmailUrl("https://u:p@mail.example.com")).toBeNull();
+
+    h = makeHarness({ museOnly: true });
+    h.coord.importProxies("10.0.2.1:8080\n10.0.2.2:8080");
+    for (const p of h.repo.listProxies()) h.repo.updateProxy(p.id, { health: "healthy" });
+
+    const imported = h.coord.bulkImportAccounts({
+      text: [
+        "M001, a1@example.com | https://webmail.example.com/?email=a1%40example.com",
+        "M002, a2@example.com | https://webmail.example.com/?email=a2%40example.com",
+      ].join("\n"),
+      assignDistinctProxies: true,
+    });
+    expect(imported.created).toHaveLength(2);
+    expect(imported.created[0]!.webmailUrl).toBe("https://webmail.example.com/?email=a1%40example.com");
+    expect(imported.created[0]!.proxyId).toBeTruthy();
+    expect(imported.created[1]!.proxyId).not.toBe(imported.created[0]!.proxyId);
+    expect(h.coord.loginWebmailUrls()).toEqual({
+      [imported.created[0]!.id]: "https://webmail.example.com/?email=a1%40example.com",
+      [imported.created[1]!.id]: "https://webmail.example.com/?email=a2%40example.com",
+    });
+
+    h.repo.deleteAccount(imported.created[0]!.id);
+    expect(h.coord.loginEmailHints()[imported.created[0]!.id]).toBeUndefined();
+    expect(h.coord.loginWebmailUrls()[imported.created[0]!.id]).toBeUndefined();
   });
 });

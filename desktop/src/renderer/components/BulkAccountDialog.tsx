@@ -21,15 +21,16 @@ import { pushToast, useUi } from "../lib/store";
 const WEBMAIL_STORAGE_KEY = "new_muse_custom_webmail_url";
 
 interface BulkImportResponse {
-  created: { id: string; alias: string; email: string; proxyId: string | null; employeeId: string | null }[];
+  created: { id: string; alias: string; email: string; webmailUrl?: string | null; proxyId: string | null; employeeId: string | null }[];
   skipped: { line: string; reason: string }[];
   strippedExtraColumns: number;
   hints: Record<string, string>;
+  webmailUrls?: Record<string, string>;
 }
 
 /**
- * Bulk-import custom-domain Muse accounts (email + alias only, zero passwords) with distinct proxy assignment
- * and optional 1-click handoff into the Safe-Batch Guided Login Queue.
+ * Bulk-import custom-domain Muse accounts (email + alias + optional HTTPS webmail shortcut, zero passwords)
+ * with distinct proxy assignment and optional 1-click handoff into the Safe-Batch Guided Login Queue.
  */
 export function BulkAccountImportDialog({
   open,
@@ -40,7 +41,7 @@ export function BulkAccountImportDialog({
   open: boolean;
   onClose: () => void;
   existingAliases: string[];
-  onImported: (createdIds: string[], hints: Record<string, string>, startQueue: boolean) => void;
+  onImported: (createdIds: string[], hints: Record<string, string>, webmailUrls: Record<string, string>, startQueue: boolean) => void;
 }) {
   const [rawText, setRawText] = useState("");
   const [assignDistinctProxies, setAssignDistinctProxies] = useState(true);
@@ -48,6 +49,7 @@ export function BulkAccountImportDialog({
   const [busy, setBusy] = useState(false);
 
   const preview = useMemo(() => parseBulkAccountLines(rawText, existingAliases), [rawText, existingAliases]);
+  const webmailCount = useMemo(() => preview.items.filter((x) => !!x.webmailUrl).length, [preview.items]);
 
   const submit = async (startQueue: boolean) => {
     if (busy || preview.items.length === 0) return;
@@ -73,6 +75,7 @@ export function BulkAccountImportDialog({
       onImported(
         res.created.map((x) => x.id),
         res.hints,
+        res.webmailUrls ?? {},
         startQueue,
       );
       onClose();
@@ -114,7 +117,7 @@ export function BulkAccountImportDialog({
             <span>{t("Không lưu mật khẩu · Tự điền sẵn email · Chia đợt nhỏ chống khoá")}</span>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-ink-2">
-            {t("Dán mỗi dòng 1 email (ví dụ: team01@domain.com hoặc Tên gợi nhớ, team01@domain.com). Nếu dòng có thêm cột mật khẩu sẽ tự động bị lược bỏ.")}
+            {t("Dán mỗi dòng 1 email (ví dụ: team01@domain.com, Tên gợi nhớ, team01@domain.com hoặc email | https://mail.domain.com). Link https:// chỉ làm lối tắt mở hộp thư; cột mật khẩu luôn bị lược bỏ.")}
           </p>
         </div>
 
@@ -123,13 +126,14 @@ export function BulkAccountImportDialog({
             id="bulk-acc-text"
             rows={7}
             value={rawText}
-            placeholder={"001_video, video01@mydomain.com\n002_script, script02@mydomain.com\nvideo03@mydomain.com"}
+            placeholder={"001_video, video01@mydomain.com\nvideo02@mydomain.com | https://mail.mydomain.com/?email=video02%40mydomain.com\nvideo03@mydomain.com"}
             onChange={(e) => setRawText(e.target.value)}
           />
         </Field>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Pill tone="ok">{t("Hợp lệ: {n}", { n: preview.items.length })}</Pill>
+          {webmailCount > 0 && <Pill tone="accent">{t("Có link hộp thư: {n}", { n: webmailCount })}</Pill>}
           {preview.skipped.length > 0 && <Pill tone="attention">{t("Bỏ qua: {n}", { n: preview.skipped.length })}</Pill>}
           {preview.strippedExtraColumns > 0 && (
             <Pill tone="accent">{t("Đã lược bỏ cột thừa trên {n} dòng", { n: preview.strippedExtraColumns })}</Pill>
@@ -162,11 +166,13 @@ export function BulkAccountImportDialog({
 export function SafeLoginQueuePanel({
   accounts,
   loginHints,
+  webmailUrls = {},
   pendingStartIds,
   onClearPendingStart,
 }: {
   accounts: Account[];
   loginHints: Record<string, string>;
+  webmailUrls?: Record<string, string>;
   pendingStartIds: string[] | null;
   onClearPendingStart: () => void;
 }) {
@@ -207,14 +213,16 @@ export function SafeLoginQueuePanel({
     }
   };
 
-  const openWebmail = () => {
-    const clean = webmailUrl.trim();
+  const openUrlSafe = (rawUrl: string) => {
+    const clean = rawUrl.trim();
     if (!clean) return;
     const url = /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
     void call("app.openUrl", { url }, { quiet: true }).catch((err) =>
       pushToast({ tone: "danger", title: err instanceof Error ? err.message : String(err) }, 3500),
     );
   };
+
+  const openWebmail = () => openUrlSafe(webmailUrl);
 
   const startBatch = (customIds?: string[]) => {
     const limit = clampSafeBatchSize(batchSize);
@@ -253,6 +261,7 @@ export function SafeLoginQueuePanel({
   const currentId = phase === "logging_in" ? (queueIds[cursor] ?? null) : null;
   const currentAcc = currentId ? (accMap.get(currentId) ?? null) : null;
   const currentEmail = currentId ? (loginHints[currentId] ?? "") : "";
+  const currentWebmail = currentId ? (webmailUrls[currentId] ?? "") : "";
 
   // Trigger `account.openLogin` once whenever `cursor` enters a new account in `logging_in` phase
   useEffect(() => {
@@ -401,6 +410,16 @@ export function SafeLoginQueuePanel({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            {currentWebmail && (
+              <Button
+                size="sm"
+                variant="primary"
+                icon={<ExternalLink className="size-3.5" />}
+                onClick={() => openUrlSafe(currentWebmail)}
+              >
+                {t("Mở hộp thư tài khoản này")}
+              </Button>
+            )}
             {currentEmail && (
               <Button
                 size="sm"

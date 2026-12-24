@@ -140,10 +140,38 @@ export class ApiController {
           subject: (id) => this.subject(id),
         })
       : null;
+    const workflowDeps: WorkflowMcpDeps | null = d.workflow
+      ? {
+          ...d.workflow,
+          accounts:
+            d.workflow.accounts !== undefined
+              ? d.workflow.accounts
+              : {
+                  listAccounts: () => d.coord.accounts().map((a) => ({ id: a.id, alias: a.alias, state: a.state, proxyId: a.proxyId })),
+                  bulkImport: (input) => {
+                    const staffEmployees = input.createEmployees && d.staff ? d.staff.employees : null;
+                    const r = d.coord.bulkImportAccounts({
+                      text: input.text,
+                      assignDistinctProxies: input.assignDistinctProxies,
+                      createEmployee: staffEmployees
+                        ? (alias, email) => staffEmployees.create({ name: alias, description: email ? `Muse (${email})` : "" }).id
+                        : undefined,
+                    });
+                    return { created: r.created, skipped: r.skipped, strippedExtraColumns: r.strippedExtraColumns };
+                  },
+                  openLogin: (id) => {
+                    const a = d.coord.openLogin(id, "muse");
+                    return { id: a.id, alias: a.alias, state: a.state, proxyId: a.proxyId };
+                  },
+                  emailHint: (id) => d.coord.loginEmailHints()[id] ?? null,
+                  webmailUrl: (id) => d.coord.loginWebmailUrls()[id] ?? null,
+                },
+        }
+      : null;
     const mcp = new McpHandler({
       service: this.service,
       staff: this.staff,
-      workflow: d.workflow ?? null,
+      workflow: workflowDeps,
       version: d.version,
       take: (ctx, bucket) => this.take(ctx.id, bucket),
     });

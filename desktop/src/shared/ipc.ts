@@ -100,6 +100,7 @@ export const COMMANDS = {
     assignDistinctProxies: z.boolean().optional(),
   }),
   "account.loginHints": z.object({}),
+  "account.loginWebmails": z.object({}),
   "account.setLoginHint": z.object({ id, email: z.string().max(254).nullable() }),
   /** AC-ROT-03 — “Vẫn dùng để tạo ảnh/video” on an account's card. */
   "account.setMediaWhenStaffed": z.object({ id, on: z.boolean() }),

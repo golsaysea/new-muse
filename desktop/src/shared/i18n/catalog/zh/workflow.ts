@@ -474,10 +474,11 @@ const workflow: Catalog = {
   "Nhập & Mở hàng chờ đăng nhập an toàn": "导入并开启安全分批登录队列",
   "Không lưu mật khẩu · Tự điền sẵn email · Chia đợt nhỏ chống khoá":
     "绝不存密码 · 自动填好邮箱 · 小批次防风控",
-  "Dán mỗi dòng 1 email (ví dụ: team01@domain.com hoặc Tên gợi nhớ, team01@domain.com). Nếu dòng có thêm cột mật khẩu sẽ tự động bị lược bỏ.":
-    "每行粘贴 1 个邮箱（例如 team01@domain.com 或 别名, team01@domain.com）。如果带有多余密码列会自动安全剔除。",
+  "Dán mỗi dòng 1 email (ví dụ: team01@domain.com, Tên gợi nhớ, team01@domain.com hoặc email | https://mail.domain.com). Link https:// chỉ làm lối tắt mở hộp thư; cột mật khẩu luôn bị lược bỏ.":
+    "每行粘贴 1 个邮箱（例如 team01@domain.com、别名, team01@domain.com 或 邮箱 | https://mail.domain.com）。https:// 链接仅作一键打开收信页书签，多余密码列始终自动剔除。",
   "Danh sách tài khoản (tối đa 50 dòng/lần)": "账号列表（每次最多 50 行）",
   "Hợp lệ: {n}": "有效：{n}",
+  "Có link hộp thư: {n}": "含收信页书签：{n}",
   "Bỏ qua: {n}": "跳过：{n}",
   "Đã lược bỏ cột thừa trên {n} dòng": "已自动剔除 {n} 行的多余列",
   "Tự phân bổ proxy khoẻ riêng biệt (ưu tiên 1 tài khoản / 1 proxy)":
@@ -494,6 +495,7 @@ const workflow: Catalog = {
   "Nghỉ an toàn {s}s": "安全冷却 {s} 秒",
   "Xong đợt: {done}/{total}": "本批完成：{done}/{total}",
   "Mở hộp thư tên miền": "打开域名邮箱网页",
+  "Mở hộp thư tài khoản này": "打开当前账号收信页",
   "Cài đặt đợt": "批次设置",
   "Bắt đầu đợt ({n} tài khoản)": "开始本轮安全批（{n} 个）",
   "Dừng đợt": "停止队列",

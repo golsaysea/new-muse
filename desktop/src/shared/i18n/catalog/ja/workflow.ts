@@ -469,10 +469,11 @@ const workflow: Catalog = {
   "Nhập & Mở hàng chờ đăng nhập an toàn": "登録して安全ログインキューを開始",
   "Không lưu mật khẩu · Tự điền sẵn email · Chia đợt nhỏ chống khoá":
     "パスワード非保存 · メール自動入力 · 少人数バッチで安全保護",
-  "Dán mỗi dòng 1 email (ví dụ: team01@domain.com hoặc Tên gợi nhớ, team01@domain.com). Nếu dòng có thêm cột mật khẩu sẽ tự động bị lược bỏ.":
-    "1行につき1件貼り付け（例: team01@domain.com または 名前, team01@domain.com）。余分なパスワード列は自動で除外されます。",
+  "Dán mỗi dòng 1 email (ví dụ: team01@domain.com, Tên gợi nhớ, team01@domain.com hoặc email | https://mail.domain.com). Link https:// chỉ làm lối tắt mở hộp thư; cột mật khẩu luôn bị lược bỏ.":
+    "1行につき1件貼り付け（例: team01@domain.com、名前, team01@domain.com、または メール | https://mail.domain.com）。https:// リンクは受信箱ショートカットとしてのみ保存され、パスワード列は常に除外されます。",
   "Danh sách tài khoản (tối đa 50 dòng/lần)": "アカウント一覧（1回最大50行）",
   "Hợp lệ: {n}": "有効: {n}",
+  "Có link hộp thư: {n}": "受信箱リンク: {n}",
   "Bỏ qua: {n}": "スキップ: {n}",
   "Đã lược bỏ cột thừa trên {n} dòng": "{n} 行の余分な列を除外しました",
   "Tự phân bổ proxy khoẻ riêng biệt (ưu tiên 1 tài khoản / 1 proxy)":
@@ -489,6 +490,7 @@ const workflow: Catalog = {
   "Nghỉ an toàn {s}s": "安全待機 {s}秒",
   "Xong đợt: {done}/{total}": "完了: {done}/{total}",
   "Mở hộp thư tên miền": "独自メール画面を開く",
+  "Mở hộp thư tài khoản này": "このアカウントの受信箱を開く",
   "Cài đặt đợt": "バッチ設定",
   "Bắt đầu đợt ({n} tài khoản)": "安全バッチ開始 ({n}件)",
   "Dừng đợt": "キュー停止",

@@ -474,10 +474,11 @@ const workflow: Catalog = {
   "Nhập & Mở hàng chờ đăng nhập an toàn": "Import & Start Safe Login Queue",
   "Không lưu mật khẩu · Tự điền sẵn email · Chia đợt nhỏ chống khoá":
     "Never stores passwords · Auto-prefills email · Safe small batches",
-  "Dán mỗi dòng 1 email (ví dụ: team01@domain.com hoặc Tên gợi nhớ, team01@domain.com). Nếu dòng có thêm cột mật khẩu sẽ tự động bị lược bỏ.":
-    "Paste one email per line (e.g. team01@domain.com or Alias, team01@domain.com). Any extra password columns are automatically stripped.",
+  "Dán mỗi dòng 1 email (ví dụ: team01@domain.com, Tên gợi nhớ, team01@domain.com hoặc email | https://mail.domain.com). Link https:// chỉ làm lối tắt mở hộp thư; cột mật khẩu luôn bị lược bỏ.":
+    "Paste one email per line (e.g. team01@domain.com, Alias, team01@domain.com, or email | https://mail.domain.com). HTTPS links are saved only as webmail shortcuts; password columns are always stripped.",
   "Danh sách tài khoản (tối đa 50 dòng/lần)": "Account list (up to 50 lines per import)",
   "Hợp lệ: {n}": "Valid: {n}",
+  "Có link hộp thư: {n}": "Webmail links: {n}",
   "Bỏ qua: {n}": "Skipped: {n}",
   "Đã lược bỏ cột thừa trên {n} dòng": "Stripped extra columns on {n} lines",
   "Tự phân bổ proxy khoẻ riêng biệt (ưu tiên 1 tài khoản / 1 proxy)":
@@ -494,6 +495,7 @@ const workflow: Catalog = {
   "Nghỉ an toàn {s}s": "Safe cooldown {s}s",
   "Xong đợt: {done}/{total}": "Batch done: {done}/{total}",
   "Mở hộp thư tên miền": "Open Domain Webmail",
+  "Mở hộp thư tài khoản này": "Open Account Webmail",
   "Cài đặt đợt": "Batch Settings",
   "Bắt đầu đợt ({n} tài khoản)": "Start Safe Batch ({n})",
   "Dừng đợt": "Stop Batch",

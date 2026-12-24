@@ -9,11 +9,25 @@ import type { WorkflowEngine } from "../workflow/engine";
 import type { WorkflowService } from "../workflow/service";
 import type { StaffToolOut } from "./mcpStaff";
 
+export interface AccountMcpDeps {
+  listAccounts: () => { id: string; alias: string; state: string; proxyId: string | null }[];
+  bulkImport: (input: { text: string; assignDistinctProxies?: boolean; createEmployees?: boolean }) => {
+    created: { id: string; alias: string; email: string; webmailUrl: string | null; proxyId: string | null; employeeId: string | null }[];
+    skipped: { line: string; reason: string }[];
+    strippedExtraColumns: number;
+  };
+  openLogin: (id: string) => { id: string; alias: string; state: string; proxyId: string | null };
+  emailHint: (id: string) => string | null;
+  webmailUrl: (id: string) => string | null;
+}
+
 export interface WorkflowMcpDeps {
   workflow: WorkflowService;
   engine: WorkflowEngine;
   groups: GroupService;
   browsers: BrowserBridge;
+  /** Optional local account import & interactive login window bridge (staff-scoped; strictly human-in-the-loop). */
+  accounts?: AccountMcpDeps | null;
 }
 
 const asData = (v: unknown) => v as Record<string, unknown>;
@@ -211,6 +225,53 @@ export async function runWorkflowTool(deps: WorkflowMcpDeps, name: WorkflowToolN
               }).`
             : `Opened ${result.url} in New-muse built-in persistent session window.`;
         return { text, data: asData(result), links: [] };
+      }
+
+      case "account_bulk_import": {
+        if (!deps.accounts) throw new CommandError("Account management bridge is unavailable", "unavailable");
+        const a = parseOrThrow(mcpWorkflowSchemas.account_bulk_import, args);
+        const res = deps.accounts.bulkImport({
+          text: a.text,
+          assignDistinctProxies: a.assign_distinct_proxies ?? true,
+          createEmployees: a.create_employees ?? false,
+        });
+        const lines = res.created.map(
+          (x) => `• ${x.alias} (${x.id})${x.email ? ` <${x.email}>` : ""}${x.webmailUrl ? ` [webmail saved]` : ""}`,
+        );
+        const text = [
+          `Imported ${res.created.length} account(s), skipped ${res.skipped.length}${
+            res.strippedExtraColumns ? `, stripped extra columns on ${res.strippedExtraColumns} line(s)` : ""
+          }.`,
+          ...lines,
+          res.created.length
+            ? "Accounts are queued as not-yet-signed-in; open New-muse > Accounts > Safe-Batch Login Queue (or call account_open_login) to sign in manually."
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n");
+        return { text, data: asData(res), links: [] };
+      }
+
+      case "account_open_login": {
+        if (!deps.accounts) throw new CommandError("Account management bridge is unavailable", "unavailable");
+        const a = parseOrThrow(mcpWorkflowSchemas.account_open_login, args);
+        const needle = a.account.trim();
+        const needleLower = needle.toLowerCase();
+        const all = deps.accounts.listAccounts();
+        const found = all.find((x) => x.id === needle) ?? all.find((x) => x.alias.toLowerCase() === needleLower);
+        if (!found) throw new CommandError("Không còn tài khoản này", "not_found");
+        const updated = deps.accounts.openLogin(found.id);
+        const email = deps.accounts.emailHint(found.id);
+        const webmailUrl = deps.accounts.webmailUrl(found.id);
+        const text = [
+          `Opened interactive Muse login window for ${updated.alias} (${updated.id}) [state=${updated.state}].`,
+          email ? `Email hint: ${email}` : "",
+          webmailUrl ? `Saved webmail bookmark: ${webmailUrl}` : "",
+          "Please complete verification and sign-in manually in the New-muse desktop window.",
+        ]
+          .filter(Boolean)
+          .join("\n");
+        return { text, data: asData({ account: updated, email, webmailUrl, opened: true }), links: [] };
       }
     }
   } catch (e) {

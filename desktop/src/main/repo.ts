@@ -1,5 +1,6 @@
 import type { MuseCheckpoint } from "../shared/museExtend";
 import { randomUUID } from "node:crypto";
+import { normalizeWebmailUrl } from "../shared/accountBulk";
 import { DEFAULT_GLOBAL_CONCURRENCY, DEFAULT_PER_ACCOUNT_CONCURRENCY, DEFAULT_UI_PAGES, PRE_SUBMIT_RETRY_DELAYS_MS } from "../shared/constants";
 import { EXEC_DEFAULTS, type ExecMode, type ExecPath } from "../shared/execution";
 import { API_DEFAULT_PORT } from "../shared/api/constants";
@@ -338,6 +339,33 @@ export class Repo {
     else delete map[accountId];
     this.setMeta("account_login_emails", JSON.stringify(map));
   }
+  /** Non-secret HTTPS-only per-account webmail bookmark URLs (user-clicked shortcuts; never fetched automatically). */
+  getLoginWebmailUrls(): Record<string, string> {
+    const raw = this.getMeta("account_login_webmails");
+    if (!raw) return {};
+    try {
+      const obj = JSON.parse(raw) as Record<string, unknown>;
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(obj)) {
+        if (typeof v !== "string") continue;
+        const safe = normalizeWebmailUrl(v);
+        if (safe) out[k] = safe;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+  getLoginWebmailUrl(accountId: string): string | null {
+    return this.getLoginWebmailUrls()[accountId] ?? null;
+  }
+  setLoginWebmailUrl(accountId: string, url: string | null): void {
+    const map = this.getLoginWebmailUrls();
+    const clean = url ? normalizeWebmailUrl(url) : null;
+    if (clean) map[accountId] = clean;
+    else delete map[accountId];
+    this.setMeta("account_login_webmails", JSON.stringify(map));
+  }
 
   // ---------- accounts ----------
   private mapVibes = (r: Row): VibesSite =>
@@ -431,6 +459,8 @@ export class Repo {
   deleteAccount(id: string): void {
     this.db.prepare("DELETE FROM accounts WHERE id=?").run(id);
     this.db.prepare("DELETE FROM account_sites WHERE account_id=?").run(id);
+    if (this.getLoginEmailHint(id)) this.setLoginEmailHint(id, null);
+    if (this.getLoginWebmailUrl(id)) this.setLoginWebmailUrl(id, null);
   }
 
   // ---------- proxies ----------

@@ -1,6 +1,7 @@
 import type { SecretStore } from "../shared/platform";
 import { museExtendEligibility, museExtendPathReason, museWaitReason, validateMuseExtend, nextMuseChainStep, MUSE_EXTEND_MAX_STEPS, MUSE_EXTEND_TIMEOUT_MS } from "../shared/museExtend";
 import { createHash, randomBytes } from "node:crypto";
+import { normalizeWebmailUrl, parseBulkAccountLines } from "../shared/accountBulk";
 import { onGenericFailure, onQuotaLimit, isExpiredTimedState, acceptsWork, ACCOUNT_LABEL } from "../shared/accountMachine";
 import { enabledCapabilities, VERIFIED_CAPABILITIES, VIBES_CAPABILITIES } from "../shared/capabilities";
 import { COOLDOWN_MS, FAIL_LIMIT, FAIL_WINDOW_MS, QUOTA_AUTO_READS_MAX } from "../shared/constants";
@@ -2330,6 +2331,78 @@ export class Coordinator {
     this.mustAccount(id);
     this.repo.setLoginEmailHint(id, email);
     return this.repo.getLoginEmailHints();
+  }
+
+  loginWebmailUrls(): Record<string, string> {
+    return this.repo.getLoginWebmailUrls();
+  }
+
+  setLoginWebmailUrl(id: string, url: string | null): Record<string, string> {
+    this.mustAccount(id);
+    const clean = url ? normalizeWebmailUrl(url) : null;
+    if (url && url.trim() && !clean) throw new CommandError("Chỉ mở được liên kết http hoặc https", "validation");
+    this.repo.setLoginWebmailUrl(id, clean);
+    return this.repo.getLoginWebmailUrls();
+  }
+
+  /**
+   * Bulk-imports local account records (aliases, non-secret login email hints, HTTPS-only webmail bookmarks).
+   * Does not store passwords, fetch webmail, or log in automatically.
+   */
+  bulkImportAccounts(input: {
+    text: string;
+    assignDistinctProxies?: boolean;
+    createEmployee?: (alias: string, email: string) => string | null;
+  }): {
+    created: { id: string; alias: string; email: string; webmailUrl: string | null; proxyId: string | null; employeeId: string | null }[];
+    skipped: { line: string; reason: string }[];
+    strippedExtraColumns: number;
+    hints: Record<string, string>;
+    webmailUrls: Record<string, string>;
+  } {
+    const assignDistinctProxies = input.assignDistinctProxies !== false;
+    const existing = this.snapshot().accounts.map((x) => x.alias);
+    const parsed = parseBulkAccountLines(input.text, existing);
+    const created: { id: string; alias: string; email: string; webmailUrl: string | null; proxyId: string | null; employeeId: string | null }[] = [];
+    const skipped = [...parsed.skipped];
+    let avatarIdx = this.snapshot().accounts.length % 8;
+    for (const item of parsed.items) {
+      try {
+        const acc = this.addAccount({
+          alias: item.alias,
+          avatar: avatarIdx % 8,
+          proxyId: assignDistinctProxies ? undefined : null,
+        });
+        avatarIdx++;
+        if (item.email) this.setLoginEmailHint(acc.id, item.email);
+        if (item.webmailUrl) this.setLoginWebmailUrl(acc.id, item.webmailUrl);
+        let employeeId: string | null = null;
+        if (input.createEmployee) {
+          try {
+            employeeId = input.createEmployee(acc.alias, item.email);
+          } catch {
+            /* employee creation is best-effort during bulk account import */
+          }
+        }
+        created.push({
+          id: acc.id,
+          alias: acc.alias,
+          email: item.email,
+          webmailUrl: item.webmailUrl ?? null,
+          proxyId: acc.proxyId,
+          employeeId,
+        });
+      } catch (err) {
+        skipped.push({ line: item.email || item.alias, reason: err instanceof Error ? err.message : String(err) });
+      }
+    }
+    return {
+      created,
+      skipped,
+      strippedExtraColumns: parsed.strippedExtraColumns,
+      hints: this.loginEmailHints(),
+      webmailUrls: this.loginWebmailUrls(),
+    };
   }
 
   /** AC-ROT-03 — “Vẫn dùng để tạo ảnh/video”: whether an employee's account still takes automatic image/video work. */

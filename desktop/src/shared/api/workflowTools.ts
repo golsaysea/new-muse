@@ -58,6 +58,18 @@ export const mcpWorkflowSchemas = {
       prompt_to_copy: z.string().max(40_000).optional(),
     })
     .strict(),
+  account_bulk_import: z
+    .object({
+      text: z.string().min(1).max(100_000),
+      assign_distinct_proxies: z.boolean().optional(),
+      create_employees: z.boolean().optional(),
+    })
+    .strict(),
+  account_open_login: z
+    .object({
+      account: z.string().min(1).max(120),
+    })
+    .strict(),
 } as const;
 
 export type WorkflowToolName = keyof typeof mcpWorkflowSchemas;
@@ -254,6 +266,58 @@ export const WORKFLOW_TOOLS: WorkflowToolDef[] = [
     outputSchema: out,
     annotations: WR,
     scope: "generate",
+    heavy: false,
+  },
+  {
+    name: "account_bulk_import",
+    title: "Bulk import local Muse account entries",
+    description:
+      "Import up to 50 local Muse account entries into New-muse (one per line: email, 'alias, email', 'email | https://webmail', or 'alias, email | https://webmail'). Assigns distinct healthy proxies when enabled, saves non-secret email prefill hints and HTTPS-only webmail bookmarks, and always strips password columns. Does not fetch webmail or sign in automatically; the user signs in manually via the Safe-Batch Login Queue or account_open_login.",
+    inputSchema: obj(
+      {
+        text: {
+          type: "string",
+          minLength: 1,
+          maxLength: 100000,
+          description: "Newline-separated account list (max 50 rows per call). Passwords are always stripped.",
+        },
+        assign_distinct_proxies: {
+          type: "boolean",
+          default: true,
+          description: "Auto-assign distinct healthy proxies when available (default true).",
+        },
+        create_employees: {
+          type: "boolean",
+          default: false,
+          description: "Also create matching AI employees on the Mind Map (default false).",
+        },
+      },
+      ["text"],
+    ),
+    outputSchema: out,
+    annotations: WR,
+    scope: "staff",
+    heavy: true,
+  },
+  {
+    name: "account_open_login",
+    title: "Open interactive Muse login window for an account",
+    description:
+      "Open New-muse's isolated interactive Muse sign-in window on the user's desktop for one account (by id or exact alias) so the user can manually complete verification and login. Returns the account's current status, email prefill hint, and saved HTTPS webmail bookmark. Never fetches verification codes or submits credentials automatically.",
+    inputSchema: obj(
+      {
+        account: {
+          type: "string",
+          minLength: 1,
+          maxLength: 120,
+          description: "Account id or exact alias (case-insensitive).",
+        },
+      },
+      ["account"],
+    ),
+    outputSchema: out,
+    annotations: WR,
+    scope: "staff",
     heavy: false,
   },
 ];

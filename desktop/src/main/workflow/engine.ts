@@ -2,12 +2,16 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  buildMountedBrowserContextPrompt,
   DEFAULT_WORKFLOW_GRAPH_ID,
   edgeMatchesCondition,
+  getMountedBrowserTools,
   renderEdgePrompt,
   safeExternalHttpUrl,
   WORKFLOW_DEDUP_WINDOW_MS,
   WORKFLOW_MAX_RUN_STEPS,
+  type BrowserBridgeExecuteResult,
+  type BrowserSessionSnapshot,
   type OpenToolBrowserResult,
   type WorkflowApproval,
   type WorkflowAuditEntry,
@@ -46,6 +50,11 @@ export interface WorkflowEngineHost {
     cdpPort?: number;
     promptToCopy?: string;
   }) => Promise<OpenToolBrowserResult>;
+  inspectToolSession?: (node: WorkflowNode) => Promise<BrowserSessionSnapshot | null>;
+  executeToolBridge?: (
+    node: WorkflowNode,
+    opts: { action: "open" | "fill_prompt" | "inspect"; url?: string; text?: string },
+  ) => Promise<BrowserBridgeExecuteResult>;
 }
 
 const TOOL_SECRET_PREFIX = "wf_tool_secret_";
@@ -131,6 +140,26 @@ export class WorkflowEngine {
     const dir = path.join(this.host.outputRoot(), "workflow-runs", runId);
     fs.mkdirSync(dir, { recursive: true });
     return dir;
+  }
+
+  private async enrichPromptWithMountedBrowsers(graph: WorkflowGraph, node: WorkflowNode, inputText: string): Promise<string> {
+    const mounted = getMountedBrowserTools(graph, {
+      nodeId: node.id,
+      employeeId: node.kind === "employee" ? node.refId : null,
+      groupIds: node.kind === "group" && node.refId ? [node.refId] : undefined,
+    });
+    if (mounted.length === 0) return inputText;
+    const snapshots = new Map<string, BrowserSessionSnapshot>();
+    if (this.host.inspectToolSession) {
+      await Promise.all(
+        mounted.map(async (toolNode) => {
+          const snap = await this.host.inspectToolSession!(toolNode).catch(() => null);
+          if (snap) snapshots.set(toolNode.id, snap);
+        }),
+      );
+    }
+    const ctx = buildMountedBrowserContextPrompt(mounted, snapshots);
+    return ctx ? `${ctx}\n\n${inputText}` : inputText;
   }
 
   /** Starts a new workflow run from an entry node (defaults to the first Input node on the graph). */
@@ -462,12 +491,13 @@ export class WorkflowEngine {
         return;
       }
 
-      // 3. Single AI Employee node -> real TaskService.assign
+      // 3. Single AI Employee node -> real TaskService.assign (auto-attaches desensitized context of mounted browser components)
       if (node.kind === "employee") {
         if (!node.refId) throw new CommandError("Nút nhân viên AI chưa gắn với nhân viên thực tế", "validation");
+        const promptWithBrowsers = await this.enrichPromptWithMountedBrowsers(graph, node, inputText);
         const task = this.tasks.assign({
           employee: node.refId,
-          prompt: inputText,
+          prompt: promptWithBrowsers,
           title: `${node.title} (${runId})`,
           idempotencyKey: `wf_${step.id}`,
         });
@@ -484,13 +514,14 @@ export class WorkflowEngine {
       // 4. AI Group / Department node -> real GroupService.createSession (Leader dispatches to members!)
       if (node.kind === "group") {
         if (!node.refId) throw new CommandError("Nút nhóm chưa gắn với nhóm thực tế", "validation");
+        const goalWithBrowsers = await this.enrichPromptWithMountedBrowsers(graph, node, inputText);
         const detail = this.groups.createSession({
           title: `${node.title} (${runId})`,
           scope: "group",
           mode: "task",
           groupIds: [node.refId],
           primaryGroupId: node.refId,
-          goal: inputText,
+          goal: goalWithBrowsers,
           startNow: true,
         });
         this.store.updateStep(step.id, { externalRef: `group:${detail.session.id}` });
@@ -501,13 +532,14 @@ export class WorkflowEngine {
         return;
       }
 
-      // 5. External Tool / Model Provider node (ChatGPT / Arena AI / Google Flow / Colab / FFmpeg)
+      // 5. External Tool / Model Provider / Browser Component node (ChatGPT / Arena AI / Google Flow / Hedra / FB / YT / Colab / FFmpeg)
       if (node.kind === "tool") {
         const result = await runToolNode(node, inputText, inputFiles, this.readToolSecret(node.id), this.runOutputDir(runId), {
           fetchImpl: this.fetchFn(),
           makePreviewUrl: (p) => this.host.makePreviewUrl(p),
           now: () => this.now(),
           openBrowser: this.host.openBrowser,
+          executeBridge: this.host.executeToolBridge,
         });
         if (result.status === "failed") {
           throw new CommandError(result.error, "io");

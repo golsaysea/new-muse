@@ -1,4 +1,6 @@
 import type {
+  BrowserBridgeAction,
+  BrowserSessionSnapshot,
   WorkflowAssetKind,
   WorkflowBrowserMode,
   WorkflowEdge,
@@ -103,6 +105,18 @@ export const VALID_TOOL_PROVIDERS: ReadonlySet<WorkflowToolProvider> = new Set([
   "google_flow",
   "colab_bridge",
   "ffmpeg_compose",
+  "web_browser",
+  "hedra",
+  "facebook_studio",
+  "youtube_studio",
+]);
+
+export const BROWSER_FIRST_PROVIDERS: ReadonlySet<WorkflowToolProvider> = new Set([
+  "google_flow",
+  "web_browser",
+  "hedra",
+  "facebook_studio",
+  "youtube_studio",
 ]);
 
 export const VALID_TOOL_MODES: ReadonlySet<WorkflowToolMode> = new Set([
@@ -124,6 +138,10 @@ export const DEFAULT_TOOL_BASE_URL: Record<WorkflowToolProvider, string> = {
   google_flow: "https://labs.google/fx/tools/flow",
   colab_bridge: "",
   ffmpeg_compose: "",
+  web_browser: "",
+  hedra: "https://www.hedra.com/app",
+  facebook_studio: "https://business.facebook.com/latest/composer",
+  youtube_studio: "https://studio.youtube.com",
 };
 
 export const DEFAULT_TOOL_MODEL: Record<WorkflowToolProvider, string> = {
@@ -132,6 +150,10 @@ export const DEFAULT_TOOL_MODEL: Record<WorkflowToolProvider, string> = {
   google_flow: "veo-3",
   colab_bridge: "wan2.1-i2v",
   ffmpeg_compose: "slideshow-mp4",
+  web_browser: "browser-session",
+  hedra: "hedra-character",
+  facebook_studio: "meta-business-suite",
+  youtube_studio: "youtube-studio",
 };
 
 export const DEFAULT_TOOL_WEB_URL: Record<WorkflowToolProvider, string> = {
@@ -140,6 +162,10 @@ export const DEFAULT_TOOL_WEB_URL: Record<WorkflowToolProvider, string> = {
   google_flow: "https://labs.google/fx/tools/flow",
   colab_bridge: "https://colab.research.google.com",
   ffmpeg_compose: "",
+  web_browser: "https://",
+  hedra: "https://www.hedra.com/app",
+  facebook_studio: "https://business.facebook.com/latest/composer",
+  youtube_studio: "https://studio.youtube.com",
 };
 
 export const VALID_BROWSER_MODES: ReadonlySet<WorkflowBrowserMode> = new Set([
@@ -302,7 +328,13 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
       : "arena_ai";
     out.provider = prov;
     const defaultMode: WorkflowToolMode =
-      prov === "google_flow" || prov === "colab_bridge" ? "video" : prov === "ffmpeg_compose" ? "compose" : "image";
+      prov === "google_flow" || prov === "colab_bridge" || prov === "hedra"
+        ? "video"
+        : prov === "ffmpeg_compose" || prov === "facebook_studio" || prov === "youtube_studio"
+          ? "compose"
+          : prov === "web_browser"
+            ? "text"
+            : "image";
     out.toolMode = VALID_TOOL_MODES.has(src.toolMode as WorkflowToolMode) ? (src.toolMode as WorkflowToolMode) : defaultMode;
     out.baseUrl = typeof src.baseUrl === "string" ? cleanSingleLine(src.baseUrl, 500) : DEFAULT_TOOL_BASE_URL[prov];
     out.model = typeof src.model === "string" ? cleanSingleLine(src.model, 120) : DEFAULT_TOOL_MODEL[prov];
@@ -314,13 +346,20 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
     if (typeof src.promptPrefix === "string") out.promptPrefix = cleanMultiLine(src.promptPrefix, 2_000);
     out.browserMode = VALID_BROWSER_MODES.has(src.browserMode as WorkflowBrowserMode)
       ? (src.browserMode as WorkflowBrowserMode)
-      : prov === "google_flow"
+      : BROWSER_FIRST_PROVIDERS.has(prov)
         ? "builtin_session"
         : "api";
     if (typeof src.browserId === "string") out.browserId = cleanSingleLine(src.browserId, 60);
     if (typeof src.browserExePath === "string") out.browserExePath = cleanSingleLine(src.browserExePath, 1_000);
     if (typeof src.cdpPort === "number") out.cdpPort = clampCdpPort(src.cdpPort);
     if (typeof src.toolWebUrl === "string") out.toolWebUrl = cleanSingleLine(src.toolWebUrl, 500);
+    if (typeof src.accountLabel === "string") out.accountLabel = cleanSingleLine(src.accountLabel, 80);
+    if (typeof src.capabilityNote === "string") out.capabilityNote = cleanMultiLine(src.capabilityNote, 600);
+    if (typeof src.sessionSlot === "string") {
+      const cleaned = src.sessionSlot.trim().replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
+      if (cleaned) out.sessionSlot = cleaned;
+    }
+    if (typeof src.watchDir === "string") out.watchDir = cleanSingleLine(src.watchDir, 1_000);
     if (typeof src.hasSecret === "boolean") out.hasSecret = src.hasSecret;
   } else if (kind === "router") {
     if (typeof src.defaultRouteLabel === "string") out.defaultRouteLabel = cleanSingleLine(src.defaultRouteLabel, 80);
@@ -343,8 +382,9 @@ export function nodePorts(kind: WorkflowNodeKind): readonly WorkflowPortSide[] {
       return ["in", "out"];
     case "asset":
       return ["asset_out"];
-    case "router":
     case "tool":
+      return ["in", "out", "asset_out"];
+    case "router":
     case "idea":
       return ["in", "out"];
     case "employee":
@@ -672,4 +712,204 @@ export function hiddenByCollapse(graph: Pick<WorkflowGraph, "nodes" | "edges">):
   }
 
   return { hiddenNodeIds, collapsedCounts };
+}
+
+// ---------------------------------------------------------------- Browser Component Bridge Helpers (v1.0.10)
+
+const SENSITIVE_QUERY_RE = /(?:token|key|secret|auth|code|session|sig|signature|pass|pwd|cookie|jwt|bearer|credential|ticket|nonce)/i;
+const OPAQUE_SECRET_VALUE_RE = /^(?:eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}|sk-[a-zA-Z0-9_-]{16,}|msk_[a-zA-Z0-9_-]{12,}|[A-Za-z0-9+/_-]{40,}={0,2})$/;
+
+/**
+ * Strips credentials, fragments, and sensitive query parameters from any URL before sharing it with a cloud AI employee.
+ * Ensures no OAuth codes, API keys, session tokens, or basic-auth userinfo ever leave the user's machine.
+ */
+export function sanitizeUrlForAiContext(rawUrl: string): string {
+  const safe = safeExternalHttpUrl(rawUrl);
+  if (!safe) return "";
+  try {
+    const u = new URL(safe);
+    u.username = "";
+    u.password = "";
+    u.hash = "";
+    const keep = new URLSearchParams();
+    for (const [k, v] of u.searchParams.entries()) {
+      if (SENSITIVE_QUERY_RE.test(k) || OPAQUE_SECRET_VALUE_RE.test(v)) continue;
+      keep.append(k, v.slice(0, 80));
+    }
+    const qs = keep.toString();
+    return `${u.origin}${u.pathname}${qs ? `?${qs}` : ""}`.replace(/\/+$/, "") || u.origin;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Redacts accidental secrets/tokens from captured browser page text before injecting it as AI context.
+ * Never alters normal creative content, titles, or status messages.
+ */
+export function redactSensitivePageText(raw: string, maxLen = 1_200): string {
+  if (!raw) return "";
+  const cleaned = raw
+    .replace(/\r\n?/g, "\n")
+    .replace(CTRL_MULTI, " ")
+    // Redact Bearer / JWT / API keys / key=value secrets
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/gi, "Bearer [REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[REDACTED_JWT]")
+    .replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|msk_[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,})\b/g, "[REDACTED_KEY]")
+    .replace(/\b(password|passwd|pwd|secret|api[_-]?key|access[_-]?token|cookie)\s*[:=]\s*\S+/gi, "$1=[REDACTED]")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen).trimEnd()}…` : cleaned;
+}
+
+/** Returns whether a tool node can operate as a connected local browser component. */
+export function isBrowserComponentNode(node: Pick<WorkflowNode, "kind" | "config">): boolean {
+  if (node.kind !== "tool") return false;
+  const prov = node.config.provider ?? "arena_ai";
+  if (prov === "ffmpeg_compose") return false;
+  if (node.config.browserMode === "builtin_session" || node.config.browserMode === "local_browser_cdp") return true;
+  if (BROWSER_FIRST_PROVIDERS.has(prov)) return true;
+  return Boolean(safeExternalHttpUrl(node.config.toolWebUrl || ""));
+}
+
+/**
+ * Resolves the persistent browser slot identifier for a tool node (allows custom named slots or isolated per-node default).
+ */
+export function resolveBrowserSlotId(node: Pick<WorkflowNode, "id" | "config">): string {
+  const custom = (node.config.sessionSlot || "").trim().replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
+  return custom || node.id.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48) || "default";
+}
+
+/**
+ * Finds all browser component (`tool`) nodes attached to a target employee node, group node(s), or directly wired to them.
+ */
+export function getMountedBrowserTools(
+  graph: Pick<WorkflowGraph, "nodes" | "edges">,
+  target: { nodeId?: string | null; employeeId?: string | null; groupIds?: readonly string[] },
+): WorkflowNode[] {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const targetNodeIds = new Set<string>();
+  if (target.nodeId && byId.has(target.nodeId)) targetNodeIds.add(target.nodeId);
+  if (target.employeeId) {
+    for (const n of graph.nodes) {
+      if (n.kind === "employee" && n.refId === target.employeeId) {
+        targetNodeIds.add(n.id);
+        if (n.parentNodeId && byId.has(n.parentNodeId)) targetNodeIds.add(n.parentNodeId);
+      }
+    }
+  }
+  if (target.groupIds && target.groupIds.length > 0) {
+    const gSet = new Set(target.groupIds);
+    for (const n of graph.nodes) {
+      if (n.kind === "group" && n.refId && gSet.has(n.refId)) targetNodeIds.add(n.id);
+    }
+  }
+  if (targetNodeIds.size === 0) return [];
+
+  const foundIds = new Set<string>();
+  for (const e of graph.edges) {
+    if (!e.enabled) continue;
+    const from = byId.get(e.fromNodeId);
+    const to = byId.get(e.toNodeId);
+    if (!from || !to) continue;
+    if (targetNodeIds.has(to.id) && isBrowserComponentNode(from)) foundIds.add(from.id);
+    if (targetNodeIds.has(from.id) && isBrowserComponentNode(to)) foundIds.add(to.id);
+  }
+  return [...foundIds].map((id) => byId.get(id)!).filter(Boolean);
+}
+
+/**
+ * Builds a concise, strictly credential-free summary of mounted local browser components to prepend to a Muse prompt.
+ * Never contains passwords, cookies, or Vault secrets.
+ */
+export function buildMountedBrowserContextPrompt(
+  tools: readonly WorkflowNode[],
+  snapshots?: ReadonlyMap<string, BrowserSessionSnapshot>,
+): string {
+  if (tools.length === 0) return "";
+  const lines: string[] = [
+    "[LOCAL BROWSER COMPONENTS CONNECTED TO YOU]",
+    "Security: Login sessions/cookies remain strictly on the user's PC. Never ask for passwords or cookies.",
+  ];
+  for (const node of tools) {
+    const snap = snapshots?.get(node.id);
+    const prov = node.config.provider ?? "web_browser";
+    const rawUrl = snap?.url || node.config.toolWebUrl || DEFAULT_TOOL_WEB_URL[prov] || "";
+    const safeUrl = sanitizeUrlForAiContext(rawUrl) || "(not configured)";
+    const slotLabel = node.config.accountLabel ? ` | Slot: ${node.config.accountLabel}` : "";
+    const modeLabel = node.config.browserMode === "local_browser_cdp" ? `Local CDP :${node.config.cdpPort ?? 9222}` : "Persistent Window";
+    const stateLabel = snap?.isOpen ? "Window Open" : "Ready (Opens on Local PC)";
+    const note = (node.config.capabilityNote || node.config.note || "").trim();
+    lines.push(`- [${node.id}] ${node.title}${slotLabel} | URL: ${safeUrl} | Mode: ${modeLabel} | Status: ${stateLabel}`);
+    if (note) lines.push(`  Role: ${note.slice(0, 240)}`);
+    if (snap?.pageTitle) lines.push(`  Current Page Title: ${cleanSingleLine(snap.pageTitle, 140)}`);
+    if (snap?.textExcerpt) lines.push(`  Current Page Excerpt: ${redactSensitivePageText(snap.textExcerpt, 450)}`);
+  }
+  lines.push(
+    "To propose a local browser step for the user to approve & run in one click, emit a fenced JSON block:",
+    "```browser-action",
+    '{"component":"<node_id_or_title>","action":"fill_prompt","url":"https://...","text":"<prompt or caption>","summary":"<short reason>"}',
+    "```",
+  );
+  return lines.join("\n");
+}
+
+/**
+ * Parses fenced `browser-action` JSON blocks from a Muse AI reply and matches each action to a mounted browser component.
+ */
+export function extractBrowserActionsFromReply(
+  replyText: string,
+  availableTools: readonly WorkflowNode[],
+): BrowserBridgeAction[] {
+  if (!replyText) return [];
+  const out: BrowserBridgeAction[] = [];
+  const blockRe = /```browser-action\s*([\s\S]*?)```/gi;
+  let m: RegExpExecArray | null;
+  while ((m = blockRe.exec(replyText)) !== null && out.length < 8) {
+    const rawBody = (m[1] ?? "").trim();
+    if (!rawBody) continue;
+    try {
+      const parsed = JSON.parse(rawBody) as unknown;
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      for (const item of items) {
+        if (!item || typeof item !== "object") continue;
+        const rec = item as Record<string, unknown>;
+        const component = cleanSingleLine(rec.component ?? rec.tool ?? rec.nodeId ?? "", 120);
+        const rawAct = String(rec.action ?? "fill_prompt").trim().toLowerCase();
+        const action: BrowserBridgeAction["action"] =
+          rawAct === "open" || rawAct === "navigate"
+            ? "open"
+            : rawAct === "inspect" || rawAct === "read"
+              ? "inspect"
+              : "fill_prompt";
+        const rawUrl = typeof rec.url === "string" ? rec.url.trim() : "";
+        const safeUrl = rawUrl ? safeExternalHttpUrl(rawUrl) ?? undefined : undefined;
+        const text = typeof rec.text === "string" ? cleanMultiLine(rec.text, 12_000).trim() : typeof rec.prompt === "string" ? cleanMultiLine(rec.prompt, 12_000).trim() : undefined;
+        const summary = typeof rec.summary === "string" ? cleanSingleLine(rec.summary, 160) : undefined;
+        if (!component && !safeUrl && !text) continue;
+
+        // Match against available browser component nodes
+        const needle = component.toLowerCase();
+        const matched =
+          availableTools.find((n) => n.id === component) ??
+          availableTools.find((n) => (n.config.accountLabel || "").toLowerCase() === needle && needle.length > 0) ??
+          availableTools.find((n) => n.title.toLowerCase() === needle && needle.length > 0) ??
+          availableTools.find((n) => needle.length > 1 && (n.title.toLowerCase().includes(needle) || (n.config.accountLabel || "").toLowerCase().includes(needle))) ??
+          (availableTools.length === 1 ? availableTools[0] : undefined);
+
+        out.push({
+          component: component || matched?.title || "Browser Component",
+          nodeId: matched?.id,
+          action,
+          ...(safeUrl ? { url: safeUrl } : {}),
+          ...(text ? { text } : {}),
+          ...(summary ? { summary } : {}),
+        });
+      }
+    } catch {
+      /* ignore malformed JSON block */
+    }
+  }
+  return out;
 }

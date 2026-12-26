@@ -713,6 +713,98 @@ const workflow: Catalog = {
   "Khung 8 nhóm video ngắn Cơ Đốc (Mỹ / Canada / Úc / NZ)": "8-Group Christian Short-Form Studio (US/CA/AU/NZ)",
   "Dây chuyền xưởng phim AI + Cổng duyệt sửa lỗi": "AI Studio Pipeline + QA Review & Rework Gate",
   "Bảng trống (chỉ có 1 cổng đầu vào)": "Blank Canvas (Single Request Intake Port)",
+
+  // v1.0.10 — Native Mind-Map Browser Component Nodes & Bidirectional Muse Bridge
+  "Thành phần trình duyệt web": "Web Browser Component",
+  "Hedra (Hoạt hình nhân vật)": "Hedra (Character Video)",
+  "Facebook / Meta Đăng bài": "Facebook / Meta Publishing",
+  "YouTube Studio": "YouTube Studio",
+  "Thêm thành phần trình duyệt có sẵn phiên đăng nhập riêng để nối vào nhân viên Muse":
+    "Add a browser component node with its own persistent login session to mount onto Muse employees",
+  "+ Trình duyệt web": "+ Web Browser",
+  "Cổng gắn Skill / Tài liệu / Trình duyệt vào nhóm hoặc nhân viên":
+    "Mount port for Skills, Docs, or Browser Components",
+  "Kéo cổng dưới để gắn thành phần trình duyệt này cho nhân viên hoặc nhóm Muse":
+    "Drag the bottom port to mount this browser component onto a Muse employee or group",
+  "Cửa sổ trình duyệt đang mở": "Component browser window is open",
+  "Kéo cổng dưới để gắn cho nhân viên Muse": "Drag bottom port to connect to a Muse employee",
+  "Cửa sổ đang mở": "Window Open",
+  "Mở cửa sổ trình duyệt đã lưu phiên đăng nhập của thành phần này":
+    "Open this component's persistent logged-in browser window",
+  "Mở web": "Open Web",
+  "Thành phần trình duyệt (giữ phiên đăng nhập)": "Browser Components (Persistent Login)",
+  "Trình duyệt web tuỳ chọn (mọi URL)": "Custom Web Browser (Any URL)",
+  "Google Flow (Cửa sổ đăng nhập)": "Google Flow (Login Session)",
+  "Mở cửa sổ trình duyệt thành phần": "Open Component Browser Window",
+  "Đọc tóm tắt trang hiện tại (đã lọc nhạy cảm)": "Read Current Page Summary (Desensitized)",
+  "Đã đọc trạng thái trang: {title}": "Captured page state: {title}",
+  "Cửa sổ trình duyệt thành phần chưa mở — hãy bấm Mở cửa sổ trước":
+    "Component browser window is not open yet — open it first",
+  "Thành phần trình duyệt web (mọi URL tuỳ chọn)": "Web Browser Component (Any Custom URL)",
+  "Hedra (Hoạt hình nhân vật / đối khẩu)": "Hedra (Character Lip-Sync Video)",
+  "Facebook / Meta Business (Đăng bài)": "Facebook / Meta Business Suite",
+  "YouTube Studio (Đăng Shorts / Video)": "YouTube Studio (Shorts / Video)",
+  "Bạn tự đăng nhập 1 lần để lưu Cookie trên máy — tuyệt đối không nhập hay gửi mật khẩu cho AI.":
+    "Sign in once locally to keep cookies on this PC — never enter or send passwords to AI.",
+  "Nhãn tài khoản / Ô phiên (tuỳ chọn)": "Account Slot Label (Optional)",
+  "Chỉ là tên gợi nhớ cho Muse (vd: FB-Mỹ-1), không nhập mật khẩu.":
+    "Friendly label shared with Muse (e.g. FB-US-1) — never enter passwords.",
+  "Mã phân vùng phiên (tuỳ chọn)": "Session Partition Slot (Optional)",
+  "Để trống = mỗi nút 1 trình duyệt riêng biệt.": "Leave blank = dedicated isolated browser per node.",
+  "Mô tả công việc của thành phần này (gửi cho Muse)": "Component Role / Instructions (Shared with Muse)",
+  "VD: Tạo video hoạt hình nhân vật 9:16 hoặc đăng bài FB Reels kênh Mỹ":
+    "e.g. Generate 9:16 character animations or publish to our US FB Reels page",
+  "Thư mục tải tệp kết quả (tuỳ chọn)": "Output / Download Watch Folder (Optional)",
+  "Mặc định quét thư mục Downloads trên máy để lấy nhanh ảnh/MP4 mới tải về.":
+    "Defaults to your local Downloads folder to pick up newly exported images/MP4.",
+  "Mặc định: Thư mục Downloads": "Default: Local Downloads folder",
+  "Đọc trạng thái trang": "Inspect Page",
+  "Chưa mở": "Closed",
+  "Mẹo nối dây: Kéo cổng màu tím ở đáy thẻ trình duyệt này thả vào đỉnh thẻ Nhân viên hoặc Nhóm Muse để cầu nối hai chiều hoạt động tự động.":
+    "Tip: Drag the purple port at the bottom of this browser node onto the top port of any Muse Employee or Group to enable the two-way bridge.",
+  "Đã mở trình duyệt thành phần: {name}": "Opened component browser: {name}",
+  "Đã chụp tóm tắt trang vào ô nhập tin nhắn": "Inserted desensitized page summary into the composer",
+  "Thành phần trình duyệt đã nối ({n})": "Mounted Browser Components ({n})",
+  "Chọn thành phần trình duyệt": "Select browser component",
+  "Đọc trạng thái trang hiện tại và tệp mới tải về để gửi lại cho Muse":
+    "Capture current page state & recent downloads to send back to Muse",
+  "Lấy trang trả về AI": "Capture Page for AI",
+  "Nhấp để mở cửa sổ đăng nhập giữ Cookie của thành phần này":
+    "Click to open this component's persistent login window",
+  "Tự động đính kèm URL & trạng thái trang đã lọc nhạy cảm (tuyệt đối không gửi mật khẩu / Cookie)":
+    "Auto-attach desensitized component URL & page summary (never sends passwords or cookies)",
+  "Đã mở trình duyệt thành phần và tự điền nội dung": "Opened component browser and filled the main input",
+  "Đã mở trình duyệt thành phần và chép sẵn nội dung (Ctrl+V)":
+    "Opened component browser and copied content to clipboard (Ctrl+V)",
+  "Đã mở trình duyệt thành phần": "Opened component browser",
+  "Đề xuất thao tác trình duyệt thành phần": "Proposed Browser Component Action",
+  "Xác nhận & chạy": "Approve & Run",
+  "Mở trình duyệt thành phần và tự điền nội dung phản hồi này vào ô nhập chính":
+    "Open the connected component browser and fill this reply into its main input field",
+  "Đẩy sang {name}": "Send to {name}",
+  "Đẩy sang trình duyệt thành phần": "Send to Browser Component",
+  "Không tìm thấy thành phần trình duyệt này trên sơ đồ": "Browser component node not found on this graph",
+  "Đã đọc tóm tắt trang hiện tại (đã lọc bỏ thông tin nhạy cảm).":
+    "Captured current page summary (sensitive tokens redacted).",
+  "Cửa sổ trình duyệt thành phần chưa mở.": "Component browser window is not open yet.",
+  "Đã mở cửa sổ thành phần và tự điền nội dung vào ô nhập chính (vui lòng kiểm tra trước khi bấm gửi/đăng).":
+    "Opened component browser and filled the main input (review before submitting/publishing).",
+  "Đã mở trình duyệt thành phần và chép sẵn nội dung vào khay nhớ tạm (Ctrl+V để dán).":
+    "Opened component browser and copied text to clipboard (press Ctrl+V to paste).",
+  "Đã mở trang web của thành phần trình duyệt.": "Opened the browser component webpage.",
+  "và đã tự điền lệnh vào ô nhập chính": "and auto-filled the prompt into the main input",
+  "và chép sẵn lệnh vào khay nhớ tạm": "and copied the prompt to the clipboard",
+  "Đã mở {url} qua {label} {fillNote} — hoàn tất thao tác trên web rồi đính kèm tệp kết quả tại bảng Duyệt để đi tiếp.":
+    "Opened {url} via {label} {fillNote} — finish on the webpage, then attach the output file in the Approvals tab to continue.",
+  "Hãy mở {safeWeb} trên trình duyệt thành phần, chạy yêu cầu rồi đính kèm tệp kết quả tại bảng Duyệt để đi tiếp.":
+    "Open {safeWeb} in the component browser, complete the step, then attach the result in Approvals to continue.",
+  "Chưa cấu hình URL trang web cho thành phần trình duyệt này — hãy nhập URL https:// trong bảng Thuộc tính.":
+    "No website URL configured for this browser component yet — enter an https:// URL in the Inspector.",
+  "[Kết quả từ trình duyệt thành phần: {title}]": "[Result from Browser Component: {title}]",
+  "Tiêu đề trang: {title}": "Page Title: {title}",
+  "Nội dung trang hiện tại:\n{text}": "Current Page Summary:\n{text}",
+  "(Cửa sổ chưa mở — hãy mở và đăng nhập trước)": "(Window not open yet — open and sign in first)",
+  "Tệp mới tải về gần đây:\n{files}": "Recent Downloaded Files:\n{files}",
 };
 
 export default workflow;

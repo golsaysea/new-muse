@@ -3,10 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import {
+  BROWSER_FIRST_PROVIDERS,
   DEFAULT_TOOL_BASE_URL,
   DEFAULT_TOOL_MODEL,
   DEFAULT_TOOL_WEB_URL,
+  resolveBrowserSlotId,
   safeExternalHttpUrl,
+  type BrowserBridgeExecuteResult,
   type OpenToolBrowserResult,
   type WorkflowNode,
   type WorkflowRunFile,
@@ -78,6 +81,10 @@ export interface ToolRunnerDeps {
     cdpPort?: number;
     promptToCopy?: string;
   }) => Promise<OpenToolBrowserResult>;
+  executeBridge?: (
+    node: WorkflowNode,
+    opts: { action: "open" | "fill_prompt" | "inspect"; url?: string; text?: string },
+  ) => Promise<BrowserBridgeExecuteResult>;
 }
 
 /**
@@ -102,15 +109,42 @@ export async function runToolNode(
   const prompt = prefix ? `${prefix}\n\n${inputText}`.trim() : inputText.trim();
 
   // Persistent built-in session OR user's own local Chrome/Edge via CDP (login-once cookies, never asks AI for passwords)
-  const browserMode = node.config.browserMode ?? "api";
+  const browserMode = node.config.browserMode ?? (BROWSER_FIRST_PROVIDERS.has(provider) ? "builtin_session" : "api");
   if (provider !== "ffmpeg_compose" && (browserMode === "builtin_session" || browserMode === "local_browser_cdp")) {
     const rawUrl = (node.config.toolWebUrl || DEFAULT_TOOL_WEB_URL[provider] || "").trim();
     const safeWeb = safeExternalHttpUrl(rawUrl);
+    if (safeWeb && deps.executeBridge) {
+      try {
+        const res = await deps.executeBridge(node, {
+          action: prompt ? "fill_prompt" : "open",
+          text: prompt || undefined,
+        });
+        const label =
+          res.mode === "local_browser_cdp"
+            ? `CDP :${node.config.cdpPort ?? 9222}`
+            : "Cửa sổ đăng nhập tích hợp";
+        const fillNote = res.filled
+          ? "và đã tự điền lệnh vào ô nhập chính"
+          : "và chép sẵn lệnh vào khay nhớ tạm";
+        return {
+          status: "needs_manual",
+          message: `Đã mở ${res.url || safeWeb} qua ${label} ${fillNote} — hoàn tất thao tác trên web rồi đính kèm tệp kết quả tại bảng Duyệt để đi tiếp.`,
+          files: [...inputFiles],
+        };
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        return {
+          status: "needs_manual",
+          message: `Không tự mở được trình duyệt (${reason}) — hãy mở ${safeWeb} thủ công rồi đính kèm tệp tại bảng Duyệt.`,
+          files: [...inputFiles],
+        };
+      }
+    }
     if (safeWeb && deps.openBrowser) {
       try {
         const opened = await deps.openBrowser({
-          slotId: node.id,
-          title: node.title,
+          slotId: resolveBrowserSlotId(node),
+          title: node.config.accountLabel ? `${node.title} (${node.config.accountLabel})` : node.title,
           url: safeWeb,
           mode: browserMode,
           browserId: node.config.browserId,
@@ -135,6 +169,15 @@ export async function runToolNode(
           files: [...inputFiles],
         };
       }
+    }
+    if (BROWSER_FIRST_PROVIDERS.has(provider)) {
+      return {
+        status: "needs_manual",
+        message: safeWeb
+          ? `Hãy mở ${safeWeb} trên trình duyệt thành phần, chạy yêu cầu rồi đính kèm tệp kết quả tại bảng Duyệt để đi tiếp.`
+          : "Chưa cấu hình URL trang web cho thành phần trình duyệt này — hãy nhập URL https:// trong bảng Thuộc tính.",
+        files: [...inputFiles],
+      };
     }
   }
   const targetDir = (node.config.outputDir || "").trim() || outputDir;

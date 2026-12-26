@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.10 — 2026-12-26
+
+- Add Native Mind-Map Browser Component Nodes (Custom Web Browser for any URL, Google Flow, Hedra, Facebook/Meta Business, YouTube Studio) with isolated per-slot persistent login sessions, bottom-to-top mounting onto Muse Employees & Groups, and a two-way local browser bridge: automatically shares desensitized URLs and visible page summaries with Muse (zero passwords/cookies ever leave your PC), renders approval cards for Muse-proposed browser actions with safe non-password prompt auto-fill, and lets users capture live page state & recent downloads right back into chat.
+
 ## 1.0.9 — 2026-12-26
 
 - Add Local Mind-Map Brainstorming (Idea cards with color tags, stages, double-click creation, Tab child / Enter sibling keyboard branching, subtree collapse) connected bidirectionally with live 1-on-1 AI Chat and Group Relay (send full branch context to AI and extract AI replies straight back onto the canvas); add one-click 8-Group US/CA/AU/NZ Christian Short-Form Studio blueprint (3 mid-office hubs + 5 specialized content teams + English Hook/SOP/Pinned-Prayer CTA assets + sequel loop); simplify desktop UI and Windows installer strictly to Simplified Chinese and English.

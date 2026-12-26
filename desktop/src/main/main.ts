@@ -604,8 +604,14 @@ async function boot(): Promise<void> {
     vault,
   );
   const toolWindows = new Map<string, BrowserWindow>();
-  const openPersistentToolWindow = async (slotId: string, url: string, title: string): Promise<void> => {
-    const safeSlot = slotId.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48) || "default";
+  const safeToolSlot = (slotId: string) => slotId.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48) || "default";
+  const openPersistentToolWindow = async (
+    slotId: string,
+    url: string,
+    title: string,
+    opts?: { forceNavigate?: boolean },
+  ): Promise<void> => {
+    const safeSlot = safeToolSlot(slotId);
     let win = toolWindows.get(safeSlot);
     if (!win || win.isDestroyed()) {
       const part = session.fromPartition(`persist:tool-${safeSlot}`);
@@ -659,20 +665,168 @@ async function boot(): Promise<void> {
     win.focus();
     const cur = win.webContents.getURL();
     let sameOrigin = false;
+    let sameHref = false;
     try {
-      sameOrigin = !!cur && new URL(cur).origin === new URL(url).origin;
+      const cu = new URL(cur);
+      const tu = new URL(url);
+      sameOrigin = Boolean(cur) && cu.origin === tu.origin;
+      sameHref = sameOrigin && cu.pathname === tu.pathname && cu.search === tu.search;
     } catch {
       sameOrigin = false;
     }
-    if (!sameOrigin) {
+    if (!sameOrigin || (opts?.forceNavigate && !sameHref)) {
       await win.loadURL(url).catch((e) => {
         if (!/ERR_ABORTED/.test(String(e))) logger.log("warn", "browser", "tool window load failed", { error: String(e) });
       });
     }
   };
+  /** Read-only safe snapshot of an open component browser window (never reads cookies, storage, or input values). */
+  const inspectPersistentToolWindow = async (
+    slotId: string,
+  ): Promise<{ isOpen: boolean; url: string; pageTitle: string; textExcerpt: string } | null> => {
+    const win = toolWindows.get(safeToolSlot(slotId));
+    if (!win || win.isDestroyed()) return null;
+    const url = win.webContents.getURL() || "";
+    const pageTitle = win.webContents.getTitle() || "";
+    let textExcerpt = "";
+    try {
+      const res = await win.webContents.executeJavaScript(
+        `(() => {
+          try {
+            const raw = (document.body && typeof document.body.innerText === "string") ? document.body.innerText : "";
+            return raw.replace(/\\s+/g, " ").trim().slice(0, 1800);
+          } catch { return ""; }
+        })()`,
+        true,
+      );
+      if (typeof res === "string") textExcerpt = res;
+    } catch {
+      /* page may still be loading */
+    }
+    return { isOpen: true, url, pageTitle, textExcerpt };
+  };
+  /**
+   * Safely fills a prompt/caption into the main visible non-password text field of an open component browser window.
+   * Never touches password/OTP/card inputs, never reads cookies, and never clicks submit/publish/pay buttons.
+   */
+  const fillPersistentToolWindow = async (
+    slotId: string,
+    text: string,
+  ): Promise<{ filled: boolean; url: string; pageTitle: string; textExcerpt: string }> => {
+    const win = toolWindows.get(safeToolSlot(slotId));
+    if (!win || win.isDestroyed()) return { filled: false, url: "", pageTitle: "", textExcerpt: "" };
+    if (win.webContents.isLoading()) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(done, 2500);
+        win.webContents.once("did-finish-load", done);
+      });
+    }
+    const payload = JSON.stringify(text);
+    const script = `((val) => {
+      try {
+        const BLOCKED_META = /(password|passwd|passcode|otp|one-time|verification|2fa|cvv|card.?num|secret|api.?key|token)/i;
+        const isSafeEditable = (el) => {
+          if (!el || !(el instanceof HTMLElement)) return false;
+          if (el.hasAttribute("disabled") || el.hasAttribute("readonly")) return false;
+          const style = window.getComputedStyle(el);
+          if (!style || style.display === "none" || style.visibility === "hidden") return false;
+          const r = el.getBoundingClientRect();
+          if (r.width < 40 || r.height < 18) return false;
+          const tag = el.tagName.toLowerCase();
+          if (tag === "input") {
+            const tp = (el.getAttribute("type") || "text").toLowerCase();
+            if (tp !== "text" && tp !== "search" && tp !== "url") return false;
+          } else if (tag !== "textarea" && !el.isContentEditable && el.getAttribute("role") !== "textbox") {
+            return false;
+          }
+          const meta = [
+            el.getAttribute("autocomplete") || "",
+            el.getAttribute("name") || "",
+            el.getAttribute("id") || "",
+            el.getAttribute("placeholder") || "",
+            el.getAttribute("aria-label") || "",
+          ].join(" ");
+          if (BLOCKED_META.test(meta)) return false;
+          return true;
+        };
+        const active = document.activeElement;
+        let target = isSafeEditable(active) ? active : null;
+        if (!target) {
+          const all = Array.from(document.querySelectorAll('textarea, [contenteditable="true"], [role="textbox"], input[type="text"], input:not([type])'))
+            .filter(isSafeEditable)
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              const tag = el.tagName.toLowerCase();
+              const weight = (tag === "textarea" || el.isContentEditable || el.getAttribute("role") === "textbox") ? 2 : 1;
+              return { el, score: r.width * r.height * weight };
+            })
+            .sort((a, b) => b.score - a.score);
+          target = all[0]?.el || null;
+        }
+        let filled = false;
+        if (target) {
+          target.focus();
+          const tag = target.tagName.toLowerCase();
+          if (tag === "textarea" || tag === "input") {
+            const proto = tag === "textarea" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+            const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+            if (setter) setter.call(target, val);
+            else target.value = val;
+            target.dispatchEvent(new Event("input", { bubbles: true }));
+            target.dispatchEvent(new Event("change", { bubbles: true }));
+            filled = true;
+          } else {
+            try {
+              const sel = window.getSelection();
+              const range = document.createRange();
+              range.selectNodeContents(target);
+              sel?.removeAllRanges();
+              sel?.addRange(range);
+              const ok = document.execCommand("insertText", false, val);
+              if (!ok) {
+                target.textContent = val;
+                target.dispatchEvent(new Event("input", { bubbles: true }));
+              }
+              filled = true;
+            } catch {
+              target.textContent = val;
+              target.dispatchEvent(new Event("input", { bubbles: true }));
+              filled = true;
+            }
+          }
+        }
+        const excerpt = (document.body && typeof document.body.innerText === "string")
+          ? document.body.innerText.replace(/\\s+/g, " ").trim().slice(0, 1200)
+          : "";
+        return { filled, url: String(location.href || ""), pageTitle: String(document.title || ""), textExcerpt: excerpt };
+      } catch {
+        return { filled: false, url: String(location.href || ""), pageTitle: String(document.title || ""), textExcerpt: "" };
+      }
+    })(${payload})`;
+    try {
+      const res = (await win.webContents.executeJavaScript(script, true)) as
+        | { filled?: boolean; url?: string; pageTitle?: string; textExcerpt?: string }
+        | null;
+      return {
+        filled: Boolean(res?.filled),
+        url: String(res?.url || win.webContents.getURL() || ""),
+        pageTitle: String(res?.pageTitle || win.webContents.getTitle() || ""),
+        textExcerpt: String(res?.textExcerpt || ""),
+      };
+    } catch {
+      return { filled: false, url: win.webContents.getURL() || "", pageTitle: win.webContents.getTitle() || "", textExcerpt: "" };
+    }
+  };
   const browserBridge = new BrowserBridge({
     profileRoot: () => path.join(paths.local, "tool-browsers"),
     openBuiltinSession: openPersistentToolWindow,
+    inspectBuiltinSession: inspectPersistentToolWindow,
+    fillBuiltinSession: fillPersistentToolWindow,
+    defaultWatchDir: () => app.getPath("downloads"),
     copyText: (text) => clipboard.writeText(text),
     fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
     log: (l, s, m, d) => logger.log(l, s, m, d),
@@ -686,6 +840,8 @@ async function boot(): Promise<void> {
     outputRoot: () => coord.settings().libraryDir,
     makePreviewUrl: (filePath) => localMediaUrl(filePath),
     openBrowser: (opts) => browserBridge.openToolBrowser(opts),
+    inspectToolSession: (node) => browserBridge.inspectToolSession(node),
+    executeToolBridge: (node, opts) => browserBridge.executeToolBridgeAction(node, opts),
   });
   // Test mode only: capabilities "verified" from the first tick, so a restart E2E does not race `__test.setVerified` (B37).
   if (TEST && process.env.NEW_MUSE_TEST_VERIFIED) {

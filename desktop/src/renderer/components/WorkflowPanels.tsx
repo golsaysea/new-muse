@@ -3,6 +3,7 @@ import {
   CheckCheck,
   Copy,
   Crown,
+  Download,
   ExternalLink,
   FolderOpen,
   GitBranch,
@@ -12,6 +13,7 @@ import {
   MessageSquare,
   MessagesSquare,
   MonitorPlay,
+  Play,
   Plus,
   RefreshCw,
   Save,
@@ -25,13 +27,21 @@ import type { Group } from "@shared/employee/groups";
 import type { EmployeeView, Task } from "@shared/employee/types";
 import { t } from "@shared/i18n";
 import {
+  BROWSER_FIRST_PROVIDERS,
+  buildMountedBrowserContextPrompt,
   COLAB_BRIDGE_SNIPPET,
   DEFAULT_TOOL_BASE_URL,
   DEFAULT_TOOL_MODEL,
   DEFAULT_TOOL_WEB_URL,
+  extractBrowserActionsFromReply,
+  getMountedBrowserTools,
   WORKFLOW_MAX_LOOPS_MAX,
   WORKFLOW_MAX_LOOPS_MIN,
+  type BrowserBridgeAction,
+  type BrowserBridgeExecuteResult,
   type BrowserEnvironmentInfo,
+  type BrowserSessionSnapshot,
+  type BrowserWatchFileResult,
   type OpenToolBrowserResult,
   type WorkflowAssetKind,
   type WorkflowBrowserMode,
@@ -191,7 +201,7 @@ function NodeInspector({
   const [outputDir, setOutputDir] = useState(node.config.outputDir ?? "");
   const [promptPrefix, setPromptPrefix] = useState(node.config.promptPrefix ?? "");
   const [browserMode, setBrowserMode] = useState<WorkflowBrowserMode>(
-    node.config.browserMode ?? (node.config.provider === "google_flow" ? "builtin_session" : "api"),
+    node.config.browserMode ?? (BROWSER_FIRST_PROVIDERS.has(node.config.provider ?? "arena_ai") ? "builtin_session" : "api"),
   );
   const [browserId, setBrowserId] = useState(node.config.browserId ?? "");
   const [browserExePath, setBrowserExePath] = useState(node.config.browserExePath ?? "");
@@ -199,6 +209,12 @@ function NodeInspector({
   const [toolWebUrl, setToolWebUrl] = useState(
     node.config.toolWebUrl ?? DEFAULT_TOOL_WEB_URL[node.config.provider ?? "arena_ai"],
   );
+  const [accountLabel, setAccountLabel] = useState(node.config.accountLabel ?? "");
+  const [capabilityNote, setCapabilityNote] = useState(node.config.capabilityNote ?? "");
+  const [sessionSlot, setSessionSlot] = useState(node.config.sessionSlot ?? "");
+  const [watchDir, setWatchDir] = useState(node.config.watchDir ?? "");
+  const [liveSnapshot, setLiveSnapshot] = useState<BrowserSessionSnapshot | null>(null);
+  const [inspectingBrowser, setInspectingBrowser] = useState(false);
   const [browserEnv, setBrowserEnv] = useState<BrowserEnvironmentInfo | null>(null);
   const [scanningBrowsers, setScanningBrowsers] = useState(false);
   const [openingBrowser, setOpeningBrowser] = useState(false);
@@ -283,11 +299,37 @@ function NodeInspector({
     }
   };
 
-  const pickDirectory = async (target: "local" | "output" = "local") => {
+  const inspectBrowserNow = async () => {
+    setInspectingBrowser(true);
+    try {
+      const snap = await call<BrowserSessionSnapshot>(
+        "workflow.inspectToolBrowser",
+        { graphId: graph.id, nodeId: node.id },
+        { quiet: true },
+      );
+      setLiveSnapshot(snap);
+      pushToast(
+        {
+          tone: snap.isOpen ? "ok" : "info",
+          title: snap.isOpen
+            ? t("Đã đọc trạng thái trang: {title}", { title: snap.pageTitle || snap.url })
+            : t("Cửa sổ trình duyệt thành phần chưa mở — hãy bấm Mở cửa sổ trước"),
+        },
+        3200,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setInspectingBrowser(false);
+    }
+  };
+
+  const pickDirectory = async (target: "local" | "output" | "watch" = "local") => {
     try {
       const res = await call<{ path: string | null }>("workflow.pickDir", {}, { quiet: true });
       if (res.path) {
         if (target === "output") setOutputDir(res.path);
+        else if (target === "watch") setWatchDir(res.path);
         else setLocalPath(res.path);
       }
     } catch (err) {
@@ -353,6 +395,10 @@ function NodeInspector({
         config.browserExePath = browserExePath;
         config.cdpPort = cdpPort;
         config.toolWebUrl = toolWebUrl;
+        config.accountLabel = accountLabel;
+        config.capabilityNote = capabilityNote;
+        config.sessionSlot = sessionSlot;
+        config.watchDir = watchDir;
       }
       await onSave({
         title,
@@ -620,84 +666,100 @@ function NodeInspector({
                 setBaseUrl(DEFAULT_TOOL_BASE_URL[next]);
                 setModel(DEFAULT_TOOL_MODEL[next]);
                 setToolWebUrl(DEFAULT_TOOL_WEB_URL[next]);
-                setToolMode(next === "google_flow" || next === "colab_bridge" ? "video" : next === "ffmpeg_compose" ? "compose" : "image");
-                if (next === "google_flow" && browserMode === "api") setBrowserMode("builtin_session");
+                setToolMode(
+                  next === "google_flow" || next === "colab_bridge" || next === "hedra"
+                    ? "video"
+                    : next === "ffmpeg_compose" || next === "facebook_studio" || next === "youtube_studio"
+                      ? "compose"
+                      : next === "web_browser"
+                        ? "text"
+                        : "image",
+                );
+                if (BROWSER_FIRST_PROVIDERS.has(next) && browserMode === "api") setBrowserMode("builtin_session");
               }}
             >
+              <option value="web_browser">{t("Thành phần trình duyệt web (mọi URL tuỳ chọn)")}</option>
+              <option value="google_flow">{t("Google Flow (Tạo video / hoạt hình)")}</option>
+              <option value="hedra">{t("Hedra (Hoạt hình nhân vật / đối khẩu)")}</option>
+              <option value="facebook_studio">{t("Facebook / Meta Business (Đăng bài)")}</option>
+              <option value="youtube_studio">{t("YouTube Studio (Đăng Shorts / Video)")}</option>
               <option value="arena_ai">{t("Arena AI (Đa mô hình sinh ảnh & văn bản)")}</option>
               <option value="openai_compat">{t("ChatGPT / OpenAI API (Tương thích OpenAI)")}</option>
-              <option value="google_flow">{t("Google Flow (Tạo video / hoạt hình)")}</option>
               <option value="colab_bridge">{t("Google Colab GPU (Cầu nối HTTP tự dựng)")}</option>
               <option value="ffmpeg_compose">{t("FFmpeg cục bộ / Webhook ghép video")}</option>
             </Select>
           </Field>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <Field label={t("Chế độ đầu ra")} htmlFor="wf-tool-mode">
-              <Select id="wf-tool-mode" value={toolMode} onChange={(e) => setToolMode(e.target.value as WorkflowToolMode)}>
-                <option value="image">{t("Sinh ảnh")}</option>
-                <option value="text">{t("Văn bản / Kịch bản")}</option>
-                <option value="video">{t("Hoạt hình / Video")}</option>
-                <option value="compose">{t("Ghép thành phẩm")}</option>
-              </Select>
-            </Field>
-            <Field label={t("Tỷ lệ khung hình")} htmlFor="wf-tool-ar">
-              <Select id="wf-tool-ar" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value as typeof aspectRatio)}>
-                <option value="9:16">9:16</option>
-                <option value="16:9">16:9</option>
-                <option value="1:1">1:1</option>
-                <option value="4:5">4:5</option>
-              </Select>
-            </Field>
-          </div>
+          {(!BROWSER_FIRST_PROVIDERS.has(provider) || browserMode === "api") && (
+            <>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Field label={t("Chế độ đầu ra")} htmlFor="wf-tool-mode">
+                  <Select id="wf-tool-mode" value={toolMode} onChange={(e) => setToolMode(e.target.value as WorkflowToolMode)}>
+                    <option value="image">{t("Sinh ảnh")}</option>
+                    <option value="text">{t("Văn bản / Kịch bản")}</option>
+                    <option value="video">{t("Hoạt hình / Video")}</option>
+                    <option value="compose">{t("Ghép thành phẩm")}</option>
+                  </Select>
+                </Field>
+                <Field label={t("Tỷ lệ khung hình")} htmlFor="wf-tool-ar">
+                  <Select id="wf-tool-ar" value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value as typeof aspectRatio)}>
+                    <option value="9:16">9:16</option>
+                    <option value="16:9">16:9</option>
+                    <option value="1:1">1:1</option>
+                    <option value="4:5">4:5</option>
+                  </Select>
+                </Field>
+              </div>
 
-          <Field label={t("Tên mô hình")} htmlFor="wf-tool-model">
-            <TextInput id="wf-tool-model" value={model} placeholder="gpt-image-1 / flux / wan2.1-i2v" onChange={(e) => setModel(e.target.value)} />
-          </Field>
+              <Field label={t("Tên mô hình")} htmlFor="wf-tool-model">
+                <TextInput id="wf-tool-model" value={model} placeholder="gpt-image-1 / flux / wan2.1-i2v" onChange={(e) => setModel(e.target.value)} />
+              </Field>
 
-          <Field
-            label={provider === "colab_bridge" ? t("URL cầu nối Colab (trycloudflare / ngrok)") : t("Địa chỉ API / Endpoint")}
-            htmlFor="wf-tool-url"
-          >
-            <TextInput id="wf-tool-url" value={baseUrl} placeholder="https://..." onChange={(e) => setBaseUrl(e.target.value)} />
-          </Field>
+              <Field
+                label={provider === "colab_bridge" ? t("URL cầu nối Colab (trycloudflare / ngrok)") : t("Địa chỉ API / Endpoint")}
+                htmlFor="wf-tool-url"
+              >
+                <TextInput id="wf-tool-url" value={baseUrl} placeholder="https://..." onChange={(e) => setBaseUrl(e.target.value)} />
+              </Field>
 
-          <Field
-            label={t("Khoá API / Token xác thực (lưu mã hoá trong Vault)")}
-            htmlFor="wf-tool-secret"
-            hint={node.config.hasSecret ? t("Trạng thái: Đã lưu an toàn trong Vault (để trống nếu giữ nguyên).") : t("Khoá không lưu dạng văn bản thô trong cơ sở dữ liệu.")}
-          >
-            <div className="flex items-center gap-1.5">
-              <TextInput
-                id="wf-tool-secret"
-                type="password"
-                value={secretInput}
-                placeholder={node.config.hasSecret ? "••••••••••••" : "sk-... / Bearer token"}
-                onChange={(e) => setSecretInput(e.target.value)}
-              />
-              <Button size="sm" icon={<KeyRound className="size-3.5" />} disabled={!secretInput.trim() || busy} onClick={() => void saveSecret(secretInput)}>
-                {t("Lưu khoá")}
-              </Button>
-              {node.config.hasSecret && (
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void saveSecret(null)}>
-                  {t("Xoá")}
-                </Button>
-              )}
-            </div>
-          </Field>
+              <Field
+                label={t("Khoá API / Token xác thực (lưu mã hoá trong Vault)")}
+                htmlFor="wf-tool-secret"
+                hint={node.config.hasSecret ? t("Trạng thái: Đã lưu an toàn trong Vault (để trống nếu giữ nguyên).") : t("Khoá không lưu dạng văn bản thô trong cơ sở dữ liệu.")}
+              >
+                <div className="flex items-center gap-1.5">
+                  <TextInput
+                    id="wf-tool-secret"
+                    type="password"
+                    value={secretInput}
+                    placeholder={node.config.hasSecret ? "••••••••••••" : "sk-... / Bearer token"}
+                    onChange={(e) => setSecretInput(e.target.value)}
+                  />
+                  <Button size="sm" icon={<KeyRound className="size-3.5" />} disabled={!secretInput.trim() || busy} onClick={() => void saveSecret(secretInput)}>
+                    {t("Lưu khoá")}
+                  </Button>
+                  {node.config.hasSecret && (
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void saveSecret(null)}>
+                      {t("Xoá")}
+                    </Button>
+                  )}
+                </div>
+              </Field>
 
-          <Field label={t("Thư mục lưu tệp riêng (tuỳ chọn)")} htmlFor="wf-tool-out">
-            <div className="flex items-center gap-2">
-              <TextInput id="wf-tool-out" value={outputDir} placeholder={t("Mặc định lưu trong thư viện workflow-runs")} onChange={(e) => setOutputDir(e.target.value)} />
-              <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => void pickDirectory("output")}>
-                {t("Chọn")}
-              </Button>
-            </div>
-          </Field>
+              <Field label={t("Thư mục lưu tệp riêng (tuỳ chọn)")} htmlFor="wf-tool-out">
+                <div className="flex items-center gap-2">
+                  <TextInput id="wf-tool-out" value={outputDir} placeholder={t("Mặc định lưu trong thư viện workflow-runs")} onChange={(e) => setOutputDir(e.target.value)} />
+                  <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => void pickDirectory("output")}>
+                    {t("Chọn")}
+                  </Button>
+                </div>
+              </Field>
 
-          <Field label={t("Tiền tố lệnh (Prompt Prefix)")} htmlFor="wf-tool-prefix">
-            <TextArea id="wf-tool-prefix" rows={2} value={promptPrefix} onChange={(e) => setPromptPrefix(e.target.value)} />
-          </Field>
+              <Field label={t("Tiền tố lệnh (Prompt Prefix)")} htmlFor="wf-tool-prefix">
+                <TextArea id="wf-tool-prefix" rows={2} value={promptPrefix} onChange={(e) => setPromptPrefix(e.target.value)} />
+              </Field>
+            </>
+          )}
 
           {provider === "colab_bridge" && (
             <div className="rounded-lg border border-line bg-ink/4 p-2.5">
@@ -730,7 +792,7 @@ function NodeInspector({
                   <Field
                     label={t("Trang web công cụ")}
                     htmlFor="wf-tool-weburl"
-                    hint={t("Bạn tự đăng nhập 1 lần để lưu Cookie — tuyệt đối không đưa mật khẩu cho AI.")}
+                    hint={t("Bạn tự đăng nhập 1 lần để lưu Cookie trên máy — tuyệt đối không nhập hay gửi mật khẩu cho AI.")}
                   >
                     <TextInput
                       id="wf-tool-weburl"
@@ -738,6 +800,64 @@ function NodeInspector({
                       placeholder="https://chatgpt.com / https://labs.google/fx/tools/flow"
                       onChange={(e) => setToolWebUrl(e.target.value)}
                     />
+                  </Field>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field
+                      label={t("Nhãn tài khoản / Ô phiên (tuỳ chọn)")}
+                      htmlFor="wf-tool-acct-label"
+                      hint={t("Chỉ là tên gợi nhớ cho Muse (vd: FB-Mỹ-1), không nhập mật khẩu.")}
+                    >
+                      <TextInput
+                        id="wf-tool-acct-label"
+                        value={accountLabel}
+                        placeholder="FB-US-1 / Flow-Main"
+                        onChange={(e) => setAccountLabel(e.target.value)}
+                      />
+                    </Field>
+                    <Field
+                      label={t("Mã phân vùng phiên (tuỳ chọn)")}
+                      htmlFor="wf-tool-slot"
+                      hint={t("Để trống = mỗi nút 1 trình duyệt riêng biệt.")}
+                    >
+                      <TextInput
+                        id="wf-tool-slot"
+                        value={sessionSlot}
+                        placeholder={node.id}
+                        onChange={(e) => setSessionSlot(e.target.value)}
+                      />
+                    </Field>
+                  </div>
+
+                  <Field
+                    label={t("Mô tả công việc của thành phần này (gửi cho Muse)")}
+                    htmlFor="wf-tool-cap"
+                  >
+                    <TextArea
+                      id="wf-tool-cap"
+                      rows={2}
+                      value={capabilityNote}
+                      placeholder={t("VD: Tạo video hoạt hình nhân vật 9:16 hoặc đăng bài FB Reels kênh Mỹ")}
+                      onChange={(e) => setCapabilityNote(e.target.value)}
+                    />
+                  </Field>
+
+                  <Field
+                    label={t("Thư mục tải tệp kết quả (tuỳ chọn)")}
+                    htmlFor="wf-tool-watch"
+                    hint={t("Mặc định quét thư mục Downloads trên máy để lấy nhanh ảnh/MP4 mới tải về.")}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <TextInput
+                        id="wf-tool-watch"
+                        value={watchDir}
+                        placeholder={t("Mặc định: Thư mục Downloads")}
+                        onChange={(e) => setWatchDir(e.target.value)}
+                      />
+                      <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => void pickDirectory("watch")}>
+                        {t("Chọn")}
+                      </Button>
+                    </div>
                   </Field>
 
                   {browserMode === "local_browser_cdp" && (
@@ -846,6 +966,33 @@ function NodeInspector({
                         ? t("Mở bằng trình duyệt của tôi (CDP)")
                         : t("Mở cửa sổ đăng nhập giữ Cookie")}
                     </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<RefreshCw className="size-3.5" />}
+                      disabled={inspectingBrowser}
+                      onClick={() => void inspectBrowserNow()}
+                    >
+                      {t("Đọc trạng thái trang")}
+                    </Button>
+                  </div>
+
+                  {liveSnapshot && (
+                    <div className="rounded-md border border-line/70 bg-surface p-2 text-[11px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-ink">
+                          {liveSnapshot.isOpen ? t("Cửa sổ đang mở") : t("Chưa mở")}
+                        </span>
+                        <span className="truncate font-mono text-[10px] text-ink-3">{liveSnapshot.url}</span>
+                      </div>
+                      {liveSnapshot.pageTitle && (
+                        <div className="mt-0.5 truncate text-ink-2">{liveSnapshot.pageTitle}</div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="rounded-md border border-cyan-500/30 bg-cyan-500/8 px-2.5 py-1.5 text-[11px] text-ink-2">
+                    {t("Mẹo nối dây: Kéo cổng màu tím ở đáy thẻ trình duyệt này thả vào đỉnh thẻ Nhân viên hoặc Nhóm Muse để cầu nối hai chiều hoạt động tự động.")}
                   </div>
                 </>
               )}
@@ -1059,9 +1206,284 @@ function EdgeInspector({
   );
 }
 
+// ---------------------------------------------------------------- Shared Bidirectional Browser Bridge UI (Direct + Group Chat)
+
+export function MountedBrowserBar({
+  graphId,
+  tools,
+  includeContext,
+  onToggleIncludeContext,
+  onInsertFeedback,
+}: {
+  graphId: string;
+  tools: WorkflowNode[];
+  includeContext: boolean;
+  onToggleIncludeContext: (v: boolean) => void;
+  onInsertFeedback: (text: string) => void;
+}) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [selectedToolId, setSelectedToolId] = useState<string>(tools[0]?.id ?? "");
+
+  useEffect(() => {
+    if (!tools.some((x) => x.id === selectedToolId)) {
+      setSelectedToolId(tools[0]?.id ?? "");
+    }
+  }, [tools, selectedToolId]);
+
+  if (tools.length === 0) return null;
+
+  const openComponent = async (node: WorkflowNode) => {
+    setBusyId(node.id);
+    try {
+      await call<OpenToolBrowserResult>(
+        "workflow.openToolBrowser",
+        { graphId, nodeId: node.id },
+        { quiet: true },
+      );
+      pushToast({ tone: "ok", title: t("Đã mở trình duyệt thành phần: {name}", { name: node.title }) }, 2400);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const captureBackToChat = async () => {
+    const target = tools.find((x) => x.id === selectedToolId) ?? tools[0];
+    if (!target) return;
+    setBusyId(`cap:${target.id}`);
+    try {
+      const [snap, files] = await Promise.all([
+        call<BrowserSessionSnapshot>("workflow.inspectToolBrowser", { graphId, nodeId: target.id }, { quiet: true }),
+        call<BrowserWatchFileResult[]>("workflow.listToolWatchFiles", { graphId, nodeId: target.id, limit: 3 }, { quiet: true }).catch(
+          () => [] as BrowserWatchFileResult[],
+        ),
+      ]);
+      const parts = [
+        t("[Kết quả từ trình duyệt thành phần: {title}]", {
+          title: target.config.accountLabel ? `${target.title} (${target.config.accountLabel})` : target.title,
+        }),
+        snap.url ? `URL: ${snap.url}` : "",
+        snap.pageTitle ? t("Tiêu đề trang: {title}", { title: snap.pageTitle }) : "",
+        snap.textExcerpt
+          ? t("Nội dung trang hiện tại:\n{text}", { text: snap.textExcerpt })
+          : snap.isOpen
+            ? ""
+            : t("(Cửa sổ chưa mở — hãy mở và đăng nhập trước)"),
+        files.length > 0
+          ? t("Tệp mới tải về gần đây:\n{files}", { files: files.map((f) => `- ${f.name} (${f.path})`).join("\n") })
+          : "",
+      ].filter(Boolean);
+      onInsertFeedback(parts.join("\n"));
+      pushToast({ tone: "ok", title: t("Đã chụp tóm tắt trang vào ô nhập tin nhắn") }, 2500);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="mb-2 flex flex-col gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/8 px-2.5 py-2 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <span className="inline-flex items-center gap-1 font-semibold text-cyan-800 dark:text-cyan-200">
+          <Globe className="size-3.5" />
+          <span>{t("Thành phần trình duyệt đã nối ({n})", { n: tools.length })}</span>
+        </span>
+        <div className="flex items-center gap-1.5">
+          {tools.length > 1 && (
+            <Select
+              aria-label={t("Chọn thành phần trình duyệt")}
+              value={selectedToolId}
+              onChange={(e) => setSelectedToolId(e.target.value)}
+              className="h-6 w-auto max-w-[140px] py-0 text-[10px]"
+            >
+              {tools.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.title}
+                  {n.config.accountLabel ? ` (${n.config.accountLabel})` : ""}
+                </option>
+              ))}
+            </Select>
+          )}
+          <button
+            type="button"
+            disabled={busyId !== null}
+            onClick={() => void captureBackToChat()}
+            className="inline-flex h-6 items-center gap-1 rounded-md border border-cyan-600/40 bg-surface px-2 text-[10px] font-medium text-cyan-800 hover:bg-cyan-500/15 disabled:opacity-50 dark:text-cyan-200"
+            title={t("Đọc trạng thái trang hiện tại và tệp mới tải về để gửi lại cho Muse")}
+          >
+            <Download className="size-3" />
+            <span>{t("Lấy trang trả về AI")}</span>
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        {tools.map((node) => (
+          <button
+            key={node.id}
+            type="button"
+            disabled={busyId === node.id}
+            onClick={() => void openComponent(node)}
+            className="inline-flex items-center gap-1 rounded-full border border-cyan-600/35 bg-surface px-2 py-0.5 text-[10px] font-medium text-ink hover:border-cyan-600 hover:bg-cyan-500/10"
+            title={t("Nhấp để mở cửa sổ đăng nhập giữ Cookie của thành phần này")}
+          >
+            <Globe className="size-2.5 text-cyan-600" />
+            <span>{node.title}</span>
+            {node.config.accountLabel && <span className="font-mono text-[9px] text-ink-3">· {node.config.accountLabel}</span>}
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center gap-1.5 text-[10px] text-ink-2">
+        <input
+          type="checkbox"
+          checked={includeContext}
+          onChange={(e) => onToggleIncludeContext(e.target.checked)}
+          className="size-3 accent-[var(--color-accent)]"
+        />
+        <span>{t("Tự động đính kèm URL & trạng thái trang đã lọc nhạy cảm (tuyệt đối không gửi mật khẩu / Cookie)")}</span>
+      </label>
+    </div>
+  );
+}
+
+export function BrowserReplyActions({
+  graphId,
+  replyText,
+  tools,
+}: {
+  graphId: string;
+  replyText: string;
+  tools: WorkflowNode[];
+}) {
+  const actions = useMemo(() => extractBrowserActionsFromReply(replyText, tools), [replyText, tools]);
+  const [targetByIdx, setTargetByIdx] = useState<Record<number, string>>({});
+  const [quickNodeId, setQuickNodeId] = useState<string>(tools[0]?.id ?? "");
+  const [runningKey, setRunningKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!tools.some((x) => x.id === quickNodeId)) setQuickNodeId(tools[0]?.id ?? "");
+  }, [tools, quickNodeId]);
+
+  if (tools.length === 0 || !replyText.trim()) return null;
+
+  const runBridge = async (key: string, nodeId: string, act: Pick<BrowserBridgeAction, "action" | "url" | "text">) => {
+    setRunningKey(key);
+    try {
+      const res = await call<BrowserBridgeExecuteResult>(
+        "workflow.executeToolBridge",
+        {
+          graphId,
+          nodeId,
+          action: act.action,
+          ...(act.url ? { url: act.url } : {}),
+          ...(act.text ? { text: act.text } : {}),
+        },
+        { quiet: true },
+      );
+      pushToast(
+        {
+          tone: "ok",
+          title: res.filled
+            ? t("Đã mở trình duyệt thành phần và tự điền nội dung")
+            : res.copiedToClipboard
+              ? t("Đã mở trình duyệt thành phần và chép sẵn nội dung (Ctrl+V)")
+              : t("Đã mở trình duyệt thành phần"),
+          body: res.url,
+        },
+        3600,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    } finally {
+      setRunningKey(null);
+    }
+  };
+
+  return (
+    <div className="mt-2 flex flex-col gap-1.5 border-t border-line/50 pt-1.5">
+      {actions.map((act, idx) => {
+        const chosenId = targetByIdx[idx] ?? act.nodeId ?? tools[0]?.id ?? "";
+        const targetNode = tools.find((x) => x.id === chosenId) ?? tools[0];
+        if (!targetNode) return null;
+        return (
+          <div key={`${idx}-${act.component}`} className="rounded-lg border border-cyan-500/40 bg-cyan-500/8 p-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5 font-semibold text-cyan-800 dark:text-cyan-200">
+                <Globe className="size-3.5 shrink-0" />
+                <span className="truncate">{act.summary || t("Đề xuất thao tác trình duyệt thành phần")}</span>
+              </div>
+              <div className="flex items-center gap-1">
+                {tools.length > 1 && (
+                  <Select
+                    aria-label={t("Chọn thành phần trình duyệt")}
+                    value={chosenId}
+                    onChange={(e) => setTargetByIdx((prev) => ({ ...prev, [idx]: e.target.value }))}
+                    className="h-6 w-auto max-w-[130px] py-0 text-[10px]"
+                  >
+                    {tools.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+                <button
+                  type="button"
+                  disabled={runningKey !== null}
+                  onClick={() => void runBridge(`act-${idx}`, chosenId, act)}
+                  className="inline-flex h-6 items-center gap-1 rounded-md bg-cyan-600 px-2 text-[10px] font-semibold text-white hover:bg-cyan-700 disabled:opacity-50"
+                >
+                  <Play className="size-2.5" />
+                  <span>{t("Xác nhận & chạy")}</span>
+                </button>
+              </div>
+            </div>
+            {act.url && <div className="mt-0.5 truncate font-mono text-[10px] text-ink-3">{act.url}</div>}
+            {act.text && <p className="mt-1 line-clamp-3 whitespace-pre-wrap rounded bg-surface/80 px-2 py-1 text-[10px] text-ink">{act.text}</p>}
+          </div>
+        );
+      })}
+
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
+        {tools.length > 1 && (
+          <Select
+            aria-label={t("Chọn thành phần trình duyệt")}
+            value={quickNodeId}
+            onChange={(e) => setQuickNodeId(e.target.value)}
+            className="h-6 w-auto max-w-[140px] py-0 text-[10px]"
+          >
+            {tools.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.title}
+                {n.config.accountLabel ? ` (${n.config.accountLabel})` : ""}
+              </option>
+            ))}
+          </Select>
+        )}
+        <button
+          type="button"
+          disabled={runningKey !== null || !quickNodeId}
+          onClick={() => void runBridge("quick", quickNodeId, { action: "fill_prompt", text: replyText })}
+          className="inline-flex items-center gap-1 rounded-full border border-cyan-500/45 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-medium text-cyan-800 hover:bg-cyan-500/20 disabled:opacity-50 dark:text-cyan-200"
+          title={t("Mở trình duyệt thành phần và tự điền nội dung phản hồi này vào ô nhập chính")}
+        >
+          <Globe className="size-3" />
+          <span>
+            {tools.length === 1
+              ? t("Đẩy sang {name}", { name: tools[0]!.title })
+              : t("Đẩy sang trình duyệt thành phần")}
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- In-Canvas Direct 1-on-1 Employee Chat Pane
 
 export function EmployeeDirectChatPane({
+  graph,
   employee,
   employees,
   onSelectEmployee,
@@ -1069,6 +1491,7 @@ export function EmployeeDirectChatPane({
   pendingPrompt,
   onExtractToCanvas,
 }: {
+  graph?: WorkflowGraph | null;
   employee: EmployeeView | null;
   employees: EmployeeView[];
   onSelectEmployee: (empId: string) => void;
@@ -1082,8 +1505,14 @@ export function EmployeeDirectChatPane({
   const [newMode, setNewMode] = useState(false);
   const [text, setText] = useState("");
   const [autonomous, setAutonomous] = useState(false);
+  const [includeBrowserCtx, setIncludeBrowserCtx] = useState(true);
   const [busy, setBusy] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const mountedTools = useMemo(
+    () => (graph && employee ? getMountedBrowserTools(graph, { employeeId: employee.id }) : []),
+    [graph, employee],
+  );
 
   useEffect(() => {
     setSelectedCode(null);
@@ -1112,7 +1541,22 @@ export function EmployeeDirectChatPane({
     if (!employee || !text.trim() || busy) return;
     setBusy(true);
     try {
-      const msg = text.trim();
+      let msg = text.trim();
+      if (includeBrowserCtx && graph && mountedTools.length > 0) {
+        const snapshots = new Map<string, BrowserSessionSnapshot>();
+        await Promise.all(
+          mountedTools.map(async (node) => {
+            const snap = await call<BrowserSessionSnapshot>(
+              "workflow.inspectToolBrowser",
+              { graphId: graph.id, nodeId: node.id },
+              { quiet: true },
+            ).catch(() => null);
+            if (snap) snapshots.set(node.id, snap);
+          }),
+        );
+        const ctx = buildMountedBrowserContextPrompt(mountedTools, snapshots);
+        if (ctx) msg = `${ctx}\n\n${msg}`;
+      }
       if (activeCode && detail?.task && (detail.task.state === "done" || detail.task.state === "failed" || detail.task.state === "cancelled")) {
         await call("task.reply", { code: activeCode, message: msg }, { quiet: true });
       } else if (activeCode && detail?.task) {
@@ -1270,6 +1714,9 @@ export function EmployeeDirectChatPane({
                       <span>{employee.name}</span>
                     </div>
                     <AnswerBody text={turn.answer.text} clamp={false} />
+                    {graph && mountedTools.length > 0 && turn.answer.text.trim().length > 0 && (
+                      <BrowserReplyActions graphId={graph.id} replyText={turn.answer.text} tools={mountedTools} />
+                    )}
                     {onExtractToCanvas && turn.answer.text.trim().length > 0 && (
                       <div className="mt-2 flex items-center justify-end border-t border-line/50 pt-1.5">
                         <button
@@ -1319,6 +1766,15 @@ export function EmployeeDirectChatPane({
 
       {/* Composer */}
       <div className="border-t border-line bg-surface/75 p-3">
+        {graph && mountedTools.length > 0 && (
+          <MountedBrowserBar
+            graphId={graph.id}
+            tools={mountedTools}
+            includeContext={includeBrowserCtx}
+            onToggleIncludeContext={setIncludeBrowserCtx}
+            onInsertFeedback={(snippet) => setText((cur) => (cur.trim() ? `${cur.trim()}\n\n${snippet}` : snippet))}
+          />
+        )}
         {!activeCode && (
           <label className="mb-2 flex items-center gap-2 text-[11px] text-ink-2">
             <input type="checkbox" checked={autonomous} onChange={(e) => setAutonomous(e.target.checked)} className="size-3.5 accent-[var(--color-accent)]" />

@@ -1,5 +1,7 @@
 import {
   DEFAULT_WORKFLOW_GRAPH_ID,
+  isBrowserComponentNode,
+  resolveBrowserSlotId,
   type WorkflowEdgeKind,
   type WorkflowIdeaColor,
   type WorkflowIdeaStage,
@@ -229,8 +231,12 @@ export class WorkflowIpc {
               ? "local_browser_cdp"
               : "builtin_session";
         return b.openToolBrowser({
-          slotId: node?.id ?? "manual_tool",
-          title: node?.title ?? "Trình duyệt công cụ AI",
+          slotId: node ? resolveBrowserSlotId(node) : "manual_tool",
+          title: node
+            ? node.config.accountLabel
+              ? `${node.title} (${node.config.accountLabel})`
+              : node.title
+            : "Trình duyệt công cụ AI",
           url,
           mode,
           browserId: typeof a.browserId === "string" ? a.browserId : node?.config.browserId,
@@ -238,6 +244,44 @@ export class WorkflowIpc {
           cdpPort: typeof a.cdpPort === "number" ? a.cdpPort : node?.config.cdpPort,
           promptToCopy: typeof a.promptToCopy === "string" ? a.promptToCopy : undefined,
         });
+      }
+      case "workflow.inspectToolBrowser": {
+        const b = this.mustBrowsers();
+        const graph = w.getGraph(graphId);
+        const node = graph.nodes.find((n) => n.id === String(a.nodeId));
+        if (!node || node.kind !== "tool") {
+          throw new CommandError("Không tìm thấy thành phần trình duyệt này trên sơ đồ", "not_found");
+        }
+        return b.inspectToolSession(node);
+      }
+      case "workflow.inspectGraphBrowsers": {
+        const b = this.mustBrowsers();
+        const graph = w.getGraph(graphId);
+        const browserNodes = graph.nodes.filter((n) => isBrowserComponentNode(n));
+        return Promise.all(browserNodes.map((n) => b.inspectToolSession(n)));
+      }
+      case "workflow.executeToolBridge": {
+        const b = this.mustBrowsers();
+        const graph = w.getGraph(graphId);
+        const node = graph.nodes.find((n) => n.id === String(a.nodeId));
+        if (!node || node.kind !== "tool") {
+          throw new CommandError("Không tìm thấy thành phần trình duyệt này trên sơ đồ", "not_found");
+        }
+        const action = a.action === "open" || a.action === "inspect" ? a.action : "fill_prompt";
+        return b.executeToolBridgeAction(node, {
+          action,
+          url: typeof a.url === "string" ? a.url : undefined,
+          text: typeof a.text === "string" ? a.text : undefined,
+        });
+      }
+      case "workflow.listToolWatchFiles": {
+        const b = this.mustBrowsers();
+        const graph = w.getGraph(graphId);
+        const node = graph.nodes.find((n) => n.id === String(a.nodeId));
+        if (!node || node.kind !== "tool") {
+          throw new CommandError("Không tìm thấy thành phần trình duyệt này trên sơ đồ", "not_found");
+        }
+        return b.listRecentWatchFiles(node, typeof a.limit === "number" ? a.limit : 8);
       }
       case "workflow.pickBrowserExe":
         return { path: this.sh.pickExecutable ? await this.sh.pickExecutable() : null };

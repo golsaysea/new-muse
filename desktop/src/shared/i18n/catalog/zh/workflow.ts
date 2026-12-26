@@ -713,6 +713,98 @@ const workflow: Catalog = {
   "Khung 8 nhóm video ngắn Cơ Đốc (Mỹ / Canada / Úc / NZ)": "美加澳新基督教短视频 8 组团队框架",
   "Dây chuyền xưởng phim AI + Cổng duyệt sửa lỗi": "全流程影视产线 + 成片审核返修闸门",
   "Bảng trống (chỉ có 1 cổng đầu vào)": "空白画布（仅含 1 个需求入口节点）",
+
+  // v1.0.10 — 导图原生「浏览器组件节点 + Muse 双向桥接」
+  "Thành phần trình duyệt web": "通用网页浏览器组件",
+  "Hedra (Hoạt hình nhân vật)": "Hedra（人物口型动画）",
+  "Facebook / Meta Đăng bài": "Facebook / Meta 发帖后台",
+  "YouTube Studio": "YouTube Studio",
+  "Thêm thành phần trình duyệt có sẵn phiên đăng nhập riêng để nối vào nhân viên Muse":
+    "新建自带独立持久登录窗口的浏览器组件节点，连线挂载给 Muse 员工协同操作",
+  "+ Trình duyệt web": "+ 浏览器组件",
+  "Cổng gắn Skill / Tài liệu / Trình duyệt vào nhóm hoặc nhân viên":
+    "团队 Skill / 文档 / 浏览器组件挂载口",
+  "Kéo cổng dưới để gắn thành phần trình duyệt này cho nhân viên hoặc nhóm Muse":
+    "拖动底部紫色端口连到 Muse 员工或群组顶部，开启双向桥接",
+  "Cửa sổ trình duyệt đang mở": "组件浏览器窗口已打开",
+  "Kéo cổng dưới để gắn cho nhân viên Muse": "拖动底部端口挂载到 Muse 员工或群组",
+  "Cửa sổ đang mở": "已打开",
+  "Mở cửa sổ trình duyệt đã lưu phiên đăng nhập của thành phần này":
+    "打开该组件独立的持久化登录浏览器窗口",
+  "Mở web": "打开网页",
+  "Thành phần trình duyệt (giữ phiên đăng nhập)": "浏览器组件（自带独立登录窗口）",
+  "Trình duyệt web tuỳ chọn (mọi URL)": "通用网页组件（自定义任意网址）",
+  "Google Flow (Cửa sổ đăng nhập)": "Google Flow（独立登录窗口）",
+  "Mở cửa sổ trình duyệt thành phần": "打开组件浏览器窗口",
+  "Đọc tóm tắt trang hiện tại (đã lọc nhạy cảm)": "采集当前页面摘要（已脱敏过滤）",
+  "Đã đọc trạng thái trang: {title}": "已采集页面状态：{title}",
+  "Cửa sổ trình duyệt thành phần chưa mở — hãy bấm Mở cửa sổ trước":
+    "该组件浏览器窗口尚未打开 — 请先点击打开窗口",
+  "Thành phần trình duyệt web (mọi URL tuỳ chọn)": "通用网页浏览器组件（填任意网址）",
+  "Hedra (Hoạt hình nhân vật / đối khẩu)": "Hedra（人物口型动画生成）",
+  "Facebook / Meta Business (Đăng bài)": "Facebook / Meta Business 发帖后台",
+  "YouTube Studio (Đăng Shorts / Video)": "YouTube Studio（发布 Shorts / 视频）",
+  "Bạn tự đăng nhập 1 lần để lưu Cookie trên máy — tuyệt đối không nhập hay gửi mật khẩu cho AI.":
+    "由你在本机窗口手动登录一次保留 Cookie — 绝不存储或向 AI 发送账号密码。",
+  "Nhãn tài khoản / Ô phiên (tuỳ chọn)": "账号槽位备注（可选）",
+  "Chỉ là tên gợi nhớ cho Muse (vd: FB-Mỹ-1), không nhập mật khẩu.":
+    "仅用于区分槽位并告知 Muse 的脱敏代号（如 FB-美区1号），切勿填密码。",
+  "Mã phân vùng phiên (tuỳ chọn)": "独立会话槽位 ID（可选）",
+  "Để trống = mỗi nút 1 trình duyệt riêng biệt.": "留空 = 每个组件节点独占一套互不串号的浏览器会话。",
+  "Mô tả công việc của thành phần này (gửi cho Muse)": "组件用途与协作说明（传给关联 Muse）",
+  "VD: Tạo video hoạt hình nhân vật 9:16 hoặc đăng bài FB Reels kênh Mỹ":
+    "例如：用于生成 9:16 基督教人物口型动画，或发布美区 FB Reels",
+  "Thư mục tải tệp kết quả (tuỳ chọn)": "成片 / 下载监听目录（可选）",
+  "Mặc định quét thư mục Downloads trên máy để lấy nhanh ảnh/MP4 mới tải về.":
+    "默认扫描本机 Downloads 下载目录，一键获取网页刚导出的图片/MP4 回传给 AI。",
+  "Mặc định: Thư mục Downloads": "默认：本机 Downloads 目录",
+  "Đọc trạng thái trang": "采集页面状态",
+  "Chưa mở": "未打开",
+  "Mẹo nối dây: Kéo cổng màu tím ở đáy thẻ trình duyệt này thả vào đỉnh thẻ Nhân viên hoặc Nhóm Muse để cầu nối hai chiều hoạt động tự động.":
+    "连线提示：拖动此组件底部的紫色端口，连到任意 Muse 员工或群组顶部端口，即可开启双向桥接。",
+  "Đã mở trình duyệt thành phần: {name}": "已打开组件浏览器：{name}",
+  "Đã chụp tóm tắt trang vào ô nhập tin nhắn": "已将脱敏后的页面摘要填入对话框",
+  "Thành phần trình duyệt đã nối ({n})": "已挂载浏览器组件 ({n})",
+  "Chọn thành phần trình duyệt": "选择目标浏览器组件",
+  "Đọc trạng thái trang hiện tại và tệp mới tải về để gửi lại cho Muse":
+    "读取当前网页脱敏摘要与最新下载文件，一键回传给 Muse 继续下一步",
+  "Lấy trang trả về AI": "抓页面回传 AI",
+  "Nhấp để mở cửa sổ đăng nhập giữ Cookie của thành phần này":
+    "点击打开该组件的独立持久登录窗口",
+  "Tự động đính kèm URL & trạng thái trang đã lọc nhạy cảm (tuyệt đối không gửi mật khẩu / Cookie)":
+    "自动附带关联组件网址与页面摘要（严格脱敏，绝不发送密码或 Cookie）",
+  "Đã mở trình duyệt thành phần và tự điền nội dung": "已打开组件浏览器并自动填入主输入框",
+  "Đã mở trình duyệt thành phần và chép sẵn nội dung (Ctrl+V)":
+    "已打开组件浏览器并复制内容到剪贴板（Ctrl+V 粘贴）",
+  "Đã mở trình duyệt thành phần": "已打开组件浏览器",
+  "Đề xuất thao tác trình duyệt thành phần": "Muse 建议操作组件浏览器",
+  "Xác nhận & chạy": "确认并执行",
+  "Mở trình duyệt thành phần và tự điền nội dung phản hồi này vào ô nhập chính":
+    "唤起已连接的组件浏览器，并将这条回复内容自动填入页面主输入框",
+  "Đẩy sang {name}": "发到 {name}",
+  "Đẩy sang trình duyệt thành phần": "发到组件浏览器",
+  "Không tìm thấy thành phần trình duyệt này trên sơ đồ": "当前画布找不到该浏览器组件节点",
+  "Đã đọc tóm tắt trang hiện tại (đã lọc bỏ thông tin nhạy cảm).":
+    "已采集当前页面摘要（已自动过滤敏感凭据）。",
+  "Cửa sổ trình duyệt thành phần chưa mở.": "组件浏览器窗口尚未打开。",
+  "Đã mở cửa sổ thành phần và tự điền nội dung vào ô nhập chính (vui lòng kiểm tra trước khi bấm gửi/đăng).":
+    "已打开组件浏览器并自动填入主输入框（请人工确认后再点生成或发布）。",
+  "Đã mở trình duyệt thành phần và chép sẵn nội dung vào khay nhớ tạm (Ctrl+V để dán).":
+    "已打开组件浏览器并已复制内容到剪贴板（按 Ctrl+V 即可粘贴）。",
+  "Đã mở trang web của thành phần trình duyệt.": "已打开组件浏览器对应网址。",
+  "và đã tự điền lệnh vào ô nhập chính": "并已自动将指令填入主输入框",
+  "và chép sẵn lệnh vào khay nhớ tạm": "并已将指令复制到剪贴板",
+  "Đã mở {url} qua {label} {fillNote} — hoàn tất thao tác trên web rồi đính kèm tệp kết quả tại bảng Duyệt để đi tiếp.":
+    "已通过 {label} 打开 {url} {fillNote} — 在网页完成操作后，到审核面板上传结果文件即可推进下一步。",
+  "Hãy mở {safeWeb} trên trình duyệt thành phần, chạy yêu cầu rồi đính kèm tệp kết quả tại bảng Duyệt để đi tiếp.":
+    "请在组件浏览器中打开 {safeWeb} 完成操作，然后在审核面板上传结果文件即可继续流转。",
+  "Chưa cấu hình URL trang web cho thành phần trình duyệt này — hãy nhập URL https:// trong bảng Thuộc tính.":
+    "该浏览器组件尚未配置网址 — 请在右侧属性面板填入 https:// 网址。",
+  "[Kết quả từ trình duyệt thành phần: {title}]": "[来自组件浏览器的页面反馈：{title}]",
+  "Tiêu đề trang: {title}": "页面标题：{title}",
+  "Nội dung trang hiện tại:\n{text}": "当前页面摘要：\n{text}",
+  "(Cửa sổ chưa mở — hãy mở và đăng nhập trước)": "（组件窗口尚未打开 — 请先点击打开并登录）",
+  "Tệp mới tải về gần đây:\n{files}": "最近下载 / 导出的本地文件：\n{files}",
 };
 
 export default workflow;

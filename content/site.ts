@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.10",
+    date: "2026-12-26",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add Native Mind-Map Browser Component Nodes (Custom Web Browser for any URL, Google Flow, Hedra, Facebook/Meta Business, YouTube Studio) with isolated per-slot persistent login sessions, bottom-to-top mounting onto Muse Employees & Groups, and a two-way local browser bridge: automatically shares desensitized URLs and visible page summaries with Muse (zero passwords/cookies ever leave your PC), renders approval cards for Muse-proposed browser actions with safe non-password prompt auto-fill, and lets users capture live page state & recent downloads right back into chat.",
+        vi: "Bổ sung nút Thành phần trình duyệt web gốc trên Sơ đồ tư duy (mọi URL tuỳ chọn, Google Flow, Hedra, Facebook/Meta Business, YouTube Studio) có phân vùng đăng nhập giữ Cookie riêng biệt, cổng gắn trực tiếp vào Nhân viên/Nhóm Muse và cầu nối hai chiều an toàn: tự động chia sẻ URL & tóm tắt trang đã lọc nhạy cảm cho Muse (tuyệt đối không gửi mật khẩu/Cookie), hiển thị thẻ xác nhận thao tác tự điền nội dung an toàn và lấy nhanh trạng thái trang + tệp tải về trả lại cuộc trò chuyện.",
+        zh: "新增导图原生「浏览器组件节点 + Muse 双向桥接」：支持任意网址通用网页组件及 Google Flow / Hedra / Facebook 发帖后台 / YouTube Studio 预设，支持多账号独立持久化登录槽位（凭据与 Cookie 永不出本机）；组件节点可通过底部挂载口直接连到 Muse 员工或群组，自动向 Muse 同步脱敏后的网址与当前页面摘要（绝不传密码/Cookie），并在单人/群组对话中提供人工确认执行卡（一键唤起组件浏览器并安全填入主输入框）以及一键采集页面状态与最新下载成片回传给 AI。",
+        ja: "マインドマップ上にブラウザコンポーネントノード（任意URL・Google Flow・Hedra・Facebook・YouTube Studio）とMuse従業員との双方向ローカルブリッジを追加しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.9",
     date: "2026-12-26",
     bytes: null,

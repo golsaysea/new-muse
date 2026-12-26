@@ -441,6 +441,25 @@ export const COMMANDS = {
     cdpPort: z.number().int().min(1024).max(65535).optional(),
     promptToCopy: z.string().max(40_000).optional(),
   }),
+  "workflow.inspectToolBrowser": z.object({
+    graphId: id.optional(),
+    nodeId: id,
+  }),
+  "workflow.inspectGraphBrowsers": z.object({
+    graphId: id.optional(),
+  }),
+  "workflow.executeToolBridge": z.object({
+    graphId: id.optional(),
+    nodeId: id,
+    action: z.enum(["open", "fill_prompt", "inspect"]),
+    url: z.string().max(500).optional(),
+    text: z.string().max(20_000).optional(),
+  }),
+  "workflow.listToolWatchFiles": z.object({
+    graphId: id.optional(),
+    nodeId: id,
+    limit: z.number().int().min(1).max(24).optional(),
+  }),
   "workflow.pickBrowserExe": z.object({}),
   "__test.freeze": z.object({ ms: z.number().int().min(1).max(30000) }),
   /**

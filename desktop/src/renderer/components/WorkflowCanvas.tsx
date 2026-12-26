@@ -47,12 +47,16 @@ import {
   canConnectPorts,
   clampZoom,
   DEFAULT_NODE_SIZE,
+  DEFAULT_TOOL_WEB_URL,
   hiddenByCollapse,
+  isBrowserComponentNode,
   normalizeSelectionRect,
   portAnchor,
   rectIntersects,
+  sanitizeUrlForAiContext,
   snapCoord,
   workflowEdgePath,
+  type BrowserSessionSnapshot,
   type WorkflowAssetKind,
   type WorkflowEdge,
   type WorkflowGraph,
@@ -118,6 +122,10 @@ const TOOL_PROVIDER_LABEL: Record<WorkflowToolProvider, string> = {
   google_flow: "Google Flow Video",
   colab_bridge: "Google Colab GPU",
   ffmpeg_compose: "Ghép video FFmpeg",
+  web_browser: "Thành phần trình duyệt web",
+  hedra: "Hedra (Hoạt hình nhân vật)",
+  facebook_studio: "Facebook / Meta Đăng bài",
+  youtube_studio: "YouTube Studio",
 };
 
 const IDEA_COLOR_STYLE: Record<WorkflowIdeaColor, { border: string; bg: string; iconBg: string; badge: string }> = {
@@ -189,10 +197,13 @@ export interface WorkflowCanvasProps {
   onSendIdeaToGroupChat?: (nodeId: string) => void;
   onApplyPreset: (preset: WorkflowPreset) => void;
   onSyncAsset?: (nodeId: string) => void;
+  onOpenToolBrowser?: (node: WorkflowNode) => void;
+  onInspectToolBrowser?: (node: WorkflowNode) => void;
   onStartRunFromNode?: (nodeId: string | null) => void;
   onOpenRunsPanel?: () => void;
   pendingApprovalCount?: number;
   nodeRunStatus?: ReadonlyMap<string, WorkflowStepState>;
+  browserSnapshots?: ReadonlyMap<string, BrowserSessionSnapshot>;
 }
 
 export function WorkflowCanvas({
@@ -235,10 +246,13 @@ export function WorkflowCanvas({
   onSendIdeaToGroupChat,
   onApplyPreset,
   onSyncAsset,
+  onOpenToolBrowser,
+  onInspectToolBrowser,
   onStartRunFromNode,
   onOpenRunsPanel,
   pendingApprovalCount = 0,
   nodeRunStatus,
+  browserSnapshots,
 }: WorkflowCanvasProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(() => clampZoom(graph.viewport.zoom || 0.9));
@@ -684,6 +698,23 @@ export function WorkflowCanvas({
           <Button
             size="sm"
             variant="ghost"
+            className="h-7 px-2 text-xs text-cyan-700 hover:bg-cyan-500/15 dark:text-cyan-300"
+            icon={<Globe className="size-3.5" />}
+            onClick={() =>
+              onCreateNode({
+                kind: "tool",
+                title: t("Thành phần trình duyệt web"),
+                ...centerNewPos(),
+                config: { provider: "web_browser", browserMode: "builtin_session", toolMode: "text", toolWebUrl: "https://" },
+              })
+            }
+            title={t("Thêm thành phần trình duyệt có sẵn phiên đăng nhập riêng để nối vào nhân viên Muse")}
+          >
+            {t("+ Trình duyệt web")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             className="h-7 px-2 text-xs"
             icon={<Cpu className="size-3.5" />}
             onClick={() => onCreateNode({ kind: "tool", title: t("Phụ kiện Arena AI / GPT"), ...centerNewPos(), config: { provider: "arena_ai", toolMode: "image" } })}
@@ -982,8 +1013,10 @@ export function WorkflowCanvas({
                         : port === "out"
                           ? t("Cổng đầu ra (kéo từ đây để nối sang nút khác)")
                           : port === "asset"
-                            ? t("Cổng gắn Skill / Tài liệu nhóm")
-                            : t("Kéo để gắn tài sản vào nhóm hoặc nhân viên")
+                            ? t("Cổng gắn Skill / Tài liệu / Trình duyệt vào nhóm hoặc nhân viên")
+                            : node.kind === "tool"
+                              ? t("Kéo cổng dưới để gắn thành phần trình duyệt này cho nhân viên hoặc nhóm Muse")
+                              : t("Kéo để gắn tài sản vào nhóm hoặc nhân viên")
                     }
                     onMouseDown={(ev) => startPortDrag(ev, node, port)}
                     onMouseEnter={() => {
@@ -1365,6 +1398,16 @@ export function WorkflowCanvas({
               if (node.kind === "tool") {
                 const prov = (node.config.provider ?? "arena_ai") as WorkflowToolProvider;
                 const runSt = nodeRunStatus?.get(node.id);
+                const isBrowserComp = isBrowserComponentNode(node);
+                const snap = browserSnapshots?.get(node.id);
+                const displayUrl = sanitizeUrlForAiContext(snap?.url || node.config.toolWebUrl || DEFAULT_TOOL_WEB_URL[prov] || "");
+                const hostLabel = (() => {
+                  try {
+                    return displayUrl ? new URL(displayUrl).host : "";
+                  } catch {
+                    return "";
+                  }
+                })();
                 return (
                   <div
                     key={node.id}
@@ -1383,13 +1426,26 @@ export function WorkflowCanvas({
                   >
                     {renderPort("in")}
                     {renderPort("out")}
+                    {renderPort("asset_out")}
                     <div className="flex items-center gap-2">
                       <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-700 dark:text-cyan-300">
-                        <Cpu className="size-4" />
+                        {isBrowserComp ? <Globe className="size-4" /> : <Cpu className="size-4" />}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-bold text-ink">{node.title}</div>
-                        <div className="text-[10px] font-medium text-cyan-700 dark:text-cyan-300">{t(TOOL_PROVIDER_LABEL[prov])}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-xs font-bold text-ink">{node.title}</span>
+                          {snap?.isOpen && (
+                            <span
+                              className="size-2 shrink-0 rounded-full bg-emerald-500"
+                              title={t("Cửa sổ trình duyệt đang mở")}
+                            />
+                          )}
+                        </div>
+                        <div className="truncate text-[10px] font-medium text-cyan-700 dark:text-cyan-300">
+                          {node.config.accountLabel
+                            ? `${t(TOOL_PROVIDER_LABEL[prov])} · ${node.config.accountLabel}`
+                            : t(TOOL_PROVIDER_LABEL[prov])}
+                        </div>
                       </div>
                       {runSt && (
                         <span
@@ -1407,32 +1463,52 @@ export function WorkflowCanvas({
                       )}
                     </div>
                     <p className="mt-1 truncate text-[10px] text-ink-2">
-                      {node.config.model || node.config.baseUrl || node.config.note || t("Nhấp đúp để gắn khoá API / cầu nối")}
+                      {isBrowserComp
+                        ? hostLabel || node.config.capabilityNote || node.config.note || t("Kéo cổng dưới để gắn cho nhân viên Muse")
+                        : node.config.model || node.config.baseUrl || node.config.note || t("Nhấp đúp để gắn khoá API / cầu nối")}
                     </p>
                     <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-line/60 pt-1">
                       <span className="inline-flex items-center gap-1 text-[10px] text-ink-3">
-                        <KeyRound className="size-2.5" />
+                        {isBrowserComp ? <Globe className="size-2.5" /> : <KeyRound className="size-2.5" />}
                         <span>
                           {node.config.browserMode === "local_browser_cdp"
                             ? `CDP :${node.config.cdpPort ?? 9222}`
-                            : node.config.browserMode === "builtin_session"
-                              ? t("Giữ Cookie")
+                            : node.config.browserMode === "builtin_session" || isBrowserComp
+                              ? snap?.isOpen
+                                ? t("Cửa sổ đang mở")
+                                : t("Giữ Cookie")
                               : node.config.hasSecret
                                 ? t("Đã lưu khoá")
                                 : node.config.aspectRatio || "9:16"}
                         </span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={(ev) => {
-                          ev.stopPropagation();
-                          onInspectNode(node.id);
-                        }}
-                        className="inline-flex h-5 items-center gap-1 rounded bg-cyan-500/15 px-1.5 text-[10px] font-medium text-cyan-700 hover:bg-cyan-500/25 dark:text-cyan-300"
-                      >
-                        <Settings2 className="size-2.5" />
-                        <span>{t("Cấu hình")}</span>
-                      </button>
+                      <div className="flex items-center gap-1">
+                        {isBrowserComp && onOpenToolBrowser && (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onOpenToolBrowser(node);
+                            }}
+                            className="inline-flex h-5 items-center gap-1 rounded bg-emerald-500/15 px-1.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
+                            title={t("Mở cửa sổ trình duyệt đã lưu phiên đăng nhập của thành phần này")}
+                          >
+                            <Globe className="size-2.5" />
+                            <span>{t("Mở web")}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onInspectNode(node.id);
+                          }}
+                          className="inline-flex h-5 items-center gap-1 rounded bg-cyan-500/15 px-1.5 text-[10px] font-medium text-cyan-700 hover:bg-cyan-500/25 dark:text-cyan-300"
+                        >
+                          <Settings2 className="size-2.5" />
+                          <span>{t("Cấu hình")}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1628,6 +1704,78 @@ export function WorkflowCanvas({
                 label={t("Nút phân nhánh điều kiện")}
                 onClick={() => {
                   onCreateNode({ kind: "router", x: ctxMenu.canvasX, y: ctxMenu.canvasY });
+                  setCtxMenu(null);
+                }}
+              />
+              <div className="my-1 border-t border-line/70" />
+              <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Thành phần trình duyệt (giữ phiên đăng nhập)")}</div>
+              <MenuBtn
+                icon={<Globe className="size-3.5 text-cyan-600" />}
+                label={t("Trình duyệt web tuỳ chọn (mọi URL)")}
+                onClick={() => {
+                  onCreateNode({
+                    kind: "tool",
+                    title: t("Thành phần trình duyệt web"),
+                    x: ctxMenu.canvasX,
+                    y: ctxMenu.canvasY,
+                    config: { provider: "web_browser", browserMode: "builtin_session", toolMode: "text", toolWebUrl: "https://" },
+                  });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<Film className="size-3.5 text-cyan-600" />}
+                label={t("Google Flow (Cửa sổ đăng nhập)")}
+                onClick={() => {
+                  onCreateNode({
+                    kind: "tool",
+                    title: "Google Flow",
+                    x: ctxMenu.canvasX,
+                    y: ctxMenu.canvasY,
+                    config: { provider: "google_flow", browserMode: "builtin_session", toolMode: "video", toolWebUrl: DEFAULT_TOOL_WEB_URL.google_flow },
+                  });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<Film className="size-3.5 text-cyan-600" />}
+                label={t("Hedra (Hoạt hình nhân vật)")}
+                onClick={() => {
+                  onCreateNode({
+                    kind: "tool",
+                    title: "Hedra",
+                    x: ctxMenu.canvasX,
+                    y: ctxMenu.canvasY,
+                    config: { provider: "hedra", browserMode: "builtin_session", toolMode: "video", toolWebUrl: DEFAULT_TOOL_WEB_URL.hedra },
+                  });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<Globe className="size-3.5 text-cyan-600" />}
+                label={t("Facebook / Meta Đăng bài")}
+                onClick={() => {
+                  onCreateNode({
+                    kind: "tool",
+                    title: "Facebook Studio",
+                    x: ctxMenu.canvasX,
+                    y: ctxMenu.canvasY,
+                    config: { provider: "facebook_studio", browserMode: "builtin_session", toolMode: "compose", toolWebUrl: DEFAULT_TOOL_WEB_URL.facebook_studio },
+                  });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<Globe className="size-3.5 text-cyan-600" />}
+                label={t("YouTube Studio")}
+                onClick={() => {
+                  onCreateNode({
+                    kind: "tool",
+                    title: "YouTube Studio",
+                    x: ctxMenu.canvasX,
+                    y: ctxMenu.canvasY,
+                    config: { provider: "youtube_studio", browserMode: "builtin_session", toolMode: "compose", toolWebUrl: DEFAULT_TOOL_WEB_URL.youtube_studio },
+                  });
                   setCtxMenu(null);
                 }}
               />
@@ -1940,6 +2088,32 @@ export function WorkflowCanvas({
                         label={t("Gửi nhánh này cho nhóm AI thảo luận")}
                         onClick={() => {
                           onSendIdeaToGroupChat(node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    <div className="my-1 border-t border-line/70" />
+                  </>
+                )}
+
+                {node.kind === "tool" && isBrowserComponentNode(node) && (
+                  <>
+                    {onOpenToolBrowser && (
+                      <MenuBtn
+                        icon={<Globe className="size-3.5 text-emerald-600" />}
+                        label={t("Mở cửa sổ trình duyệt thành phần")}
+                        onClick={() => {
+                          onOpenToolBrowser(node);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    {onInspectToolBrowser && (
+                      <MenuBtn
+                        icon={<FileText className="size-3.5 text-cyan-600" />}
+                        label={t("Đọc tóm tắt trang hiện tại (đã lọc nhạy cảm)")}
+                        onClick={() => {
+                          onInspectToolBrowser(node);
                           setCtxMenu(null);
                         }}
                       />

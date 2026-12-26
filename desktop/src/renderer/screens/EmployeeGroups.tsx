@@ -22,10 +22,15 @@ import type { StatusTone } from "@shared/accountMachine";
 import { formatNumber } from "@shared/format";
 import { t } from "@shared/i18n";
 import {
+  buildMountedBrowserContextPrompt,
   collectBranchContext,
   DEFAULT_WORKFLOW_GRAPH_ID,
   extractIdeasFromReply,
+  getMountedBrowserTools,
+  type BrowserSessionSnapshot,
+  type OpenToolBrowserResult,
   type WorkflowAssetSyncResult,
+  type WorkflowGraph,
   type WorkflowNode,
   type WorkflowNodeKind,
   type WorkflowPoint,
@@ -37,7 +42,13 @@ import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBi
 import { GroupMindMap } from "../components/GroupMindMap";
 import { WorkflowCanvas } from "../components/WorkflowCanvas";
 import { WorkflowLibraryPane } from "../components/WorkflowLibraryPane";
-import { EmployeeDirectChatPane, PackNodesToGroupDialog, WorkflowInspectorPane } from "../components/WorkflowPanels";
+import {
+  BrowserReplyActions,
+  EmployeeDirectChatPane,
+  MountedBrowserBar,
+  PackNodesToGroupDialog,
+  WorkflowInspectorPane,
+} from "../components/WorkflowPanels";
 import { WorkflowRunPanel } from "../components/WorkflowRunPanel";
 import { Confirm, Dialog } from "../components/Overlay";
 import { Button, Empty, Field, IconButton, Pill, Segmented, Spinner, Stepper, TextInput } from "../components/ui";
@@ -257,6 +268,70 @@ export function EmployeeGroups({
 
   const wfGraphId = wfProjects.activeGraphId || workflowGraph?.id || DEFAULT_WORKFLOW_GRAPH_ID;
   const wfRuns = useWorkflowRuns(wfGraphId);
+  const [browserSnapshots, setBrowserSnapshots] = useState<Map<string, BrowserSessionSnapshot>>(() => new Map());
+  const refreshBrowserSnapshots = async () => {
+    try {
+      const snaps = await call<BrowserSessionSnapshot[]>("workflow.inspectGraphBrowsers", { graphId: wfGraphId }, { quiet: true });
+      setBrowserSnapshots(new Map(snaps.map((s) => [s.nodeId, s])));
+    } catch {
+      /* ignore while starting */
+    }
+  };
+  useEffect(() => {
+    void refreshBrowserSnapshots();
+    const timer = setInterval(() => void refreshBrowserSnapshots(), 12_000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wfGraphId, workflowGraph?.rev]);
+
+  const wfOpenToolBrowser = async (node: WorkflowNode) => {
+    try {
+      const res = await call<OpenToolBrowserResult>(
+        "workflow.openToolBrowser",
+        { graphId: wfGraphId, nodeId: node.id },
+        { quiet: true },
+      );
+      pushToast(
+        {
+          tone: "ok",
+          title:
+            res.mode === "local_browser_cdp"
+              ? t("Đã mở {name} (cổng CDP {port})", { name: res.browserName ?? "Browser", port: res.cdpPort ?? 9222 })
+              : t("Đã mở trình duyệt thành phần: {name}", { name: node.title }),
+        },
+        2800,
+      );
+      void refreshBrowserSnapshots();
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const wfInspectToolBrowser = async (node: WorkflowNode) => {
+    try {
+      const snap = await call<BrowserSessionSnapshot>(
+        "workflow.inspectToolBrowser",
+        { graphId: wfGraphId, nodeId: node.id },
+        { quiet: true },
+      );
+      setBrowserSnapshots((prev) => {
+        const next = new Map(prev);
+        next.set(snap.nodeId, snap);
+        return next;
+      });
+      pushToast(
+        {
+          tone: snap.isOpen ? "ok" : "info",
+          title: snap.isOpen
+            ? t("Đã đọc trạng thái trang: {title}", { title: snap.pageTitle || snap.url })
+            : t("Cửa sổ trình duyệt thành phần chưa mở — hãy bấm Mở cửa sổ trước"),
+        },
+        3200,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
   const nodeRunStatus = useMemo(() => {
     const m = new Map<string, WorkflowStepState>();
     for (const s of wfRuns.detail?.steps ?? []) m.set(s.nodeId, s.state);
@@ -807,6 +882,8 @@ export function EmployeeGroups({
                 onSendIdeaToGroupChat={sendIdeaToGroupChat}
                 onApplyPreset={(preset) => void wfApplyPreset(preset)}
                 onSyncAsset={(nid) => void wfSyncAsset(nid)}
+                onOpenToolBrowser={(node) => void wfOpenToolBrowser(node)}
+                onInspectToolBrowser={(node) => void wfInspectToolBrowser(node)}
                 onStartRunFromNode={(nid) => {
                   setRunEntryNodeId(nid);
                   if (viewLayout === "fusion_full") setViewLayout("fusion");
@@ -818,6 +895,7 @@ export function EmployeeGroups({
                 }}
                 pendingApprovalCount={wfRuns.approvals.length}
                 nodeRunStatus={nodeRunStatus}
+                browserSnapshots={browserSnapshots}
               />
             ) : (
               <div className="glass-card flex flex-1 items-center justify-center rounded-lg">
@@ -1146,6 +1224,7 @@ export function EmployeeGroups({
           />
         ) : viewPane === "direct" ? (
           <EmployeeDirectChatPane
+            graph={workflowGraph}
             employee={directEmp}
             employees={employees}
             onSelectEmployee={(id) => setSelectedDirectEmpId(id)}
@@ -1157,6 +1236,7 @@ export function EmployeeGroups({
           <GroupKnowledgePane key={activeGroup.id} group={activeGroup} employees={employees} />
         ) : resolvedSessionId && detail ? (
           <GroupSessionRoom
+            graph={workflowGraph}
             detail={detail}
             groups={groups}
             onReload={reload}
@@ -1353,12 +1433,14 @@ export function EmployeeGroups({
 // ---------------------------------------------------------------- Session Room
 
 function GroupSessionRoom({
+  graph,
   detail,
   groups,
   onReload,
   pendingMention,
   onExtractToCanvas,
 }: {
+  graph?: WorkflowGraph | null;
   detail: NonNullable<ReturnType<typeof useGroupSessionDetail>["detail"]>;
   groups: Group[];
   onReload: () => void;
@@ -1371,6 +1453,7 @@ function GroupSessionRoom({
   const [action, setAction] = useState<GroupPostAction>(() => (session.mode === "chat" ? "all" : "leader"));
   const [relayRounds, setRelayRounds] = useState(4);
   const [autoApprove, setAutoApprove] = useState(true);
+  const [includeBrowserCtx, setIncludeBrowserCtx] = useState(true);
   const [targetId, setTargetId] = useState("");
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -1378,6 +1461,11 @@ function GroupSessionRoom({
   const [mentionIdx, setMentionIdx] = useState(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const mountedTools = useMemo(
+    () => (graph ? getMountedBrowserTools(graph, { groupIds: session.groupIds }) : []),
+    [graph, session.groupIds],
+  );
 
   const primaryGroup = useMemo(() => groups.find((g) => g.id === session.primaryGroupId) ?? groups.find((g) => session.groupIds.includes(g.id)) ?? null, [groups, session]);
   const activeEmp = useMemo(() => participants.find((p) => p.employeeId === session.activeEmployeeId) ?? null, [participants, session.activeEmployeeId]);
@@ -1454,11 +1542,27 @@ function GroupSessionRoom({
     if (!text.trim() || busy || composerLocked) return;
     setBusy(true);
     try {
+      let content = text.trim();
+      if (includeBrowserCtx && graph && mountedTools.length > 0 && action !== "note") {
+        const snapshots = new Map<string, BrowserSessionSnapshot>();
+        await Promise.all(
+          mountedTools.map(async (node) => {
+            const snap = await call<BrowserSessionSnapshot>(
+              "workflow.inspectToolBrowser",
+              { graphId: graph.id, nodeId: node.id },
+              { quiet: true },
+            ).catch(() => null);
+            if (snap) snapshots.set(node.id, snap);
+          }),
+        );
+        const ctx = buildMountedBrowserContextPrompt(mountedTools, snapshots);
+        if (ctx) content = `${ctx}\n\n${content}`;
+      }
       await call(
         "group.sessionPost",
         {
           id: session.id,
-          content: text,
+          content,
           action,
           ...(action === "employee" && resolvedTarget ? { targetEmployeeId: resolvedTarget } : {}),
           ...(action === "relay" ? { relayRounds } : {}),
@@ -1714,6 +1818,9 @@ function GroupSessionRoom({
                 <span className="ml-auto text-ink-3">{formatAgo(m.createdAt, now)}</span>
               </div>
               <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">{m.content}</div>
+              {!isUser && graph && mountedTools.length > 0 && m.content.trim().length > 0 && (
+                <BrowserReplyActions graphId={graph.id} replyText={m.content} tools={mountedTools} />
+              )}
               {!isUser && onExtractToCanvas && m.content.trim().length > 0 && (
                 <div className="mt-2 flex items-center justify-end border-t border-line/50 pt-1.5">
                   <button
@@ -1734,6 +1841,15 @@ function GroupSessionRoom({
 
       {/* Bottom composer with @mention popup & broadcast options */}
       <div className="relative border-t border-line bg-surface/50 px-5 py-3">
+        {graph && mountedTools.length > 0 && (
+          <MountedBrowserBar
+            graphId={graph.id}
+            tools={mountedTools}
+            includeContext={includeBrowserCtx}
+            onToggleIncludeContext={setIncludeBrowserCtx}
+            onInsertFeedback={(snippet) => setText((cur) => (cur.trim() ? `${cur.trim()}\n\n${snippet}` : snippet))}
+          />
+        )}
         {mentionMatch && (
           <div className="absolute right-5 bottom-full left-5 z-20 mb-1.5 max-h-44 overflow-y-auto rounded-[12px] border border-line bg-surface p-1 shadow-lg">
             {mentionMatch.items.map((item, idx) => (

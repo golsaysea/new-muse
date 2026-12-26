@@ -31,7 +31,16 @@ export type WorkflowPreset = "sync_team" | "video_loop" | "studio_pipeline" | "c
 export type WorkflowInputSource = "manual" | "portal" | "webhook" | "schedule" | "local_watch";
 export type WorkflowOutputTarget = "upstream" | "local_dir" | "portal" | "webhook" | "review_gate";
 export type WorkflowAssetKind = "skill" | "doc" | "prompt_template" | "local_dir";
-export type WorkflowToolProvider = "openai_compat" | "arena_ai" | "google_flow" | "colab_bridge" | "ffmpeg_compose";
+export type WorkflowToolProvider =
+  | "openai_compat"
+  | "arena_ai"
+  | "google_flow"
+  | "colab_bridge"
+  | "ffmpeg_compose"
+  | "web_browser"
+  | "hedra"
+  | "facebook_studio"
+  | "youtube_studio";
 export type WorkflowToolMode = "text" | "image" | "video" | "compose";
 export type WorkflowBrowserMode = "api" | "builtin_session" | "local_browser_cdp";
 export type WorkflowEdgeKind = "flow" | "feedback" | "asset";
@@ -72,6 +81,14 @@ export interface WorkflowNodeConfig {
   cdpPort?: number;
   /** Web workspace URL opened in persistent window or local browser (e.g. https://chatgpt.com, https://labs.google/fx/tools/flow). */
   toolWebUrl?: string;
+  /** Friendly account slot label shown to Muse & user (e.g. "FB-US-Main-1"; never stores passwords or cookies). */
+  accountLabel?: string;
+  /** Short description of what this browser component does for connected Muse employees. */
+  capabilityNote?: string;
+  /** Optional explicit persistent browser partition/profile slot id (defaults to node.id for per-node isolation). */
+  sessionSlot?: string;
+  /** Optional local folder monitored/checked for newly exported media files from this browser component. */
+  watchDir?: string;
   /** Read-only indicator populated by main process from OS Vault (never stores the raw secret). */
   hasSecret?: boolean;
   /** Router node settings */
@@ -316,4 +333,50 @@ export interface OpenToolBrowserResult {
   browserName?: string;
   reusedTab?: boolean;
   launched?: boolean;
+}
+
+/** Safe, credential-free snapshot of a mounted browser component window/tab shared with Muse employees. */
+export interface BrowserSessionSnapshot {
+  nodeId: string;
+  slotId: string;
+  title: string;
+  accountLabel: string;
+  provider: WorkflowToolProvider;
+  mode: "builtin_session" | "local_browser_cdp";
+  isOpen: boolean;
+  url: string;
+  pageTitle: string;
+  textExcerpt: string;
+  capturedAt: number;
+}
+
+/** Structured browser bridge command proposed by a Muse employee (executed locally only after user approval). */
+export interface BrowserBridgeAction {
+  component: string;
+  nodeId?: string;
+  action: "open" | "fill_prompt" | "inspect";
+  url?: string;
+  text?: string;
+  summary?: string;
+}
+
+/** Result returned by New-muse's local browser bridge after safely opening/navigating/filling a component browser. */
+export interface BrowserBridgeExecuteResult {
+  ok: boolean;
+  mode: "builtin_session" | "local_browser_cdp";
+  url: string;
+  filled: boolean;
+  copiedToClipboard: boolean;
+  pageTitle: string;
+  textExcerpt: string;
+  message: string;
+}
+
+/** Latest media/output file discovered in a component browser's download or watch folder. */
+export interface BrowserWatchFileResult {
+  path: string;
+  name: string;
+  kind: WorkflowRunFile["kind"];
+  sizeBytes: number;
+  modifiedAt: number;
 }

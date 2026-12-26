@@ -67,6 +67,7 @@ import { pushToast, useUi } from "../lib/store";
 import { cx } from "../lib/ui";
 import { AnswerBody } from "../screens/ChatResult";
 import type { Account } from "@shared/types";
+import { EXTERNAL_PLATFORM_META, platformToToolProvider } from "@shared/externalAccounts";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -211,6 +212,8 @@ function NodeInspector({
     node.config.toolWebUrl ?? DEFAULT_TOOL_WEB_URL[node.config.provider ?? "arena_ai"],
   );
   const proxies = useUi((s) => s.snap?.proxies ?? []);
+  const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
+  const [externalAccountId, setExternalAccountId] = useState(node.config.externalAccountId ?? "");
   const [accountLabel, setAccountLabel] = useState(node.config.accountLabel ?? "");
   const [capabilityNote, setCapabilityNote] = useState(node.config.capabilityNote ?? "");
   const [sessionSlot, setSessionSlot] = useState(node.config.sessionSlot ?? "");
@@ -401,6 +404,7 @@ function NodeInspector({
         config.accountLabel = accountLabel;
         config.capabilityNote = capabilityNote;
         config.sessionSlot = sessionSlot;
+        config.externalAccountId = externalAccountId || null;
         config.proxyId = proxyId || null;
         config.watchDir = watchDir;
       }
@@ -660,6 +664,44 @@ function NodeInspector({
 
       {node.kind === "tool" && (
         <>
+          {externalAccounts.length > 0 && (
+            <Field
+              label={t("Chọn nhanh từ Kho tài khoản đa nền tảng (tuỳ chọn)")}
+              htmlFor="wf-tool-ext-acc"
+              hint={t("Dùng chung đúng phiên đăng nhập Cookie & Proxy đã thiết lập trong mục Tài khoản.")}
+            >
+              <Select
+                id="wf-tool-ext-acc"
+                value={externalAccountId}
+                onChange={(e) => {
+                  const chosenId = e.target.value;
+                  setExternalAccountId(chosenId);
+                  const acc = externalAccounts.find((x) => x.id === chosenId);
+                  if (!acc) return;
+                  const nextProv = platformToToolProvider(acc.platform, acc.transport);
+                  setProvider(nextProv);
+                  setBrowserMode(acc.transport === "api" ? "api" : acc.transport === "cdp" ? "local_browser_cdp" : "builtin_session");
+                  setToolWebUrl(acc.webUrl);
+                  setBaseUrl(acc.apiBaseUrl);
+                  setModel(acc.model);
+                  setAccountLabel(acc.alias);
+                  setSessionSlot(acc.sessionSlot);
+                  setProxyId(acc.proxyId ?? "");
+                  setCdpPort(acc.cdpPort);
+                  setWatchDir(acc.watchDir);
+                  setTitle(acc.alias);
+                }}
+              >
+                <option value="">{t("— Tự cấu hình riêng cho nút này —")}</option>
+                {externalAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    [{t(EXTERNAL_PLATFORM_META[acc.platform].shortLabel)}] {acc.alias}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+
           <Field label={t("Nhà cung cấp mô hình / công cụ")} htmlFor="wf-tool-prov">
             <Select
               id="wf-tool-prov"

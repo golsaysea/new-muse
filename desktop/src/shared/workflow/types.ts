@@ -88,6 +88,8 @@ export interface WorkflowNodeConfig {
   capabilityNote?: string;
   /** Optional explicit persistent browser partition/profile slot id (defaults to node.id for per-node isolation). */
   sessionSlot?: string;
+  /** Optional linked account id from the Multi-Platform External Account Pool (shares sessionSlot, proxy, and URL). */
+  externalAccountId?: string | null;
   /** Optional proxy id from the user's Proxy Pool for built-in persistent browser windows (null = system network / VPN). */
   proxyId?: string | null;
   /** Optional local folder monitored/checked for newly exported media files from this browser component. */

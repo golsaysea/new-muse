@@ -8,6 +8,7 @@ import type { Group, GroupSession } from "@shared/employee/groups";
 import type { EmployeeProgress, EmployeeView } from "@shared/employee/types";
 import type { ClientOrder, PortalConfig } from "@shared/portal/types";
 import type { WorkflowGraph } from "@shared/workflow/types";
+import type { ExternalAccount, ExternalJob } from "@shared/externalAccounts";
 import { t } from "@shared/i18n";
 
 // Renderer state: one snapshot from the main process + batched events (spec §4.6). The renderer never owns business data.
@@ -219,6 +220,25 @@ export function applyEvents(batch: { type: string; payload: unknown; rev: number
       case "workflow.graph": {
         const g = p as WorkflowGraph;
         patchSnap((s) => (s.workflowGraph && s.workflowGraph.id === g.id && s.workflowGraph.rev > g.rev ? s : { ...s, workflowGraph: g }));
+        break;
+      }
+      case "external.account":
+        patchSnap((s) => ({ ...s, externalAccounts: upsert(s.externalAccounts ?? [], p as ExternalAccount) }));
+        break;
+      case "external.account.deleted": {
+        const eid = (p as { id: string }).id;
+        patchSnap((s) => ({ ...s, externalAccounts: (s.externalAccounts ?? []).filter((x) => x.id !== eid) }));
+        break;
+      }
+      case "external.job":
+        patchSnap((s) => ({
+          ...s,
+          externalJobs: upsert(s.externalJobs ?? [], p as ExternalJob).sort((a, b) => b.createdAt - a.createdAt).slice(0, 120),
+        }));
+        break;
+      case "external.job.deleted": {
+        const jid = (p as { id: string }).id;
+        patchSnap((s) => ({ ...s, externalJobs: (s.externalJobs ?? []).filter((x) => x.id !== jid) }));
         break;
       }
       case "snapshotCaps":

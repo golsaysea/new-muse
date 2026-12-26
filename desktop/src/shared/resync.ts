@@ -47,6 +47,8 @@ export function mergeResync(current: Snapshot | null, fresh: Snapshot, deletedSi
       current.workflowGraph && fresh.workflowGraph && current.workflowGraph.id === fresh.workflowGraph.id && current.workflowGraph.rev > fresh.workflowGraph.rev
         ? current.workflowGraph
         : (fresh.workflowGraph ?? current.workflowGraph),
+    externalAccounts: mergeList(current.externalAccounts ?? [], fresh.externalAccounts ?? [], fresh.rev, deletedSinceRequest),
+    externalJobs: mergeList(current.externalJobs ?? [], fresh.externalJobs ?? [], fresh.rev, deletedSinceRequest),
     rev: Math.max(current.rev, fresh.rev),
   };
 }

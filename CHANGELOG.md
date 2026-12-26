@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.12 — 2026-12-26
+
+- Add Multi-Platform Account Pool in Accounts (separate tabs for Muse, ChatGPT, Flow / Google, Arena AI, Hedra, and Social / Custom Web) with per-account isolated persistent cookie browsers, dedicated proxies, and OS-Vault API keys; share accounts across Mind-Map browser nodes, Studio Composer, and Batch Queue with both automatic API batch rotation and assisted browser queues (auto-fill prompt + one-click download capture + auto-advance).
+
 ## 1.0.11 — 2026-12-26
 
 - Add 1-click direct Muse account creation, login & auto-bind right from any employee node on the Mind Map (including an inline Sign In button on unbound employees and instant binding of existing ready accounts); add dedicated ChatGPT and Google Flow login-browser presets with 1-click employee mounting and optional per-component proxy binding.

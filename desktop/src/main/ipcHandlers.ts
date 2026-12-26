@@ -24,6 +24,8 @@ import { WorkflowIpc } from "./workflow/ipc";
 import type { BrowserBridge } from "./workflow/browserBridge";
 import type { WorkflowEngine } from "./workflow/engine";
 import type { WorkflowService } from "./workflow/service";
+import type { ExternalAccountService } from "./externalAccounts";
+import type { ExternalAccountState, ExternalAspectRatio, ExternalJobKind, ExternalPlatform, ExternalTransport } from "../shared/externalAccounts";
 
 // Command dispatcher: schema-validated input → coordinator/services (AC-SEC-02). Unknown commands are rejected.
 
@@ -95,6 +97,8 @@ export class IpcDispatcher {
       workflowEngine?: WorkflowEngine | null;
       /** Build 6.3 — Local browser detector, CDP bridge & persistent tool web sessions. */
       browsers?: BrowserBridge | null;
+      /** Build 6.8 — Multi-platform external account pool (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web). */
+      externalAccounts?: ExternalAccountService | null;
     },
   ) {
     this.staffIpc = opts.staff ? new StaffIpc(opts.staff, sh) : null;
@@ -119,6 +123,11 @@ export class IpcDispatcher {
   private mustApi(): ApiController {
     if (!this.opts.api) throw new CommandError("API cho agent chưa sẵn sàng", "unavailable");
     return this.opts.api;
+  }
+
+  private mustExtAccounts(): ExternalAccountService {
+    if (!this.opts.externalAccounts) throw new CommandError("Kho tài khoản đa nền tảng chưa sẵn sàng", "unavailable");
+    return this.opts.externalAccounts;
   }
 
   async dispatch(name: string, raw: unknown): Promise<CommandResult> {
@@ -192,6 +201,8 @@ export class IpcDispatcher {
           portalConfig: this.opts.portal?.getConfig(),
           portalOrders: this.opts.portal?.listOrders() ?? [],
           workflowGraph: this.opts.workflow?.getGraph(),
+          externalAccounts: this.opts.externalAccounts?.listAccounts() ?? [],
+          externalJobs: this.opts.externalAccounts?.listJobs(80) ?? [],
         };
       case "app.ping":
         return { t: Date.now() };
@@ -622,6 +633,89 @@ export class IpcDispatcher {
         const zip = skillZip();
         fs.writeFileSync(f, zip);
         return { path: f, bytes: zip.length };
+      }
+
+      // ---------- Build 6.8 — Multi-Platform External Account Pool & Jobs
+      case "extAccount.list":
+        return this.mustExtAccounts().listAccounts(a.platform as ExternalPlatform | undefined);
+      case "extAccount.create":
+        return this.mustExtAccounts().createAccount({
+          platform: a.platform as ExternalPlatform,
+          alias: String(a.alias),
+          avatar: a.avatar as number | undefined,
+          transport: a.transport as ExternalTransport | undefined,
+          webUrl: a.webUrl as string | undefined,
+          apiBaseUrl: a.apiBaseUrl as string | undefined,
+          model: a.model as string | undefined,
+          proxyId: (a.proxyId as string | null | undefined) ?? null,
+          cdpPort: a.cdpPort as number | undefined,
+          watchDir: a.watchDir as string | undefined,
+          note: a.note as string | undefined,
+          apiKey: (a.apiKey as string | null | undefined) ?? null,
+        });
+      case "extAccount.update":
+        return this.mustExtAccounts().updateAccount(String(a.id), {
+          alias: a.alias as string | undefined,
+          avatar: a.avatar as number | undefined,
+          transport: a.transport as ExternalTransport | undefined,
+          webUrl: a.webUrl as string | undefined,
+          apiBaseUrl: a.apiBaseUrl as string | undefined,
+          model: a.model as string | undefined,
+          proxyId: a.proxyId as string | null | undefined,
+          cdpPort: a.cdpPort as number | undefined,
+          watchDir: a.watchDir as string | undefined,
+          note: a.note as string | undefined,
+          state: a.state as ExternalAccountState | undefined,
+        });
+      case "extAccount.setSecret":
+        return this.mustExtAccounts().setSecret(String(a.id), (a.secret as string | null | undefined) ?? null);
+      case "extAccount.remove":
+        return this.mustExtAccounts().removeAccount(String(a.id));
+      case "extAccount.openBrowser":
+        return this.mustExtAccounts().openAccountBrowser(String(a.id), a.promptToCopy as string | undefined);
+      case "extJob.list":
+        return this.mustExtAccounts().listJobs(typeof a.limit === "number" ? a.limit : 80);
+      case "extJob.create":
+        return this.mustExtAccounts().submitJob({
+          platform: a.platform as ExternalPlatform,
+          accountPref: a.accountPref as string | undefined,
+          kind: a.kind as ExternalJobKind | undefined,
+          prompt: String(a.prompt),
+          aspectRatio: a.aspectRatio as ExternalAspectRatio | undefined,
+          batchName: (a.batchName as string | null | undefined) ?? null,
+        });
+      case "extJob.startBatch":
+        return this.mustExtAccounts().submitBatch({
+          name: String(a.name ?? ""),
+          platform: a.platform as ExternalPlatform,
+          accountPref: a.accountPref as string | undefined,
+          kind: a.kind as ExternalJobKind | undefined,
+          aspectRatio: a.aspectRatio as ExternalAspectRatio | undefined,
+          prompts: Array.isArray(a.prompts) ? (a.prompts as string[]) : [],
+        });
+      case "extJob.reopenBrowser":
+        return this.mustExtAccounts().reopenJobBrowser(String(a.id));
+      case "extJob.complete":
+        return this.mustExtAccounts().completeBrowserJob(String(a.id), {
+          captureWatchFiles: !!a.captureWatchFiles,
+          note: a.note as string | undefined,
+        });
+      case "extJob.completePickFile": {
+        const picked = await this.sh.openFileDialog("chat");
+        if (!picked) return null;
+        return this.mustExtAccounts().completeBrowserJob(String(a.id), { filePath: picked });
+      }
+      case "extJob.cancel":
+        return this.mustExtAccounts().cancelJob(String(a.id));
+      case "extJob.retry":
+        return this.mustExtAccounts().retryJob(String(a.id));
+      case "extJob.delete":
+        return this.mustExtAccounts().deleteJob(String(a.id));
+      case "extJob.revealFile": {
+        const p = String(a.filePath);
+        if (!fs.existsSync(p)) throw new CommandError("Không tìm thấy tệp trên máy", "not_found");
+        this.sh.showItemInFolder(p);
+        return null;
       }
 
       // ---------- test-only

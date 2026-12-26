@@ -364,6 +364,9 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
       const cleaned = src.sessionSlot.trim().replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
       if (cleaned) out.sessionSlot = cleaned;
     }
+    if (src.externalAccountId === null || typeof src.externalAccountId === "string") {
+      out.externalAccountId = typeof src.externalAccountId === "string" ? cleanSingleLine(src.externalAccountId, 100) || null : null;
+    }
     if (src.proxyId === null || typeof src.proxyId === "string") {
       out.proxyId = typeof src.proxyId === "string" ? cleanSingleLine(src.proxyId, 100) || null : null;
     }

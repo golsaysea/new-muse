@@ -1,18 +1,25 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlertTriangle, CheckCircle2, Download, FileText, FolderOpen, Image as ImageIcon, Layers, Pause, Play, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileText, FolderOpen, Globe, Image as ImageIcon, Layers, Pause, Play, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CSV_SAMPLE, summarize } from "@shared/batchParse";
 import { BATCH_MAX_JOBS, REPEAT_MAX } from "@shared/constants";
-import { formatDateTime, formatElapsed, formatNumber } from "@shared/format";
+import {
+  EXTERNAL_PLATFORMS,
+  EXTERNAL_PLATFORM_META,
+  formatExternalAccountPref,
+  parseExternalAccountPref,
+} from "@shared/externalAccounts";
+import { formatDateTime, formatNumber, formatElapsed } from "@shared/format";
 import type { Account, Batch, BatchRow, BatchSettings, CapabilityKey, Job, JobKind, JobMode } from "@shared/types";
 import { Avatar } from "../components/Avatar";
+import { ExternalJobsStrip } from "../components/ExternalAccountsPanel";
 import { Confirm, Dialog, Menu } from "../components/Overlay";
 import { Button, Empty, IconButton, Pill, SectionTitle, Segmented, Spinner, TextInput } from "../components/ui";
 import { act, call } from "../lib/api";
 import { useNow } from "../lib/hooks";
 import { useJobList } from "../lib/jobs";
 import { navigate } from "../lib/router";
-import { setState, useUi } from "../lib/store";
+import { pushToast, setState, useUi } from "../lib/store";
 import { cx, jobLabel, jobPhase, JOB_TONE, PHASES, thumbUrl } from "../lib/ui";
 import { t } from "@shared/i18n";
 
@@ -28,7 +35,12 @@ const BATCH_STATE: Record<Batch["state"], { label: string; tone: "neutral" | "ac
 
 export function BatchList() {
   const batches = useUi((s) => s.snap?.batches ?? []);
+  const externalJobs = useUi((s) => s.snap?.externalJobs ?? []);
   const sorted = [...batches].sort((a, b) => b.createdAt - a.createdAt);
+  const batchExtJobs = useMemo(
+    () => externalJobs.filter((j) => Boolean(j.batchName) || j.state === "waiting_browser" || j.state === "queued" || j.state === "running"),
+    [externalJobs],
+  );
   const [del, setDel] = useState<Batch | null>(null);
   return (
     <div className="scroll-area h-full px-8 pt-6">
@@ -42,7 +54,16 @@ export function BatchList() {
       >
         {t("Hàng loạt")}
       </SectionTitle>
-      {sorted.length === 0 ? (
+      {batchExtJobs.length > 0 && (
+        <div className="mt-5">
+          <ExternalJobsStrip
+            jobs={batchExtJobs}
+            title={t("Hàng loạt đa nền tảng (ChatGPT / Flow / Arena AI / Hedra)")}
+            maxItems={24}
+          />
+        </div>
+      )}
+      {sorted.length === 0 && batchExtJobs.length === 0 ? (
         <Empty
           icon={<Layers className="size-6" />}
           title={t("Chưa có lô nào")}
@@ -115,8 +136,10 @@ export function BatchRoute({ id }: { id: string }) {
 export function BatchEditor({ draft }: { draft?: Batch }) {
   const caps = useUi((s) => s.snap?.capabilities);
   const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
   const [name, setName] = useState(draft?.name ?? "");
   const [settings, setSettings] = useState<BatchSettings>(draft?.settings ?? { kind: "image", mode: "text", accountPref: "auto", repeat: 1 });
+  const extTarget = useMemo(() => parseExternalAccountPref(settings.accountPref), [settings.accountPref]);
   const [rows, setRows] = useState<BatchRow[]>(draft?.rows ?? []);
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState<string | undefined>();
@@ -164,6 +187,33 @@ export function BatchEditor({ draft }: { draft?: Batch }) {
   const save = async (start: boolean) => {
     setBusy(start ? "start" : "save");
     try {
+      if (extTarget && start) {
+        const prompts: string[] = [];
+        for (const r of rows) {
+          if (r.error || !r.prompt.trim()) continue;
+          const reps = Math.max(1, Math.min(REPEAT_MAX, r.repeat || 1));
+          for (let i = 0; i < reps; i++) prompts.push(r.prompt.trim());
+        }
+        await call("extJob.startBatch", {
+          name: name.trim() || `${EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel}`,
+          platform: extTarget.platform,
+          accountPref: extTarget.accountId ?? "auto",
+          kind: settings.kind,
+          prompts,
+        });
+        pushToast(
+          {
+            tone: "ok",
+            title: t("Đã xếp {n} lượt vào hàng loạt {platform}", {
+              n: formatNumber(prompts.length),
+              platform: t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel),
+            }),
+          },
+          3200,
+        );
+        navigate("/batch", { replace: true });
+        return;
+      }
       const b = await call<Batch>("batch.saveDraft", { id: draftId, name, settings, rows });
       setDraftId(b.id);
       if (start) {
@@ -177,7 +227,7 @@ export function BatchEditor({ draft }: { draft?: Batch }) {
     }
   };
 
-  const unsupported = (k: JobKind, m: JobMode) => caps && !caps[(k === "chat" ? "chat.text" : `${k}.${m}`) as CapabilityKey];
+  const unsupported = (k: JobKind, m: JobMode) => !extTarget && caps && !caps[(k === "chat" ? "chat.text" : `${k}.${m}`) as CapabilityKey];
   const garbled = text.includes("\uFFFD");
 
   return (
@@ -249,10 +299,47 @@ export function BatchEditor({ draft }: { draft?: Batch }) {
               <span className="text-sm text-ink-2">{t("Tài khoản")}</span>
               <Menu
                 label={t("Tài khoản cho lô")}
-                items={[{ label: t("Tự động"), checked: settings.accountPref === "auto", onSelect: () => setSettings((s) => ({ ...s, accountPref: "auto" })) }, ...accounts.map((a) => ({ label: a.alias, checked: settings.accountPref === a.id, onSelect: () => setSettings((s) => ({ ...s, accountPref: a.id })) }))]}
+                width={320}
+                items={[
+                  { label: t("Tự động"), detail: t("Tài khoản Muse"), checked: settings.accountPref === "auto", onSelect: () => setSettings((s) => ({ ...s, accountPref: "auto" })) },
+                  ...accounts.map((a) => ({ label: a.alias, checked: settings.accountPref === a.id, onSelect: () => setSettings((s) => ({ ...s, accountPref: a.id })) })),
+                  ...(() => {
+                    const extItems: Parameters<typeof Menu>[0]["items"] = [];
+                    for (const pid of EXTERNAL_PLATFORMS) {
+                      const list = externalAccounts.filter((a) => a.platform === pid && a.state !== "paused");
+                      if (list.length === 0) continue;
+                      const meta = EXTERNAL_PLATFORM_META[pid];
+                      const poolPref = formatExternalAccountPref(pid, "auto");
+                      extItems.push({
+                        label: t("{platform} · Tự động luân phiên", { platform: t(meta.shortLabel) }),
+                        detail: t("{n} tài khoản", { n: formatNumber(list.length) }),
+                        icon: <Globe className="size-4 text-cyan-600" />,
+                        checked: settings.accountPref === poolPref,
+                        onSelect: () => setSettings((s) => ({ ...s, accountPref: poolPref })),
+                      });
+                      for (const acc of list) {
+                        const pref = formatExternalAccountPref(pid, acc.id);
+                        extItems.push({
+                          label: `${t(meta.shortLabel)} · ${acc.alias}`,
+                          detail: acc.transport === "api" ? t("API tự động") : t("Trình duyệt giữ Cookie"),
+                          icon: <Globe className="size-3.5 text-ink-2" />,
+                          checked: settings.accountPref === pref,
+                          onSelect: () => setSettings((s) => ({ ...s, accountPref: pref })),
+                        });
+                      }
+                    }
+                    return extItems.length ? ([{ label: "", separator: true } as const, ...extItems]) : [];
+                  })(),
+                ]}
                 trigger={(p) => (
-                  <Button size="sm" {...p}>
-                    {accounts.find((a) => a.id === settings.accountPref)?.alias ?? t("Tự động")}
+                  <Button size="sm" icon={extTarget ? <Globe className="size-3.5 text-cyan-600" /> : undefined} {...p}>
+                    {extTarget
+                      ? (() => {
+                          const acc = extTarget.accountId ? externalAccounts.find((a) => a.id === extTarget.accountId) : null;
+                          const label = t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel);
+                          return acc ? `${label} · ${acc.alias}` : t("{platform} · Tự động", { platform: label });
+                        })()
+                      : (accounts.find((a) => a.id === settings.accountPref)?.alias ?? t("Tự động"))}
                   </Button>
                 )}
               />

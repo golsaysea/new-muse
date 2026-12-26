@@ -42,6 +42,7 @@ import { BrowserBridge } from "./workflow/browserBridge";
 import { WorkflowEngine } from "./workflow/engine";
 import { WorkflowService } from "./workflow/service";
 import { WorkflowStore } from "./workflow/store";
+import { ExternalAccountService } from "./externalAccounts";
 import { isOpenableUrl } from "../shared/extraPages";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
@@ -869,6 +870,15 @@ async function boot(): Promise<void> {
     inspectToolSession: (node) => browserBridge.inspectToolSession(node),
     executeToolBridge: (node, opts) => browserBridge.executeToolBridgeAction(node, opts),
   });
+  const externalAccounts = new ExternalAccountService(repo, vault, {
+    now: () => Date.now(),
+    emit,
+    outputRoot: () => coord.settings().libraryDir,
+    makePreviewUrl: (filePath) => localMediaUrl(filePath),
+    fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
+    browsers: browserBridge,
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+  });
   // Test mode only: capabilities "verified" from the first tick, so a restart E2E does not race `__test.setVerified` (B37).
   if (TEST && process.env.NEW_MUSE_TEST_VERIFIED) {
     coord.testSetVerified(Object.fromEntries(process.env.NEW_MUSE_TEST_VERIFIED.split(",").map((k) => [k.trim(), true])) as Partial<Record<CapabilityKey, boolean>>);
@@ -1354,6 +1364,7 @@ async function boot(): Promise<void> {
     workflow,
     workflowEngine,
     browsers: browserBridge,
+    externalAccounts,
   });
 
   // Windows without a working COM activator relaunches the exe with the toast's launch argument; the

@@ -10,6 +10,7 @@ import { cx } from "../lib/ui";
 import { Composer, useAttach } from "./Composer";
 import { JobCard } from "./JobCard";
 import { ChainCard } from "./Extend";
+import { ExternalJobsStrip } from "../components/ExternalAccountsPanel";
 import { t } from "@shared/i18n";
 import { HelpButton } from "../components/HelpButton";
 
@@ -24,6 +25,7 @@ const SUGGESTIONS = [
 
 export function Studio() {
   const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const externalJobs = useUi((s) => s.snap?.externalJobs ?? []);
   const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a] as [string, Account])), [accounts]);
   const chains = useUi((s) => s.snap?.chains);
   const chainById = useMemo(() => new Map((chains ?? []).map((c) => [c.id, c] as [string, ExtendChain])), [chains]);
@@ -97,7 +99,7 @@ export function Studio() {
     },
   };
 
-  const empty = !list.loading && list.items.length === 0;
+  const empty = !list.loading && list.items.length === 0 && externalJobs.length === 0;
 
   if (empty) {
     return (
@@ -177,6 +179,7 @@ export function Studio() {
               </div>
             );
           })}
+          {externalJobs.length > 0 && <ExternalJobsStrip jobs={externalJobs} maxItems={12} />}
         </div>
       </div>
       {showJump && (

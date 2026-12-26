@@ -9,6 +9,8 @@ import { validateAlias } from "@shared/validate";
 import { namesSummary, proxyUsers, suggestProxy } from "@shared/proxyShare";
 import { Avatar } from "../components/Avatar";
 import { BulkAccountImportDialog, SafeLoginQueuePanel } from "../components/BulkAccountDialog";
+import { ExternalAccountDialog, ExternalAccountsGrid } from "../components/ExternalAccountsPanel";
+import { EXTERNAL_PLATFORMS, EXTERNAL_PLATFORM_META, type ExternalAccount, type ExternalPlatform } from "@shared/externalAccounts";
 import { Band } from "../components/EmployeeBits";
 import { ProxyPicker, SYSTEM_PROXY_SENTINEL } from "../components/ProxyPicker";
 import { Confirm, Dialog, Menu } from "../components/Overlay";
@@ -27,7 +29,10 @@ import { t, tc } from "@shared/i18n";
 export function Accounts() {
   const r = useRoute();
   const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
   const proxies = useUi((s) => s.snap?.proxies ?? []);
+  const [platformTab, setPlatformTab] = useState<"muse" | ExternalPlatform>("muse");
+  const [extDialog, setExtDialog] = useState<{ platform: ExternalPlatform; initial: ExternalAccount | null } | null>(null);
   const [adding, setAdding] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [loginHints, setLoginHints] = useState<Record<string, string>>({});
@@ -71,55 +76,136 @@ export function Accounts() {
     else void act("account.takeoverStart", { id: a.id, mode: "now" }).then(() => navigate(`/accounts/${a.id}/takeover`));
   };
 
+  const activeExternalAccounts = useMemo(
+    () => (platformTab === "muse" ? [] : externalAccounts.filter((a) => a.platform === platformTab)),
+    [externalAccounts, platformTab],
+  );
+
   return (
     <div className="flex h-full">
       <div className="scroll-area min-w-0 flex-1 px-8 pt-6">
         <SectionTitle
-          sub={t("{accountsCount} tài khoản · {itemsCount} đang nhận việc", { accountsCount: formatNumber(accounts.length), itemsCount: formatNumber(accounts.filter((a) => a.state === "ready" || a.state === "busy").length) })}
+          sub={
+            platformTab === "muse"
+              ? t("{accountsCount} tài khoản · {itemsCount} đang nhận việc", {
+                  accountsCount: formatNumber(accounts.length),
+                  itemsCount: formatNumber(accounts.filter((a) => a.state === "ready" || a.state === "busy").length),
+                })
+              : t("{accountsCount} tài khoản · {itemsCount} sẵn sàng", {
+                  accountsCount: formatNumber(activeExternalAccounts.length),
+                  itemsCount: formatNumber(activeExternalAccounts.filter((a) => a.state === "ready").length),
+                })
+          }
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button icon={<Upload className="size-4" />} onClick={() => setBulkOpen(true)}>
-                {t("Nhập hàng loạt")}
+            platformTab === "muse" ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button icon={<Upload className="size-4" />} onClick={() => setBulkOpen(true)}>
+                  {t("Nhập hàng loạt")}
+                </Button>
+                <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
+                  {t("Thêm tài khoản")}
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="primary"
+                icon={<Plus className="size-4" />}
+                onClick={() => setExtDialog({ platform: platformTab, initial: null })}
+              >
+                {t("Thêm {platform}", { platform: t(EXTERNAL_PLATFORM_META[platformTab].label) })}
               </Button>
-              <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
-                {t("Thêm tài khoản")}
-              </Button>
-            </div>
+            )
           }
         >
           {tc("nav", "Tài khoản")}
         </SectionTitle>
-        <SafeLoginQueuePanel
-          accounts={accounts}
-          loginHints={loginHints}
-          webmailUrls={webmailUrls}
-          pendingStartIds={pendingQueueIds}
-          onClearPendingStart={() => setPendingQueueIds(null)}
-        />
-        {accounts.length === 0 ? (
-          <Empty
-            icon={<Users className="size-6" />}
-            title={t("Chưa có tài khoản nào")}
-            body={t("Thêm tài khoản Muse đầu tiên: em gán cho nó một proxy rồi mở cửa sổ để anh đăng nhập. Em không lưu mật khẩu.")}
-            action={
-              <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
-                {t("Thêm tài khoản")}
-              </Button>
-            }
-          />
-        ) : (
-          <div className="mt-6 grid grid-cols-1 gap-4 pb-8 xl:grid-cols-2 2xl:grid-cols-3">
-            {accounts.map((a) => (
-              <div key={a.id} ref={(el) => void (el ? cardRefs.current.set(a.id, el) : cardRefs.current.delete(a.id))}>
-                <AccountCard account={a} proxy={proxies.find((p) => p.id === a.proxyId) ?? null} sharedWith={a.proxyId ? proxyUsers(a.proxyId, accounts, a.id).map((u) => u.alias) : []} highlight={focus === a.id} onRename={() => setRename(a)} onProxy={() => setChangeProxy(a)} onRemove={() => setRemove(a)} onTakeover={() => startTakeover(a)} />
+
+        {/* Multi-Platform Account Series Tabs (Muse / ChatGPT / Flow-Google / Arena AI / Hedra / Social-Web) */}
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-b border-line pb-3">
+          <button
+            type="button"
+            onClick={() => setPlatformTab("muse")}
+            className={cx(
+              "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
+              platformTab === "muse"
+                ? "border-accent bg-accent-soft text-accent-ink"
+                : "border-line bg-surface/70 text-ink-2 hover:bg-surface hover:text-ink",
+            )}
+          >
+            <span>{t("Tài khoản Muse")}</span>
+            <span className="rounded-full bg-ink/8 px-1.5 py-0.5 font-mono text-[10px]">{formatNumber(accounts.length)}</span>
+          </button>
+          {EXTERNAL_PLATFORMS.map((pid) => {
+            const count = externalAccounts.filter((x) => x.platform === pid).length;
+            const active = platformTab === pid;
+            return (
+              <button
+                key={pid}
+                type="button"
+                onClick={() => setPlatformTab(pid)}
+                className={cx(
+                  "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
+                  active
+                    ? "border-cyan-600/60 bg-cyan-500/15 text-cyan-800 dark:text-cyan-200"
+                    : "border-line bg-surface/70 text-ink-2 hover:bg-surface hover:text-ink",
+                )}
+              >
+                <span>{t(EXTERNAL_PLATFORM_META[pid].shortLabel)}</span>
+                <span className="rounded-full bg-ink/8 px-1.5 py-0.5 font-mono text-[10px]">{formatNumber(count)}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {platformTab === "muse" ? (
+          <>
+            <SafeLoginQueuePanel
+              accounts={accounts}
+              loginHints={loginHints}
+              webmailUrls={webmailUrls}
+              pendingStartIds={pendingQueueIds}
+              onClearPendingStart={() => setPendingQueueIds(null)}
+            />
+            {accounts.length === 0 ? (
+              <Empty
+                icon={<Users className="size-6" />}
+                title={t("Chưa có tài khoản nào")}
+                body={t("Thêm tài khoản Muse đầu tiên: em gán cho nó một proxy rồi mở cửa sổ để anh đăng nhập. Em không lưu mật khẩu.")}
+                action={
+                  <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
+                    {t("Thêm tài khoản")}
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="mt-6 grid grid-cols-1 gap-4 pb-8 xl:grid-cols-2 2xl:grid-cols-3">
+                {accounts.map((a) => (
+                  <div key={a.id} ref={(el) => void (el ? cardRefs.current.set(a.id, el) : cardRefs.current.delete(a.id))}>
+                    <AccountCard account={a} proxy={proxies.find((p) => p.id === a.proxyId) ?? null} sharedWith={a.proxyId ? proxyUsers(a.proxyId, accounts, a.id).map((u) => u.alias) : []} highlight={focus === a.id} onRename={() => setRename(a)} onProxy={() => setChangeProxy(a)} onRemove={() => setRemove(a)} onTakeover={() => startTakeover(a)} />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            )}
+          </>
+        ) : (
+          <ExternalAccountsGrid
+            platform={platformTab}
+            accounts={activeExternalAccounts}
+            proxies={proxies}
+            onAdd={() => setExtDialog({ platform: platformTab, initial: null })}
+            onEdit={(acc) => setExtDialog({ platform: acc.platform, initial: acc })}
+          />
         )}
       </div>
       {previewId && <PreviewPanel id={previewId} onTakeover={(a) => startTakeover(a)} />}
       {takeoverId && <TakeoverOverlay key={`${takeoverId}${takeoverLogin ? ":login" : ""}`} id={takeoverId} site={takeoverSite} loginMode={takeoverLogin} />}
       <AddAccountDialog open={adding} onClose={() => setAdding(false)} />
+      <ExternalAccountDialog
+        open={extDialog !== null}
+        platform={extDialog?.platform ?? "chatgpt"}
+        initial={extDialog?.initial ?? null}
+        onClose={() => setExtDialog(null)}
+      />
       <BulkAccountImportDialog
         open={bulkOpen}
         onClose={() => setBulkOpen(false)}

@@ -6,7 +6,7 @@ import path from "node:path";
 export type SqliteModule = typeof import("node:sqlite");
 export type Database = import("node:sqlite").DatabaseSync;
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 /** WAL + synchronous=NORMAL: a committed write survives the app process being killed (AC-JOB-04). */
 export const CONNECTION_PRAGMAS = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF; PRAGMA busy_timeout=5000;";
@@ -485,6 +485,53 @@ CREATE TABLE workflow_audit(
   node_id TEXT
 );
 CREATE INDEX workflow_audit_at ON workflow_audit(at DESC);
+`,
+  // Build 6.8 (v1.0.12): Multi-platform external account pool (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web) & multi-platform jobs.
+  14: `
+CREATE TABLE IF NOT EXISTS external_accounts(
+  id TEXT PRIMARY KEY,
+  platform TEXT NOT NULL,
+  alias TEXT NOT NULL,
+  avatar INTEGER NOT NULL DEFAULT 0,
+  transport TEXT NOT NULL DEFAULT 'browser',
+  web_url TEXT NOT NULL DEFAULT '',
+  api_base_url TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  proxy_id TEXT,
+  cdp_port INTEGER NOT NULL DEFAULT 9222,
+  session_slot TEXT NOT NULL,
+  watch_dir TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL DEFAULT 'new',
+  today_count INTEGER NOT NULL DEFAULT 0,
+  today_date TEXT NOT NULL DEFAULT '',
+  last_used_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS external_accounts_platform ON external_accounts(platform, created_at ASC);
+CREATE TABLE IF NOT EXISTS external_jobs(
+  id TEXT PRIMARY KEY,
+  batch_name TEXT,
+  platform TEXT NOT NULL,
+  account_pref TEXT NOT NULL DEFAULT 'auto',
+  account_id TEXT,
+  account_alias TEXT,
+  kind TEXT NOT NULL DEFAULT 'image',
+  prompt TEXT NOT NULL,
+  aspect_ratio TEXT NOT NULL DEFAULT '9:16',
+  state TEXT NOT NULL DEFAULT 'queued',
+  output_text TEXT NOT NULL DEFAULT '',
+  files_json TEXT NOT NULL DEFAULT '[]',
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  completed_at INTEGER,
+  rev INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS external_jobs_created ON external_jobs(created_at DESC);
+CREATE INDEX IF NOT EXISTS external_jobs_state ON external_jobs(state, created_at ASC);
 `,
 };
 

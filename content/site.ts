@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.12",
+    date: "2026-12-26",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add Multi-Platform Account Pool in Accounts (separate tabs for Muse, ChatGPT, Flow / Google, Arena AI, Hedra, and Social / Custom Web) with per-account isolated persistent cookie browsers, dedicated proxies, and OS-Vault API keys; share accounts across Mind-Map browser nodes, Studio Composer, and Batch Queue with both automatic API batch rotation and assisted browser queues (auto-fill prompt + one-click download capture + auto-advance).",
+        vi: "Nâng cấp mục Tài khoản thành Kho tài khoản đa nền tảng (tách riêng Muse, ChatGPT, Flow / Google, Arena AI, Hedra, Web / MXH) với trình duyệt giữ Cookie cô lập, proxy riêng và khoá API Vault; dùng chung trên Sơ đồ tư duy, Bàn làm việc và Hàng loạt (chạy tự động qua API hoặc hàng chờ trình duyệt tự điền prompt + thu tệp vừa tải & chuyển lượt tiếp).",
+        zh: "全面升级「账号」页为多平台统一账号池（分设 Muse 账号、ChatGPT、Flow / Google、Arena AI、Hedra、社媒/网页 6 大分类），支持独立持久化登录浏览器、独立代理与 Vault 加密 API 密钥；一次添加即可在思维导图、工作台与批量队列全局复用（API 账号支持全自动轮询批量生成，网页登录账号支持半自动轮询弹窗填词 + 一键抓取刚下载成片并自动推进下一条）。",
+        ja: "アカウント画面をマルチプラットフォーム対応（Muse / ChatGPT / Flow・Google / Arena AI / Hedra / ソーシャル・Web）に拡張し、マインドマップ・スタジオ・バッチ生成で共通利用できるようにしました。",
+      },
+    ],
+  },
+  {
     version: "1.0.11",
     date: "2026-12-26",
     bytes: null,

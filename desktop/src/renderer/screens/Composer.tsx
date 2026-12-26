@@ -1,6 +1,12 @@
-import { ArrowUp, FileText, Image as ImageIcon, ImagePlus, Layers, Loader2, MessageSquare, Paperclip, Sparkles, Users, Video, Wand2, X } from "lucide-react";
+import { ArrowUp, FileText, Globe, Image as ImageIcon, ImagePlus, Layers, Loader2, MessageSquare, Paperclip, Sparkles, Users, Video, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { hasWorkingAccount } from "@shared/capabilities";
+import {
+  EXTERNAL_PLATFORMS,
+  EXTERNAL_PLATFORM_META,
+  formatExternalAccountPref,
+  parseExternalAccountPref,
+} from "@shared/externalAccounts";
 import { CHAT_ATTACH_FILE_MAX, CHAT_ATTACH_MAX, CHAT_ATTACH_TOTAL_MAX, CHAT_PROMPT_MAX, validateChatPrompt } from "@shared/chat";
 import { PROMPT_COUNTER_FROM, PROMPT_MAX, REF_MAX_PER_JOB, REF_SOFT_MAX, REPEAT_MAX } from "@shared/constants";
 import { SHARED_CONTEXT_NOTE } from "@shared/execution";
@@ -132,6 +138,8 @@ export function Composer({ centered = false }: { centered?: boolean }) {
   const d = useDraft();
   const caps = useUi((s) => s.snap?.capabilities);
   const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
+  const extTarget = useMemo(() => parseExternalAccountPref(d.accountPref), [d.accountPref]);
   const [sending, setSending] = useState(false);
   const [lastSent, setLastSent] = useState<string | null>(null);
   const ta = useRef<HTMLTextAreaElement | null>(null);
@@ -163,8 +171,8 @@ export function Composer({ centered = false }: { centered?: boolean }) {
   // rev 6: Nơi tạo exists only for video; an image (and a chat) is always made on Muse.
   const site: Site = "muse";
   const key = capKey(d.kind, d.mode, site);
-  const supported = caps ? caps[key] : true;
-  const ready = hasWorkingAccount(accounts);
+  const supported = extTarget ? true : caps ? caps[key] : true;
+  const ready = hasWorkingAccount(accounts) || externalAccounts.some((a) => a.state !== "paused");
   const conv = chat ? d.conversation : null;
   const convBusy = useUi((s) => !!conv && !!s.snap?.busyConversations?.[conv.id]);
 
@@ -186,18 +194,45 @@ export function Composer({ centered = false }: { centered?: boolean }) {
     if (!d.prompt.trim()) return chat ? t("Nhập câu hỏi trước khi gửi") : t("Nhập mô tả trước khi gửi");
     if (!check.ok) return t("reason" in check ? check.reason : check.error);
     if (!supported) return chat ? t("Hỏi đáp chưa được kiểm trên phiên bản Muse hiện tại") : t("Chưa hỗ trợ trên phiên bản Muse hiện tại");
+    if (extTarget) return null;
     if (chat) return convBusy ? t(CONVERSATION_BUSY) : null;
     if (d.mode === "reference" && !d.references.length) return editVideo ? t("Thêm video MP4") : t("Thêm ảnh tham chiếu");
     if (editVideo && !d.references.some((r) => r.mime === "video/mp4")) return t("Thêm video MP4");
     return null;
-  }, [d.prompt, d.mode, d.references, supported, check, site, editVideo, chat, convBusy]);
+  }, [d.prompt, d.mode, d.references, supported, check, site, editVideo, chat, convBusy, extTarget]);
 
   const send = async () => {
     if (sending || blockReason) return;
     setSending(true);
     const sentPrompt = d.prompt;
     try {
-      if (chat) {
+      if (extTarget) {
+        if (!chat && d.repeat > 1) {
+          await call("extJob.startBatch", {
+            name: `${EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel} x${d.repeat}`,
+            platform: extTarget.platform,
+            accountPref: extTarget.accountId ?? "auto",
+            kind: d.kind,
+            prompts: Array.from({ length: d.repeat }, () => d.prompt),
+          });
+        } else {
+          await call("extJob.create", {
+            platform: extTarget.platform,
+            accountPref: extTarget.accountId ?? "auto",
+            kind: d.kind,
+            prompt: d.prompt,
+          });
+        }
+        setLastSent(sentPrompt);
+        setDraft({ prompt: "" });
+        pushToast(
+          {
+            tone: "ok",
+            title: t("Đã gửi lượt tới {platform}", { platform: t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel) }),
+          },
+          2600,
+        );
+      } else if (chat) {
         await call("chat.create", {
           prompt: d.prompt,
           referenceIds: d.chatFiles.map((r) => r.id),
@@ -256,6 +291,34 @@ export function Composer({ centered = false }: { centered?: boolean }) {
   const capHint = (k: CapabilityKey) => (caps && !caps[k] ? t("Chưa hỗ trợ trên phiên bản Muse hiện tại") : undefined);
   const modeKey = (m: JobMode) => capKey(d.kind, m, site);
   const prefAccount = accounts.find((a) => a.id === (conv ? conv.accountId : d.accountPref));
+  const prefExternalAcc = extTarget?.accountId ? externalAccounts.find((a) => a.id === extTarget.accountId) : null;
+  const externalMenuItems = useMemo(() => {
+    const out: Parameters<typeof Menu>[0]["items"] = [];
+    for (const pid of EXTERNAL_PLATFORMS) {
+      const list = externalAccounts.filter((a) => a.platform === pid && a.state !== "paused");
+      if (list.length === 0) continue;
+      const meta = EXTERNAL_PLATFORM_META[pid];
+      const poolPref = formatExternalAccountPref(pid, "auto");
+      out.push({
+        label: t("{platform} · Tự động luân phiên", { platform: t(meta.shortLabel) }),
+        detail: t("{n} tài khoản", { n: formatNumber(list.length) }),
+        icon: <Globe className="size-4 text-cyan-600" />,
+        checked: d.accountPref === poolPref,
+        onSelect: () => setDraft({ accountPref: poolPref }),
+      });
+      for (const acc of list) {
+        const pref = formatExternalAccountPref(pid, acc.id);
+        out.push({
+          label: `${t(meta.shortLabel)} · ${acc.alias}`,
+          detail: acc.transport === "api" ? t("API tự động") : t("Trình duyệt giữ Cookie"),
+          icon: <Globe className="size-3.5 text-ink-2" />,
+          checked: d.accountPref === pref,
+          onSelect: () => setDraft({ accountPref: pref }),
+        });
+      }
+    }
+    return out;
+  }, [externalAccounts, d.accountPref]);
   const len = d.prompt.length;
   const max = chat ? CHAT_PROMPT_MAX : PROMPT_MAX;
   const counterFrom = chat ? CHAT_COUNTER_FROM : PROMPT_COUNTER_FROM;
@@ -422,11 +485,26 @@ export function Composer({ centered = false }: { centered?: boolean }) {
                   const off = !acceptsWork(a.state) && a.state !== "busy";
                   return { label: a.alias, detail: label, icon: <Avatar account={a} size={18} showStatus={false} />, checked: d.accountPref === a.id, onSelect: () => setDraft({ accountPref: a.id }), hint: off ? t("{label} — lượt sẽ chờ tài khoản này", { label }) : undefined };
                 }),
+                ...(externalMenuItems.length ? [{ label: "", separator: true } as const, ...externalMenuItems] : []),
               ]}
               trigger={(p) => (
-                <button type="button" {...p} className="inline-flex h-10 max-w-[200px] items-center gap-1.5 rounded-full bg-ink/5 px-3.5 text-sm font-medium text-ink hover:bg-ink/8">
-                  {prefAccount ? <Avatar account={prefAccount} size={20} showStatus={false} /> : <Users className="size-4" aria-hidden />}
-                  <span className="truncate">{prefAccount ? prefAccount.alias : t("Tự động")}</span>
+                <button type="button" {...p} className="inline-flex h-10 max-w-[220px] items-center gap-1.5 rounded-full bg-ink/5 px-3.5 text-sm font-medium text-ink hover:bg-ink/8">
+                  {extTarget ? (
+                    <Globe className="size-4 shrink-0 text-cyan-600" aria-hidden />
+                  ) : prefAccount ? (
+                    <Avatar account={prefAccount} size={20} showStatus={false} />
+                  ) : (
+                    <Users className="size-4" aria-hidden />
+                  )}
+                  <span className="truncate">
+                    {extTarget
+                      ? prefExternalAcc
+                        ? `${t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel)} · ${prefExternalAcc.alias}`
+                        : t("{platform} · Tự động", { platform: t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel) })
+                      : prefAccount
+                        ? prefAccount.alias
+                        : t("Tự động")}
+                  </span>
                 </button>
               )}
             />

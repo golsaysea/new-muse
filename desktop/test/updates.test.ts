@@ -109,14 +109,17 @@ describe("installer files and arguments (AC-UPD-05…07)", () => {
     expect(staleInstallers(files, "2.0.0-beta.34")).toEqual(["New-muse-2.0.0-beta.33-Setup-win-x64.exe", "New-muse-2.0.0-beta.34-Setup-win-x64.exe", "New-muse-2.0.0-beta.35-Setup-win-x64.exe.part"]);
   });
   it("runs setup silently in the app language, in the app's own folder, and reopens it", () => {
-    expect(installerArgs("vi", "C:\\Users\\An Nguyen\\AppData\\Local\\Programs\\New-muse\\")).toEqual([
+    expect(installerArgs("zh", "C:\\Users\\An Nguyen\\AppData\\Local\\Programs\\New-muse\\")).toEqual([
       "/SILENT",
       "/NORESTART",
       "/SP-",
-      "/LANG=vi",
+      "/LANG=zh",
       "/INSTALLROOT=C:\\Users\\An Nguyen\\AppData\\Local\\Programs\\New-muse",
       "/RELAUNCH=1",
     ]);
+    // Legacy non-UI locales normalize safely to Simplified Chinese ("zh")
+    expect(installerArgs("vi", "C:\\Users\\An Nguyen\\AppData\\Local\\Programs\\New-muse\\")[3]).toBe("/LANG=zh");
+    expect(installerArgs("en", "C:\\Users\\An Nguyen\\AppData\\Local\\Programs\\New-muse\\")[3]).toBe("/LANG=en");
     expect(() => installerArgs("en", 'C:\\x" /DIR="y')).toThrow();
   });
   it("starts PowerShell through cmd's start with its own console, quoting folders with spaces (AC-RBK-03)", () => {

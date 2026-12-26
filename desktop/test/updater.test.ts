@@ -207,7 +207,7 @@ describe("install (AC-UPD-06, AC-UPD-08)", () => {
     expect(await u.install(false)).toEqual({ needsConfirm: false, running: 0 });
     const [file, args] = calls.spawn[0]! as [string, string[]];
     expect(path.basename(file)).toBe("New-muse-2.0.0-beta.35-Setup-win-x64.exe");
-    expect(args).toEqual(["/SILENT", "/NORESTART", "/SP-", "/LANG=vi", `/INSTALLROOT=${layout.root}`, "/RELAUNCH=1"]);
+    expect(args).toEqual(["/SILENT", "/NORESTART", "/SP-", "/LANG=zh", `/INSTALLROOT=${layout.root}`, "/RELAUNCH=1"]);
     expect(JSON.parse(fs.readFileSync(path.join(dir, "local", "updates", "pending.json"), "utf8"))).toMatchObject({ from: "2.0.0-beta.34", to: "2.0.0-beta.35" });
     vi.advanceTimersByTime(700);
     expect(calls.quit).toBe(1);

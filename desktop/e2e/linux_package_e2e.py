@@ -469,7 +469,7 @@ async def phase_real():
                 check("LNX-01 real: as root with --no-sandbox the pages run without Chromium's sandbox (what the launcher warned about)", mode_ == 0, mode_)
             else:
                 check("LNX-01 real: as an ordinary user the pages run inside Chromium's sandbox (seccomp filter on, no --no-sandbox)", mode_ == 2, mode_)
-            for k, v in (("riskAccepted", True), ("onboardingStep", 4), ("language", "vi")):
+            for k, v in (("riskAccepted", True), ("onboardingStep", 4), ("language", "en")):
                 await invoke(page, "settings.set", {"key": k, "value": v})
             snap = await invoke(page, "app.snapshot")
             check(f"LNX-01 real: the app reports version {VERSION}", snap["engine"].get("version") == VERSION, snap["engine"].get("version"))
@@ -497,30 +497,30 @@ async def phase_real():
                 text = await notice.inner_text()
             except Exception as e:  # noqa: BLE001
                 text = repr(e)
-            check("LNX-03 real: Cài đặt › Bảo mật shows the notice “không có kho khoá … lưu không mã hoá”", "không có kho khoá" in text and "không mã hoá" in text, text[:300])
+            check("LNX-03 real: Settings › Security shows the notice “no key store … stored unencrypted”", "no key store" in text.lower() and "unencrypted" in text.lower(), text[:300])
             body_text = await page.locator("body").inner_text()
             check("LNX-03 real: the same screen no longer claims Windows (DPAPI) protection", "DPAPI" not in body_text, "")
             await page.screenshot(path=str(OUT / "l01_security_no_key_store.png"))
 
             await open_route(page, "/settings/about")
-            about = page.get_by_text("bản Linux thử nghiệm")
+            about = page.get_by_text("experimental Linux build")
             try:
                 await about.first.wait_for(state="visible", timeout=15000)
                 seen = True
             except Exception:  # noqa: BLE001
                 seen = False
             body_text = await page.locator("body").inner_text()
-            check("LNX-03 real: Giới thiệu says “bản Linux thử nghiệm” and how to update by hand", seen and "Cập nhật bản Linux" in body_text, body_text[:300])
+            check("LNX-03 real: About says “experimental Linux build” and how to update by hand", seen and "Updating the Linux build" in body_text, body_text[:300])
             await page.screenshot(path=str(OUT / "l02_about_linux.png"), full_page=True)
 
             await open_route(page, "/settings/general")
-            label = page.get_by_text("Mở New-muse khi đăng nhập máy")
+            label = page.get_by_text("Open New-muse when signing in to this computer")
             try:
                 await label.first.wait_for(state="visible", timeout=15000)
                 seen = True
             except Exception:  # noqa: BLE001
                 seen = False
-            check("LNX-03 real: Chung names the machine, not Windows, for start-with-the-session", seen and "đăng nhập Windows" not in await page.locator("body").inner_text())
+            check("LNX-03 real: General names the computer, not Windows, for start-with-the-session", seen and "signing in to Windows" not in await page.locator("body").inner_text())
             auto = home / ".config" / "autostart" / "new-muse.desktop"
             await invoke(page, "settings.set", {"key": "launchAtLogin", "value": True})
             await wait_until(lambda: auto.is_file(), 10)
@@ -563,7 +563,7 @@ async def phase_staff():
     try:
         async with async_playwright() as p:
             browser, page = await connect(p)
-            for k, v in (("riskAccepted", True), ("onboardingStep", 4), ("language", "vi")):
+            for k, v in (("riskAccepted", True), ("onboardingStep", 4), ("language", "en")):
                 await invoke(page, "settings.set", {"key": k, "value": v})
             await invoke(page, "proxy.import", {"text": "198.51.100.61:8080:u1:p1\n198.51.100.62:8080:u2:p2"})
             await invoke(page, "proxy.testAll")

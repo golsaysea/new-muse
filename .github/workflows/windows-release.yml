@@ -59,11 +59,12 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
       - name: Build ZIP and EXE installer
         run: npm run package:setup
-      - name: Smoke test Chinese and Japanese installation
+      - name: Smoke test Chinese and English installation
         run: |
           $version = (Get-Content package.json | ConvertFrom-Json).version
           $setup = (Get-Item "release/New-muse-$version-Setup-win-x64.exe").FullName
-          foreach ($lang in 'zh', 'ja') {
+          foreach ($lang in 'zh', 'en') {
+            $otherLang = if ($lang -eq 'zh') { 'en' } else { 'zh' }
             $lab = Join-Path $env:RUNNER_TEMP "locale-$lang"
             $env:NEW_MUSE_TEST = '1'
             $env:NEW_MUSE_DATA = Join-Path $lab 'data'
@@ -75,7 +76,7 @@ jobs:
             $sentinel = Join-Path $env:NEW_MUSE_DATA 'roaming/preserve.txt'
             Set-Content $sentinel 'keep-local-data'
             # An update with a different setup language must preserve the app's saved choice and data.
-            $process = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=en /INSTALLROOT=`"$root`"" -PassThru -Wait
+            $process = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=$otherLang /INSTALLROOT=`"$root`"" -PassThru -Wait
             if ($process.ExitCode -ne 0 -or (Get-Content $localeFile).Trim() -ne $lang -or (Get-Content $sentinel).Trim() -ne 'keep-local-data') { throw "Locale $lang reinstall changed data or language" }
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools/uninstall.ps1') -InstallRoot $root -LabData $env:NEW_MUSE_DATA -Lang $lang
             if ($LASTEXITCODE -ne 0 -or (Get-Content $sentinel).Trim() -ne 'keep-local-data') { throw "Locale $lang uninstall changed data" }

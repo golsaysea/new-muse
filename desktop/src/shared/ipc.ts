@@ -316,7 +316,7 @@ export const COMMANDS = {
   }),
   "workflow.createNode": z.object({
     graphId: id.optional(),
-    kind: z.enum(["employee", "group", "input", "output", "asset", "router", "tool"]),
+    kind: z.enum(["employee", "group", "input", "output", "asset", "router", "tool", "idea"]),
     title: z.string().max(120).optional(),
     refId: id.nullable().optional(),
     parentNodeId: id.nullable().optional(),
@@ -387,7 +387,26 @@ export const COMMANDS = {
     enabled: z.boolean().optional(),
   }),
   "workflow.deleteEdge": z.object({ id }),
-  "workflow.applyPreset": z.object({ graphId: id.optional(), preset: z.enum(["sync_team", "video_loop", "studio_pipeline"]) }),
+  "workflow.spawnIdeaBranches": z.object({
+    graphId: id.optional(),
+    parentNodeId: id.nullable().optional(),
+    mode: z.enum(["child", "sibling"]).optional(),
+    items: z
+      .array(
+        z.object({
+          title: z.string().min(1).max(120),
+          note: z.string().max(2_000).optional(),
+          ideaColor: z.enum(["amber", "sky", "violet", "emerald", "rose", "slate"]).optional(),
+          ideaStage: z.enum(["spark", "hook", "script", "review", "ready"]).optional(),
+        }),
+      )
+      .min(1)
+      .max(8),
+  }),
+  "workflow.applyPreset": z.object({
+    graphId: id.optional(),
+    preset: z.enum(["sync_team", "video_loop", "studio_pipeline", "christian_studio", "brainstorm_starter"]),
+  }),
   "workflow.pickDir": z.object({}),
   "workflow.setNodeSecret": z.object({ id, secret: z.string().max(4096).nullable() }),
   "workflow.syncAsset": z.object({ nodeId: id }),
@@ -501,7 +520,7 @@ export const SETTINGS_VALIDATORS: Record<string, z.ZodTypeAny> = {
   lastRoute: z.string().max(300),
   closeToTrayExplained: z.boolean(),
   extendMaxSteps: z.number().int().min(1).max(60),
-  language: z.enum(["vi", "en", "zh", "ja"]),
+  language: z.enum(["zh", "en"]),
   updateCheck: z.boolean(),
   allowSystemNetwork: z.boolean(),
 };

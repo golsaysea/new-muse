@@ -40,34 +40,23 @@ LanguageDetectionMethod=uilanguage
 UsePreviousLanguage=no
 
 [Languages]
-Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "setup-notice-en.txt"
-Name: "vi"; MessagesFile: "Vietnamese.isl"; InfoBeforeFile: "setup-notice.txt"
+; Simplified Chinese first (default), plus English only.
 ; Default.isl first: a message a translation lacks falls back to English instead of failing the build.
 Name: "zh"; MessagesFile: "compiler:Default.isl,ChineseSimplified.isl"; InfoBeforeFile: "setup-notice-zh.txt"
-Name: "ja"; MessagesFile: "compiler:Default.isl,compiler:Languages\Japanese.isl"; InfoBeforeFile: "setup-notice-ja.txt"
+Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "setup-notice-en.txt"
 
 [CustomMessages]
 en.Working=Setting up New-muse… your library and settings stay safe.
-vi.Working=Đang chuẩn bị New-muse… thư viện và cài đặt của bạn được giữ nguyên.
 zh.Working=正在准备 New-muse… 你的素材库和设置都会保留。
-ja.Working=New-museを準備しています… ライブラリと設定はそのまま残ります。
 en.LaunchApp=Open New-muse
-vi.LaunchApp=Mở New-muse
 zh.LaunchApp=打开 New-muse
-ja.LaunchApp=New-museを開く
 en.NoPowerShell=Could not start PowerShell to install New-muse.
-vi.NoPowerShell=Không mở được PowerShell để cài New-muse.
 zh.NoPowerShell=无法启动 PowerShell 来安装 New-muse。
-ja.NoPowerShell=New-museをインストールするためのPowerShellを起動できませんでした。
 en.InstallFailed=Installation did not complete. Quit New-muse and try again; if it still fails, use the ZIP package to see the details. Your data and library are kept.
-vi.InstallFailed=Cài đặt không thành công. Hãy thoát New-muse và thử lại; nếu vẫn lỗi, dùng gói ZIP để xem chi tiết. Dữ liệu và thư viện được giữ nguyên.
 zh.InstallFailed=安装未完成。请退出 New-muse 后重试；如果仍然失败，请使用 ZIP 包查看详细信息。你的数据和素材库都已保留。
-ja.InstallFailed=インストールを完了できませんでした。New-museを終了してからもう一度お試しください。それでも失敗する場合は、ZIPパッケージで詳細を確認してください。データとライブラリはそのまま残っています。
 
 en.DataKept=Your data and library are kept.
-vi.DataKept=Dữ liệu và thư viện của bạn được giữ nguyên.
 zh.DataKept=你的数据和素材库都已保留。
-ja.DataKept=データとライブラリはそのまま残っています。
 
 [Files]
 Source: "{#StageDir}\*"; Flags: dontcopy

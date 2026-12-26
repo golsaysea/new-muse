@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatBytes, formatDate, formatDateTime, formatNumber, formatUntil } from "../src/shared/format";
-import { acceptLanguageFor, DEFAULT_LOCALE, getLocale, localeFromAcceptLanguage, missingKeys, resolveStartLocale, setLocale, t, tc, tl } from "../src/shared/i18n";
+import { acceptLanguageFor, DEFAULT_LOCALE, getLocale, LOCALES, localeFromAcceptLanguage, missingKeys, normalizeUiLocale, resolveStartLocale, setLocale, t, tc, tl, UI_LOCALES } from "../src/shared/i18n";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -15,7 +15,7 @@ afterEach(() => setLocale("vi"));
 
 describe("AC-I18N-07 number/date/size formatting follows the UI language", () => {
   const nov2 = new Date(2026, 10, 2, 15, 40).getTime();
-  for (const locale of ["zh", "ja"] as const) {
+  for (const locale of ["zh"] as const) {
     it(`${locale}: native dates, number and bytes`, () => {
       setLocale(locale);
       expect(formatDate(nov2)).toBe("2026年11月2日");
@@ -70,9 +70,18 @@ describe("AC-I18N-08 English is the default language", () => {
     expect(resolveStartLocale(repo.getSettings(defaultSettings("C:/lib")).language, "en")).toEqual({ locale: "vi", persist: false });
     db.close();
   });
-  it("the setting accepts only vi / en", () => {
+  it("the setting accepts only zh / en and UI_LOCALES exposes strictly Chinese and English", () => {
+    expect(SETTINGS_VALIDATORS.language.safeParse("zh").success).toBe(true);
     expect(SETTINGS_VALIDATORS.language.safeParse("en").success).toBe(true);
+    expect(SETTINGS_VALIDATORS.language.safeParse("ja").success).toBe(false);
+    expect(SETTINGS_VALIDATORS.language.safeParse("vi").success).toBe(false);
     expect(SETTINGS_VALIDATORS.language.safeParse("fr").success).toBe(false);
+    expect(LOCALES.map((l) => l.id)).toEqual(["zh", "en"]);
+    expect(UI_LOCALES.map((l) => l.id)).toEqual(["zh", "en"]);
+    expect(normalizeUiLocale("en")).toBe("en");
+    expect(normalizeUiLocale("zh")).toBe("zh");
+    expect(normalizeUiLocale("vi")).toBe("zh");
+    expect(normalizeUiLocale("ja")).toBe("zh");
   });
 });
 
@@ -128,16 +137,13 @@ describe("AC-I18N-06 API language from Accept-Language", () => {
     expect(acceptLanguageFor("en")).toBe("en-US,en;q=0.9");
     expect(acceptLanguageFor("vi")).toBe("vi-VN,vi;q=0.9,en;q=0.8");
     expect(localeFromAcceptLanguage(acceptLanguageFor("zh"))).toBe("zh");
-    expect(acceptLanguageFor("ja")).toBe("ja-JP,ja;q=0.9,en;q=0.8");
-    expect(localeFromAcceptLanguage("ja-JP,ja;q=0.9")).toBe("ja");
   });
-  it("Build 5.2: the app speaks Chinese and Japanese, and a language the installer saved is honoured", () => {
+  it("Build 6.6: the app speaks Simplified Chinese and English, and installer choices are honoured", () => {
     expect(tl("zh", "Sẵn sàng")).toBe("就绪");
-    expect(tl("ja", "Sẵn sàng")).toMatch(/[\u3040-\u30ff\u4e00-\u9fff]/);
-    expect(tl("ja", "Lỗi {recentCount} lần trong 15 phút", { recentCount: 3 })).toContain("3");
-    expect(resolveStartLocale(undefined, "ja")).toEqual({ locale: "ja", persist: true });
+    expect(tl("en", "Sẵn sàng")).toBe("Ready");
     expect(resolveStartLocale(undefined, "zh")).toEqual({ locale: "zh", persist: true });
-    expect(resolveStartLocale("vi", "ja")).toEqual({ locale: "vi", persist: false });
+    expect(resolveStartLocale(undefined, "en")).toEqual({ locale: "en", persist: true });
+    expect(resolveStartLocale("zh", "en")).toEqual({ locale: "zh", persist: false });
     expect(resolveStartLocale(undefined, "fr")).toEqual({ locale: DEFAULT_LOCALE, persist: false });
   });
   it("tl() translates for an explicit language without touching the app language", () => {

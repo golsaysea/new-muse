@@ -14,7 +14,7 @@ New-muse là ứng dụng máy tính mã nguồn mở, tăng cường bảo mậ
 [English](../README.md)
 
 ![giấy phép MIT](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-1B6B4B?style=flat-square)
-![phiên bản 1.0.8 · Giáng Sinh](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.0.8%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![phiên bản 1.0.9 · Giáng Sinh](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.0.9%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![Linux x64 thử nghiệm](https://img.shields.io/badge/Linux%20x64-th%E1%BB%AD%20nghi%E1%BB%87m-5F5A52?style=flat-square)
 
@@ -22,7 +22,7 @@ New-muse là ứng dụng máy tính mã nguồn mở, tăng cường bảo mậ
 
 > New-muse phát triển độc lập từ dự án mã nguồn mở [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), không liên kết với Meta hay Muse. Không có telemetry hay máy chủ trung gian; tự động kiểm tra bản phát hành mới từ GitHub Releases kèm xác thực SHA-256. Bạn tự chịu trách nhiệm tuân thủ điều khoản của Muse.
 
-**1.0.8 (Holiday Edition):** 12 công cụ MCP Antigravity + Cầu nối Chrome/Edge/Brave CDP + Nhập hàng loạt email tên miền riêng & Hàng chờ đăng nhập an toàn + Đa dự án Sơ đồ tư duy, Tổng kho toàn cục, Xoá cưỡng chế tài khoản hỏng, Điều khiển Muse từ nút, Phê duyệt nhanh & Thảo luận nhóm tiếp sức chủ động. Tự build trong `desktop/` hoặc tải bản cài tại [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.9 (Holiday Edition):** Sơ đồ phát tán ý tưởng cục bộ (Tab/Enter mọc nhánh, gập mở nhánh, liên thông 2 chiều với Chat AI & Phòng họp nhóm) + Khung 8 nhóm video ngắn Cơ Đốc một chạm + Giao diện & bộ cài tinh gọn chỉ giữ Tiếng Trung giản thể & Tiếng Anh. Tự build trong `desktop/` hoặc tải bản cài tại [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## Bắt đầu nhanh
 

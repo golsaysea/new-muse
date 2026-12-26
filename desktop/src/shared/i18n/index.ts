@@ -1,22 +1,25 @@
-import { CATALOG, CATALOG_JA, CATALOG_ZH } from "./catalog";
+import { CATALOG, CATALOG_ZH } from "./catalog";
 
-// Build 2.0 R120–R122, Build 5.2 — four UI languages (Vietnamese, English, Simplified Chinese, Japanese). Vietnamese is the source language: every UI text is written in Vietnamese
-// in the code and is its own key; `catalog/*` maps it to English. One function serves both kinds of text:
-//   t("Đã chọn {n}", { n })   a static message with named {placeholders} (renderer, dialogs, tray)
-//   t(job.errorMessage)       Vietnamese text the main process stored or sent earlier (already filled in): exact
-//                             match first, then the catalog's templates read backwards (R121), else left as is
-//                             (text from Muse or the user is never in the catalog and passes through unchanged).
+// Build 2.0 R120–R122, Build 6.6 — desktop UI supports ONLY Simplified Chinese ("zh") and English ("en").
+// Internal source strings remain Vietnamese keys for backwards compatibility with stored messages/API/CLI,
+// while all user-facing language pickers and installer options expose strictly Chinese and English.
 // Pure TypeScript, no Electron/DOM imports, so main, renderer and tests share it.
 
-export type Locale = "vi" | "en" | "zh" | "ja";
+export type UiLocale = "zh" | "en";
+export type Locale = "zh" | "en" | "vi";
 /** `short` is the label where space is tight (sidebar); `tag` is the BCP 47 tag for `lang` attributes. */
-export const LOCALES: readonly { id: Locale; label: string; short: string; tag: string }[] = [
-  { id: "en", label: "English", short: "EN", tag: "en" },
-  { id: "vi", label: "Tiếng Việt", short: "VI", tag: "vi" },
+export const UI_LOCALES: readonly { id: UiLocale; label: string; short: string; tag: string }[] = [
   { id: "zh", label: "简体中文", short: "中文", tag: "zh-Hans" },
-  { id: "ja", label: "日本語", short: "日本語", tag: "ja" },
+  { id: "en", label: "English", short: "EN", tag: "en" },
 ];
-const LOCALE_IDS: ReadonlySet<unknown> = new Set(LOCALES.map((l) => l.id));
+export const LOCALES = UI_LOCALES;
+const INTERNAL_LOCALE_IDS: ReadonlySet<unknown> = new Set(["zh", "en", "vi"]);
+export function isUiLocale(v: unknown): v is UiLocale {
+  return v === "zh" || v === "en";
+}
+export function normalizeUiLocale(v: unknown): UiLocale {
+  return v === "en" ? "en" : "zh";
+}
 /** BCP 47 tag of a UI language, for `lang` attributes (it also selects the right CJK glyphs). */
 export const localeTag = (l: Locale): string => LOCALES.find((x) => x.id === l)?.tag ?? l;
 export const DEFAULT_LOCALE: Locale = "en";
@@ -26,7 +29,7 @@ export const CTX = "@@";
 
 /** Catalog for a non-source locale (vi is the source text itself). */
 export function catalogFor(locale: Locale): Catalog {
-  return locale === "zh" ? CATALOG_ZH : locale === "ja" ? CATALOG_JA : CATALOG;
+  return locale === "zh" ? CATALOG_ZH : CATALOG;
 }
 
 export type Params = Record<string, string | number | null | undefined>;
@@ -35,7 +38,7 @@ export type EnValue = string | ((p: Record<string, string>) => string);
 export type Catalog = Record<string, EnValue>;
 
 export function isLocale(v: unknown): v is Locale {
-  return LOCALE_IDS.has(v);
+  return INTERNAL_LOCALE_IDS.has(v);
 }
 
 let current: Locale = DEFAULT_LOCALE;
@@ -69,7 +72,6 @@ export function onLocaleChange(cb: (l: Locale) => void): () => void {
 /** Accept-Language for the built-in account browser, so pages it opens follow the UI language. */
 export function acceptLanguageFor(locale: Locale): string {
   if (locale === "zh") return "zh-CN,zh;q=0.9,en;q=0.8";
-  if (locale === "ja") return "ja-JP,ja;q=0.9,en;q=0.8";
   if (locale === "vi") return "vi-VN,vi;q=0.9,en;q=0.8";
   return "en-US,en;q=0.9";
 }

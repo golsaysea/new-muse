@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.9 — 2026-12-26
+
+- Add Local Mind-Map Brainstorming (Idea cards with color tags, stages, double-click creation, Tab child / Enter sibling keyboard branching, subtree collapse) connected bidirectionally with live 1-on-1 AI Chat and Group Relay (send full branch context to AI and extract AI replies straight back onto the canvas); add one-click 8-Group US/CA/AU/NZ Christian Short-Form Studio blueprint (3 mid-office hubs + 5 specialized content teams + English Hook/SOP/Pinned-Prayer CTA assets + sequel loop); simplify desktop UI and Windows installer strictly to Simplified Chinese and English.
+
 ## 1.0.8 — 2026-12-23
 
 - Add 12 Antigravity MCP workflow/browser tools with local Chrome/Edge/Brave detection & CDP bridge + persistent tool login windows; add Bulk Custom-Domain Email Import with a Safe-Batch Guided Login Queue (auto email prefill, cooldowns, zero password storage); add Multi-Project Mind-Map Switcher, Global Master Library with broken-account force-detach/force-delete & orphan node cleanup, canvas-node Muse browser takeover, 1-click individual & group-wide approvals, and Active Multi-Round Group Relay Chat.

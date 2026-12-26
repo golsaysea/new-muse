@@ -2,6 +2,8 @@ import {
   BookOpen,
   Boxes,
   CheckCheck,
+  ChevronDown,
+  ChevronRight,
   Cpu,
   Crown,
   ExternalLink,
@@ -12,6 +14,7 @@ import {
   Globe,
   KeyRound,
   Library,
+  Lightbulb,
   LogIn,
   LogOut,
   Maximize2,
@@ -23,6 +26,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Send,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -43,6 +47,7 @@ import {
   canConnectPorts,
   clampZoom,
   DEFAULT_NODE_SIZE,
+  hiddenByCollapse,
   normalizeSelectionRect,
   portAnchor,
   rectIntersects,
@@ -51,12 +56,15 @@ import {
   type WorkflowAssetKind,
   type WorkflowEdge,
   type WorkflowGraph,
+  type WorkflowIdeaColor,
+  type WorkflowIdeaStage,
   type WorkflowInputSource,
   type WorkflowNode,
   type WorkflowNodeKind,
   type WorkflowOutputTarget,
   type WorkflowPoint,
   type WorkflowPortSide,
+  type WorkflowPreset,
   type WorkflowStepState,
   type WorkflowToolProvider,
 } from "@shared/workflow";
@@ -112,6 +120,23 @@ const TOOL_PROVIDER_LABEL: Record<WorkflowToolProvider, string> = {
   ffmpeg_compose: "Ghép video FFmpeg",
 };
 
+const IDEA_COLOR_STYLE: Record<WorkflowIdeaColor, { border: string; bg: string; iconBg: string; badge: string }> = {
+  amber: { border: "border-amber-500/60", bg: "bg-amber-50/90 dark:bg-amber-950/35", iconBg: "bg-amber-500/20 text-amber-700 dark:text-amber-300", badge: "bg-amber-500/15 text-amber-800 dark:text-amber-200" },
+  sky: { border: "border-sky-500/60", bg: "bg-sky-50/90 dark:bg-sky-950/35", iconBg: "bg-sky-500/20 text-sky-700 dark:text-sky-300", badge: "bg-sky-500/15 text-sky-800 dark:text-sky-200" },
+  violet: { border: "border-violet-500/60", bg: "bg-violet-50/90 dark:bg-violet-950/35", iconBg: "bg-violet-500/20 text-violet-700 dark:text-violet-300", badge: "bg-violet-500/15 text-violet-800 dark:text-violet-200" },
+  emerald: { border: "border-emerald-500/60", bg: "bg-emerald-50/90 dark:bg-emerald-950/35", iconBg: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300", badge: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200" },
+  rose: { border: "border-rose-500/60", bg: "bg-rose-50/90 dark:bg-rose-950/35", iconBg: "bg-rose-500/20 text-rose-700 dark:text-rose-300", badge: "bg-rose-500/15 text-rose-800 dark:text-rose-200" },
+  slate: { border: "border-slate-400/60", bg: "bg-surface/95", iconBg: "bg-ink/10 text-ink-2", badge: "bg-ink/10 text-ink-2" },
+};
+
+const IDEA_STAGE_LABEL: Record<WorkflowIdeaStage, string> = {
+  spark: "Cảm hứng",
+  hook: "Móc nối",
+  script: "Kịch bản",
+  review: "Chờ kiểm",
+  ready: "Chốt sản xuất",
+};
+
 type ContextMenuState =
   | { kind: "canvas"; clientX: number; clientY: number; canvasX: number; canvasY: number }
   | { kind: "node"; clientX: number; clientY: number; nodeId: string }
@@ -157,7 +182,12 @@ export interface WorkflowCanvasProps {
   onForceDetachEmployee?: (emp: EmployeeView) => void;
   onForceRemoveEmployee?: (emp: EmployeeView) => void;
   onApproveGroupNode?: (groupId: string, nodeId: string) => void;
-  onApplyPreset: (preset: "sync_team" | "video_loop" | "studio_pipeline") => void;
+  onSpawnIdeaChild?: (parentNodeId: string) => void;
+  onSpawnIdeaSibling?: (anchorNodeId: string) => void;
+  onToggleIdeaCollapse?: (node: WorkflowNode) => void;
+  onSendIdeaToDirectChat?: (nodeId: string) => void;
+  onSendIdeaToGroupChat?: (nodeId: string) => void;
+  onApplyPreset: (preset: WorkflowPreset) => void;
   onSyncAsset?: (nodeId: string) => void;
   onStartRunFromNode?: (nodeId: string | null) => void;
   onOpenRunsPanel?: () => void;
@@ -198,6 +228,11 @@ export function WorkflowCanvas({
   onForceDetachEmployee,
   onForceRemoveEmployee,
   onApproveGroupNode,
+  onSpawnIdeaChild,
+  onSpawnIdeaSibling,
+  onToggleIdeaCollapse,
+  onSendIdeaToDirectChat,
+  onSendIdeaToGroupChat,
   onApplyPreset,
   onSyncAsset,
   onStartRunFromNode,
@@ -247,15 +282,30 @@ export function WorkflowCanvas({
     return m;
   }, [portalOrders]);
 
+  const { hiddenNodeIds, collapsedCounts } = useMemo(() => hiddenByCollapse(graph), [graph]);
+
   const liveNodes = useMemo(
     () =>
-      graph.nodes.map((n) => {
-        const d = dragOffsets[n.id];
-        return d ? { ...n, x: n.x + d.x, y: n.y + d.y } : n;
-      }),
-    [graph.nodes, dragOffsets],
+      graph.nodes
+        .filter((n) => !hiddenNodeIds.has(n.id))
+        .map((n) => {
+          const d = dragOffsets[n.id];
+          return d ? { ...n, x: n.x + d.x, y: n.y + d.y } : n;
+        }),
+    [graph.nodes, dragOffsets, hiddenNodeIds],
   );
   const nodeMap = useMemo(() => new Map(liveNodes.map((n) => [n.id, n])), [liveNodes]);
+  const ideaChildCount = useMemo(() => {
+    const m = new Map<string, number>();
+    const allById = new Map(graph.nodes.map((n) => [n.id, n]));
+    for (const e of graph.edges) {
+      if (!e.enabled || e.kind === "feedback" || e.kind === "asset") continue;
+      if (allById.get(e.toNodeId)?.kind === "idea") {
+        m.set(e.fromNodeId, (m.get(e.fromNodeId) ?? 0) + 1);
+      }
+    }
+    return m;
+  }, [graph.nodes, graph.edges]);
 
   const canvasSize = useMemo(() => {
     let maxX = 1440;
@@ -273,7 +323,8 @@ export function WorkflowCanvas({
     [selectedNodeIds, nodeMap],
   );
 
-  // Keyboard shortcuts: Space to pan, Escape to clear menu/wire, Delete/Backspace to remove selected.
+  // Keyboard shortcuts: Space to pan, Escape to clear menu/wire, Delete/Backspace to remove selected,
+  // Tab to spawn a child brainstorm Idea branch, Enter on an Idea node to spawn a sibling branch.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
@@ -284,6 +335,18 @@ export function WorkflowCanvas({
         setCtxMenu(null);
         setWireDrag(null);
         setMarquee(null);
+      } else if (e.key === "Tab" && !typing && selectedNodeIds.length === 1 && onSpawnIdeaChild) {
+        const cur = nodeMap.get(selectedNodeIds[0]!);
+        if (cur && cur.kind !== "asset") {
+          e.preventDefault();
+          onSpawnIdeaChild(cur.id);
+        }
+      } else if (e.key === "Enter" && !typing && selectedNodeIds.length === 1 && onSpawnIdeaSibling) {
+        const cur = nodeMap.get(selectedNodeIds[0]!);
+        if (cur && cur.kind === "idea") {
+          e.preventDefault();
+          onSpawnIdeaSibling(cur.id);
+        }
       } else if ((e.key === "Delete" || e.key === "Backspace") && !typing) {
         if (selectedEdgeId) {
           onDeleteEdge(selectedEdgeId);
@@ -301,7 +364,7 @@ export function WorkflowCanvas({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [selectedEdgeId, selectedNodeIds, onDeleteEdge, onDeleteNodes]);
+  }, [selectedEdgeId, selectedNodeIds, nodeMap, onDeleteEdge, onDeleteNodes, onSpawnIdeaChild, onSpawnIdeaSibling]);
 
   // Dismiss context menu on outside click.
   useEffect(() => {
@@ -575,6 +638,16 @@ export function WorkflowCanvas({
             <span>{graph.paused ? t("Luồng đang tạm dừng") : t("Luồng sẵn sàng")}</span>
           </button>
 
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+            icon={<Lightbulb className="size-3.5" />}
+            onClick={() => onCreateNode({ kind: "idea", title: t("Ý tưởng mới"), ...centerNewPos(), config: { ideaColor: "amber", ideaStage: "spark" } })}
+            title={t("Thêm nút phát tán ý tưởng cục bộ (hoặc nhấp đúp vùng trống, bấm Tab để mọc nhánh)")}
+          >
+            {t("+ Ý tưởng")}
+          </Button>
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" icon={<UserPlus className="size-3.5" />} onClick={() => onCreateEmployeeAt(centerNewPos())}>
             {t("+ Nhân viên")}
           </Button>
@@ -657,6 +730,16 @@ export function WorkflowCanvas({
             size="sm"
             variant="ghost"
             className="h-7 px-2 text-xs"
+            icon={<Sparkles className="size-3.5" />}
+            onClick={() => onApplyPreset("christian_studio")}
+            title={t("Chèn khung 8 nhóm sản xuất video ngắn Cơ Đốc (Mỹ / Canada / Úc / NZ): 3 trung tâm + 5 nhóm nội dung + vòng lặp tiếp phần 2")}
+          >
+            {t("Khung 8 nhóm Cơ Đốc")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
             icon={<Film className="size-3.5" />}
             onClick={() => onApplyPreset("studio_pipeline")}
             title={t("Chèn dây chuyền hoàn chỉnh: Kịch bản → Sinh ảnh → Hoạt hình Colab/Flow → Ghép FFmpeg → Duyệt & Sửa lỗi → Đăng bài")}
@@ -696,6 +779,18 @@ export function WorkflowCanvas({
         onMouseMove={handleSurfaceMouseMove}
         onMouseUp={handleSurfaceMouseUp}
         onMouseLeave={handleSurfaceMouseUp}
+        onDoubleClick={(e) => {
+          const target = e.target as HTMLElement;
+          if (target.closest("[data-wf-node]") || target.closest("[data-wf-edge-pill]")) return;
+          const pt = toCanvasPoint(e.clientX, e.clientY);
+          onCreateNode({
+            kind: "idea",
+            title: t("Ý tưởng mới"),
+            x: snapCoord(Math.max(24, pt.x - DEFAULT_NODE_SIZE.idea.w / 2)),
+            y: snapCoord(Math.max(24, pt.y - DEFAULT_NODE_SIZE.idea.h / 2)),
+            config: { ideaColor: "amber", ideaStage: "spark" },
+          });
+        }}
         onWheel={handleWheel}
         onContextMenu={openCanvasMenu}
         className={cx(
@@ -1343,6 +1438,92 @@ export function WorkflowCanvas({
                 );
               }
 
+              if (node.kind === "idea") {
+                const ic = (node.config.ideaColor ?? "amber") as WorkflowIdeaColor;
+                const st = (node.config.ideaStage ?? "spark") as WorkflowIdeaStage;
+                const sty = IDEA_COLOR_STYLE[ic] ?? IDEA_COLOR_STYLE.amber;
+                const childTotal = ideaChildCount.get(node.id) ?? 0;
+                const hiddenCount = collapsedCounts.get(node.id) ?? 0;
+                const isCollapsed = !!node.config.collapsed && hiddenCount > 0;
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={() => onInspectNode(node.id)}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col justify-between rounded-[14px] border-2 p-2.5 shadow-sm transition-shadow",
+                      sty.border,
+                      sty.bg,
+                      selected && "ring-2 ring-accent shadow-md",
+                    )}
+                  >
+                    {renderPort("in")}
+                    {renderPort("out")}
+                    <div className="flex items-start gap-2">
+                      <span className={cx("flex size-7 shrink-0 items-center justify-center rounded-lg", sty.iconBg)}>
+                        <Lightbulb className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="line-clamp-2 text-xs font-bold leading-snug text-ink">{node.title}</div>
+                        <span className={cx("mt-0.5 inline-block rounded px-1.5 py-0.5 text-[9px] font-semibold", sty.badge)}>
+                          {t(IDEA_STAGE_LABEL[st])}
+                        </span>
+                      </div>
+                      {childTotal > 0 && onToggleIdeaCollapse && (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onToggleIdeaCollapse(node);
+                          }}
+                          title={isCollapsed ? t("Mở nhánh đã gập") : t("Gập các nhánh con")}
+                          className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded bg-ink/10 px-1 text-[10px] font-medium text-ink hover:bg-ink/20"
+                        >
+                          {isCollapsed ? <ChevronRight className="size-3" /> : <ChevronDown className="size-3" />}
+                          {isCollapsed && <span>+{hiddenCount}</span>}
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap text-[10px] leading-relaxed text-ink-2">
+                      {node.config.note?.trim() || t("Nhấp đúp để ghi chú · Bấm Tab thêm nhánh con · Enter thêm nhánh ngang")}
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-line/60 pt-1">
+                      {onSpawnIdeaChild && (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onSpawnIdeaChild(node.id);
+                          }}
+                          className="inline-flex h-5 items-center gap-0.5 rounded bg-ink/8 px-1.5 text-[10px] font-medium text-ink hover:bg-ink/15"
+                          title={t("Thêm nhánh ý tưởng con (Tab)")}
+                        >
+                          <Plus className="size-2.5" />
+                          <span>{t("Nhánh (Tab)")}</span>
+                        </button>
+                      )}
+                      {onSendIdeaToDirectChat && (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onSendIdeaToDirectChat(node.id);
+                          }}
+                          className="inline-flex h-5 items-center gap-1 rounded bg-sky-500/15 px-1.5 text-[10px] font-medium text-sky-700 hover:bg-sky-500/25 dark:text-sky-300"
+                          title={t("Mang cả nhánh ý tưởng này chat trực tiếp với AI")}
+                        >
+                          <Send className="size-2.5" />
+                          <span>{t("Hỏi AI")}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
               // Router node
               return (
                 <div
@@ -1379,7 +1560,7 @@ export function WorkflowCanvas({
 
         {/* Bottom-left Fusion Hint Pill */}
         <div className="pointer-events-none sticky bottom-2 left-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3 py-1 text-[11px] text-ink-2 shadow-xs backdrop-blur">
-          <span>{t("Chuột phải để tạo nút · Kéo khung chọn nhiều nhân viên để gộp nhóm · Kéo chấm cổng để nối dây · Space + kéo để di chuyển")}</span>
+          <span>{t("Nhấp đúp tạo ý tưởng · Tab mọc nhánh con · Enter thêm nhánh ngang · Chuột phải gọi AI · Kéo chấm cổng nối dây · Space + kéo di chuyển")}</span>
         </div>
       </div>
 
@@ -1393,6 +1574,20 @@ export function WorkflowCanvas({
           {ctxMenu.kind === "canvas" && (
             <div className="flex flex-col gap-0.5 text-xs">
               <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-3">{t("Tạo nút mới tại đây")}</div>
+              <MenuBtn
+                icon={<Lightbulb className="size-3.5 text-amber-600" />}
+                label={t("Tạo nút ý tưởng phát tán cục bộ")}
+                onClick={() => {
+                  onCreateNode({
+                    kind: "idea",
+                    title: t("Ý tưởng mới"),
+                    x: ctxMenu.canvasX,
+                    y: ctxMenu.canvasY,
+                    config: { ideaColor: "amber", ideaStage: "spark" },
+                  });
+                  setCtxMenu(null);
+                }}
+              />
               <MenuBtn
                 icon={<UserPlus className="size-3.5 text-sky-600" />}
                 label={t("Tạo nhân viên AI mới")}
@@ -1704,6 +1899,52 @@ export function WorkflowCanvas({
                         onGroupSelectedEmployees(ids);
                       }}
                     />
+                  </>
+                )}
+
+                {node.kind === "idea" && (
+                  <>
+                    {onSpawnIdeaChild && (
+                      <MenuBtn
+                        icon={<Plus className="size-3.5 text-amber-600" />}
+                        label={t("Thêm nhánh ý tưởng con (Tab)")}
+                        onClick={() => {
+                          onSpawnIdeaChild(node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    {onSpawnIdeaSibling && (
+                      <MenuBtn
+                        icon={<Lightbulb className="size-3.5 text-amber-600" />}
+                        label={t("Thêm nhánh ý tưởng cùng cấp (Enter)")}
+                        onClick={() => {
+                          onSpawnIdeaSibling(node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    {onSendIdeaToDirectChat && (
+                      <MenuBtn
+                        icon={<MessageSquare className="size-3.5 text-sky-600" />}
+                        label={t("Gửi nhánh này chat AI riêng (phát tán tiếp)")}
+                        onClick={() => {
+                          onSendIdeaToDirectChat(node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    {onSendIdeaToGroupChat && (
+                      <MenuBtn
+                        icon={<MessagesSquare className="size-3.5 text-emerald-600" />}
+                        label={t("Gửi nhánh này cho nhóm AI thảo luận")}
+                        onClick={() => {
+                          onSendIdeaToGroupChat(node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    <div className="my-1 border-t border-line/70" />
                   </>
                 )}
 

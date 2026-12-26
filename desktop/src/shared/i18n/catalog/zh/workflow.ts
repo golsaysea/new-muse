@@ -591,6 +591,128 @@ const workflow: Catalog = {
   "Số vòng tiếp sức": "接力轮数",
   "{n} vòng nối tiếp": "连续 {n} 轮",
   "Tự duyệt toàn nhóm (tự chủ)": "整组自动批准（自主模式）",
+
+  // Build 6.6 — 本地思维发散节点、双向 AI 实时发散与美加澳新基督教短视频 8 组框架
+  "Ý tưởng mới": "新想法",
+  "Ý tưởng AI": "AI 灵感",
+  "Cần ít nhất một ý tưởng để thêm nhánh": "至少需要一条想法才能生成分支",
+  "Chủ đề phát tán ý tưởng": "思维发散核心主题",
+  "Bấm Tab để mọc nhánh con, Enter để thêm nhánh ngang, hoặc chuột phải gửi AI phát tán tiếp.":
+    "按 Tab 自动长出子分支，按 Enter 新增同级分支，或右键直接发给 AI 实时继续发散。",
+  "Móc nối nỗi đau 3 giây đầu": "前 3 秒真实痛点钩子",
+  "Đời sống thực tế tại Mỹ / Canada / Úc / NZ (lo âu, gia đình, mất ngủ…)":
+    "美/加/澳/新真实生活痛点（焦虑、家庭压力、深夜失眠…）",
+  "Câu chuyện / Lời cầu nguyện chính": "核心故事 / 场景代祷",
+  "30–50 giây chạm cảm xúc, có câu Kinh Thánh ứng dụng thực tế":
+    "30–50 秒走心叙事或代祷，结合可落地的圣经经文安慰",
+  "Kêu gọi bình luận & vào thông công": "分层评论互动与进团契引导",
+  "Ghim bình luận mời để lại lời xin cầu nguyện hoặc nhắn PRAY":
+    "置顶首评邀请留下代祷事项或私信 PRAY，自然导入团契",
+  "Cây phát tán đề tài Cơ Đốc (US/CA/AU/NZ)": "美加澳新基督教选题发散树",
+  "Ghi ý tưởng mới tại đây (Tab thêm nhánh) rồi nối vào Trung tâm khai thác đề tài để giao cho 5 nhóm chuyên trách.":
+    "在这里自由记录本地灵感（Tab 延伸分支），连入「选题痛点挖掘组」即可分派给 5 个内容专项组。",
+  "Trung tâm · Khai thác đề tài & nỗi đau bình luận": "中台 · 选题参考与评论痛点挖掘组",
+  "Thu thập nỗi đau thật từ bình luận FB/YT/TT Mỹ-Canada-Úc-NZ và phân luồng sang 5 nhóm nội dung.":
+    "专盯美加澳新 FB/YT/TT 爆款评论区真实焦虑与提问，整理需求单分派给 5 个专项内容组。",
+  "Nhóm 1 · Móc nối đời sống + Thiên Đàng (30%)": "专项 1 组 · 生活钩子 + 天堂视觉（30%）",
+  "Chủ lực kéo người xem chuẩn: 3s đầu móc nối đời sống Mỹ/Canada + hình ảnh Thiên Đàng chữa lành (FB Reels & TikTok).":
+    "拉新主力：前 3 秒美加生活痛点钩子 + 天堂治愈视觉，主打 FB Reels 与 TikTok。",
+  "30% · Đời sống + Thiên Đàng": "30% · 生活钩子 + 天堂",
+  "Nhóm 2 · Cầu nguyện đúng nỗi đau (25%)": "专项 2 组 · 痛点场景代祷（25%）",
+  "Chủ lực dẫn vào thông công: cầu nguyện theo từng hoàn cảnh (lo âu, gia đình, bệnh tật, mất ngủ) + ghim lời mời cầu thay.":
+    "团契转化主力：按具体困境（焦虑、家庭、疾病、失眠、丧亲）做代祷 + 置顶代祷邀请，主攻 Facebook。",
+  "25% · Cầu nguyện nỗi đau": "25% · 痛点场景代祷",
+  "Nhóm 3 · Chuyện Kinh Thánh & Làm chứng (20%)": "专项 3 组 · 圣经与见证短故事（20%）",
+  "Chuyện ngắn 35–60s (hy vọng Thiên Đàng, nhân vật Kinh Thánh, làm chứng biến đổi) — đánh mạnh YouTube Shorts & FB.":
+    "高粘性爆款组：35–60 秒沉浸式短故事（天堂盼望、圣经人物、真实见证），主攻 YT Shorts 与 FB。",
+  "20% · Truyện ngắn & Làm chứng": "20% · 短故事与见证",
+  "Nhóm 4 · Giải đáp đức tin & Phụ đề từng chữ (15%)": "专项 4 组 · 信仰解惑与逐字精讲（15%）",
+  "Nâng cấp dạng âm thanh + phụ đề từng chữ thành giải đáp thắc mắc thật & đính chính hiểu lầm Kinh Thánh.":
+    "权威收藏组：保留高完播逐字字幕优势，内容升级为真实属灵解惑与经文误区纠偏。",
+  "15% · Giải đáp & Từng chữ": "15% · 解惑与逐字精讲",
+  "Nhóm 5 · Câu ngắn tương tác đo từ khoá (10%)": "专项 5 组 · 轻互动短句测词（10%）",
+  "Sản xuất nhẹ chi phí thấp để đo từ khoá cảm xúc đang nóng, có bài chạy tốt chuyển ngay sang Nhóm 1–3 đào sâu.":
+    "日活测词组：低成本快签测高热情绪关键词，跑出高互动立刻转交 1–3 组深挖。",
+  "10% · Câu ngắn đo từ khoá": "10% · 短句测词",
+  "Trung tâm · Dựng hình, lồng tiếng & ghép FFmpeg": "中台 · 视觉与批处理合成组（FFmpeg）",
+  "Quản lý kho phong cảnh Mỹ/Canada, kho hoạt hình Thiên Đàng, lồng tiếng Anh & phụ đề 9:16.":
+    "统一管理美加风景库、天堂动画库、英文配音与 9:16 竖屏字幕合成渲染。",
+  "Cổng duyệt thành phẩm & chọn nhánh sửa": "成片预览与人工审核闸门",
+  "Xem trước thành phẩm 9:16 · Duyệt đăng bài hoặc trả lại chỉnh sửa.":
+    "在线预览 9:16 成片 · 审核放行发布或退回剪辑修改。",
+  "Trung tâm · Đăng bài (FB / YT / TT) & dẫn vào thông công": "中台 · 发布、评论承接与续贴复盘组",
+  "Đăng theo giờ Mỹ (EST 7–9am / 12–1pm / 7–9pm) · Ghim bình luận mời cầu thay · Báo bài hot để làm phần 2.":
+    "按美东黄金时段发帖（7–9am / 12–1pm / 7–9pm）· 首评置顶代祷引导 · 爆款触发 Part 2 续贴。",
+  "Kho mẫu Hook & Kịch bản Cơ Đốc (US/CA/AU/NZ)": "美加澳新基督教英文 Hook 与 SOP 模板库",
+  "Lịch đăng giờ Mỹ & Kịch bản ghim bình luận": "北美发布时段与置顶引流评论脚本",
+  "Đưa ý tưởng vào phân tích": "送入选题痛点分析",
+  "Chuyển kịch bản & tài nguyên": "移交脚本与分镜素材",
+  "Gửi bản dựng 9:16 duyệt": "提交 9:16 成片审核",
+  "Duyệt đạt → Đăng đa nền tảng": "审核通过 → 多平台发布",
+  "Chưa đạt → Trả sửa dựng/phụ đề": "未通过 → 退回修改剪辑/字幕",
+  "Chỉnh sửa thành phẩm theo góp ý sau:\n{{feedback}}\n\nBản gốc:\n{{input}}":
+    "请按以下审核意见返修成片：\n{{feedback}}\n\n原始版本：\n{{input}}",
+  "Phản hồi bình luận & chủ đề hot": "高互动评论与爆款话题回流",
+  "Tổng hợp chủ đề có nhiều bình luận thật / lời xin cầu nguyện để khai thác tiếp:\n{{input}}":
+    "汇总近期真实长评论与代祷需求最多的主题，供下一轮重点选题：\n{{input}}",
+  "Tuyến làm tiếp phần 2 (续贴)": "爆款续贴专线（Part 2）",
+  "Bài đăng đang nhận nhiều tương tác thật, hãy viết ngay Phần 2 cùng cảm xúc:\n{{input}}":
+    "该条帖子真实互动表现极佳，请立刻保持同风格创作 Part 2 续贴：\n{{input}}",
+  "Lịch & CTA": "时段与引流脚本",
+  "Cảm hứng": "灵感",
+  "Móc nối": "痛点钩子",
+  "Kịch bản": "脚本大纲",
+  "Chờ kiểm": "待验证",
+  "Chốt sản xuất": "已定稿",
+  "Thêm nút phát tán ý tưởng cục bộ (hoặc nhấp đúp vùng trống, bấm Tab để mọc nhánh)":
+    "新建本地思维发散节点（也可双击空白画布，选中按 Tab 长出子分支）",
+  "+ Ý tưởng": "+ 本地想法",
+  "Chèn khung 8 nhóm sản xuất video ngắn Cơ Đốc (Mỹ / Canada / Úc / NZ): 3 trung tâm + 5 nhóm nội dung + vòng lặp tiếp phần 2":
+    "一键插入美加澳新基督教短视频 8 组团队框架：3 个中台组 + 5 个内容专项组 + 爆款续贴闭环",
+  "Khung 8 nhóm Cơ Đốc": "基督教 8 组框架",
+  "Mở nhánh đã gập": "展开已折叠分支",
+  "Gập các nhánh con": "折叠子分支",
+  "Nhấp đúp để ghi chú · Bấm Tab thêm nhánh con · Enter thêm nhánh ngang":
+    "双击编辑笔记 · 按 Tab 长子分支 · 按 Enter 加同级分支",
+  "Thêm nhánh ý tưởng con (Tab)": "添加子想法分支（Tab）",
+  "Nhánh (Tab)": "子分支 (Tab)",
+  "Mang cả nhánh ý tưởng này chat trực tiếp với AI": "携带整条思维分支上下文直接找 AI 实时讨论",
+  "Hỏi AI": "问 AI",
+  "Nhấp đúp tạo ý tưởng · Tab mọc nhánh con · Enter thêm nhánh ngang · Chuột phải gọi AI · Kéo chấm cổng nối dây · Space + kéo di chuyển":
+    "双击空白新建想法 · Tab 长子分支 · Enter 加同级 · 右键叫 AI 发散 · 拖端口连线 · Space+拖动平移",
+  "Tạo nút ý tưởng phát tán cục bộ": "新建本地思维发散节点",
+  "Thêm nhánh ý tưởng cùng cấp (Enter)": "添加同级想法分支（Enter）",
+  "Gửi nhánh này chat AI riêng (phát tán tiếp)": "带分支发给单人 AI 实时继续发散",
+  "Gửi nhánh này cho nhóm AI thảo luận": "带分支发给群组 AI 多轮讨论",
+  "Giai đoạn ý tưởng": "想法阶段",
+  "Màu thẻ": "卡片颜色",
+  "Xanh da trời": "天空蓝",
+  "Tím sáng tạo": "创意紫",
+  "Hồng san hô": "珊瑚粉",
+  "Xám trung tính": "中性灰",
+  "+ Nhánh con (Tab)": "+ 子分支（Tab）",
+  "Chat AI riêng phát tán tiếp": "单人 AI 实时继续发散",
+  "Gửi nhóm AI thảo luận": "发给群组 AI 多轮讨论",
+  "Nội dung ý tưởng / dàn ý chi tiết": "想法正文 / 详细大纲笔记",
+  "Tách thành nhánh sơ đồ": "提取为思维分支",
+  "Đã chèn khung 8 nhóm sản xuất video ngắn Cơ Đốc (US/CA/AU/NZ)":
+    "已一键生成美加澳新基督教短视频 8 组团队框架",
+  "Đã tạo cây phát tán ý tưởng cục bộ trên sơ đồ": "已生成本地思维发散起始树",
+  "Chưa có nhân viên AI nào — hãy tạo nhân viên trước để chat trực tiếp":
+    "当前还没有 AI 员工 — 请先新建员工再发起单人实时对话",
+  "Dựa trên nhánh tư duy dưới đây, hãy giúp tôi phát tán thêm 3–5 ý tưởng cụ thể (dạng gạch đầu dòng) và đề xuất hướng triển khai:":
+    "请基于下面这条思维导图分支，帮我继续发散 3–5 个具体落地想法（用条列格式输出），并给出执行建议：",
+  "Chưa có nhóm AI nào — hãy tạo nhóm trước để thảo luận":
+    "当前还没有 AI 群组 — 请先新建群组再发起讨论",
+  "Cả nhóm cùng phát tán ý tưởng & phân công từ nhánh sơ đồ này:":
+    "请全组围绕下面这条思维导图分支展开头脑风暴并分工：",
+  "Không tìm thấy nội dung để tách thành nhánh": "没有可拆分为思维分支的内容",
+  "Đã tách {n} nhánh ý tưởng từ phản hồi AI lên sơ đồ": "已将 AI 回复拆分为 {n} 个思维分支节点挂到画布",
+  "Khung khởi tạo ban đầu": "初始框架模板",
+  "Bảng phát tán ý tưởng cục bộ (Tab / Enter mọc nhánh)": "本地思维发散白板（Tab / Enter 极速长分支）",
+  "Khung 8 nhóm video ngắn Cơ Đốc (Mỹ / Canada / Úc / NZ)": "美加澳新基督教短视频 8 组团队框架",
+  "Dây chuyền xưởng phim AI + Cổng duyệt sửa lỗi": "全流程影视产线 + 成片审核返修闸门",
+  "Bảng trống (chỉ có 1 cổng đầu vào)": "空白画布（仅含 1 个需求入口节点）",
 };
 
 export default workflow;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATALOG, CATALOG_JA, CATALOG_JA_PARTS, CATALOG_PARTS, CATALOG_ZH, CATALOG_ZH_PARTS } from "../src/shared/i18n/catalog";
+import { CATALOG, CATALOG_PARTS, CATALOG_ZH, CATALOG_ZH_PARTS } from "../src/shared/i18n/catalog";
 import { findCallKeys, findTexts } from "./i18nKeys";
 
 // Build 2.0 AC-I18N-03 — every Vietnamese UI text in the source has English, renderer text goes through t(), and the
@@ -66,11 +66,8 @@ describe("AC-I18N-03 translation coverage", () => {
       }
     expect(conflicts).toEqual([]);
   });
-  // Build 5.2 — Simplified Chinese and Japanese: complete, same placeholders, no English plural syntax left.
-  for (const [name, catalog, parts] of [
-    ["Chinese", CATALOG_ZH, CATALOG_ZH_PARTS],
-    ["Japanese", CATALOG_JA, CATALOG_JA_PARTS],
-  ] as const) {
+  // Build 6.6 — Simplified Chinese (UI supports Chinese & English only): complete, same placeholders, no English plural syntax left.
+  for (const [name, catalog, parts] of [["Chinese", CATALOG_ZH, CATALOG_ZH_PARTS]] as const) {
     it(`every English key has a ${name} entry with the same placeholders, and its parts do not disagree`, () => {
       const missing = Object.keys(CATALOG).filter((k) => catalog[k] === undefined);
       expect(missing).toEqual([]);
@@ -95,10 +92,8 @@ describe("AC-I18N-03 translation coverage", () => {
       expect(conflicts).toEqual([]);
     });
   }
-  it("Japanese text has no Simplified-Chinese-only characters and Chinese text has no kana", () => {
-    const simplified = /[账员们这为务设请录队库额图专业优传储则办动单发变启说时间对开关见长门问题页项验应该让还没过进运选择创删]/;
-    const ja = Object.entries(CATALOG_JA).filter(([, v]) => typeof v === "string" && simplified.test(v)).map(([k]) => k);
+  it("Chinese text has no Japanese kana", () => {
     const zh = Object.entries(CATALOG_ZH).filter(([, v]) => typeof v === "string" && /[\u3040-\u30ff]/.test(v)).map(([k]) => k);
-    expect({ ja, zh }).toEqual({ ja: [], zh: [] });
+    expect(zh).toEqual([]);
   });
 });

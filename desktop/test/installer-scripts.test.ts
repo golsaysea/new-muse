@@ -160,13 +160,17 @@ describe("Windows PowerShell 5.1 reads the scripts correctly", () => {
   });
 });
 
-describe("Build 5.2 four-language installation", () => {
-  for (const locale of ["en", "vi", "zh", "ja"] as const) {
+describe("Build 6.6 Chinese & English-only installation", () => {
+  for (const locale of ["zh", "en"] as const) {
     it(`${locale} is offered by setup and passed to the updater`, () => {
       expect(setup).toContain(`Name: "${locale}"`);
       expect(installerArgs(locale, "C:\\Test\\New-muse")).toContain(`/LANG=${locale}`);
     });
   }
+  it("setup excludes Vietnamese and Japanese from the installer wizard", () => {
+    expect(setup).not.toContain('Name: "vi"');
+    expect(setup).not.toContain('Name: "ja"');
+  });
   it("every install/uninstall message has four translations with the same format parameters", () => {
     for (const src of [install, uninstall]) {
       const calls = [...src.matchAll(/\bT\s+'((?:''|[^'])*)'\s+'((?:''|[^'])*)'\s+'((?:''|[^'])*)'\s+'((?:''|[^'])*)'/g)];

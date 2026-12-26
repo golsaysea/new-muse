@@ -55,7 +55,7 @@ export interface UpdaterDeps {
   /** Null when the app does not run from an installer-made folder (AC-UPD-08). */
   layout: InstallLayout | null;
   autoCheck(): boolean;
-  locale(): "en" | "vi" | "zh" | "ja";
+  locale(): "en" | "zh" | "vi";
   diskFree(dir: string): Promise<number | null>;
   inFlight(): number;
   /** `verbatim`: args are one ready Windows command line (cmd.exe quoting), passed without Node's own quoting. */

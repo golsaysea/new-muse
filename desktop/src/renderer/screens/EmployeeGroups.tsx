@@ -1,4 +1,4 @@
-import { AtSign, BookOpen, Check, CheckCheck, Copy, Crown, FolderKanban, GitBranch, Library, List, MessageSquare, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Settings2, Trash2, Users, Workflow } from "lucide-react";
+import { AtSign, BookOpen, Check, CheckCheck, Copy, Crown, FolderKanban, GitBranch, Library, Lightbulb, List, MessageSquare, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Settings2, Trash2, Users, Workflow } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clampGroupRounds,
@@ -21,7 +21,18 @@ import type { EmployeeView } from "@shared/employee/types";
 import type { StatusTone } from "@shared/accountMachine";
 import { formatNumber } from "@shared/format";
 import { t } from "@shared/i18n";
-import { DEFAULT_WORKFLOW_GRAPH_ID, type WorkflowAssetSyncResult, type WorkflowNode, type WorkflowNodeKind, type WorkflowPoint, type WorkflowPortSide, type WorkflowStepState } from "@shared/workflow";
+import {
+  collectBranchContext,
+  DEFAULT_WORKFLOW_GRAPH_ID,
+  extractIdeasFromReply,
+  type WorkflowAssetSyncResult,
+  type WorkflowNode,
+  type WorkflowNodeKind,
+  type WorkflowPoint,
+  type WorkflowPortSide,
+  type WorkflowPreset,
+  type WorkflowStepState,
+} from "@shared/workflow";
 import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBits";
 import { GroupMindMap } from "../components/GroupMindMap";
 import { WorkflowCanvas } from "../components/WorkflowCanvas";
@@ -99,9 +110,12 @@ export function EmployeeGroups({
   const [newSession, setNewSession] = useState<{ scope: GroupScope; mode: GroupMode; groupId: string | null; groupIds?: string[] } | null>(null);
   const [deleteSess, setDeleteSess] = useState<GroupSession | null>(null);
   const [pendingMention, setPendingMention] = useState<{ seq: number; text: string } | null>(null);
+  const [pendingDirectPrompt, setPendingDirectPrompt] = useState<{ seq: number; text: string; sourceNodeId?: string } | null>(null);
+  const [lastBrainstormAnchorId, setLastBrainstormAnchorId] = useState<string | null>(null);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
   const [newProjectDesc, setNewProjectDesc] = useState("");
+  const [newProjectTemplate, setNewProjectTemplate] = useState<"blank" | "brainstorm_starter" | "christian_studio" | "studio_pipeline">("brainstorm_starter");
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [forceRemoveEmpTarget, setForceRemoveEmpTarget] = useState<EmployeeView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -324,20 +338,121 @@ export function EmployeeGroups({
     }
   };
 
-  const wfApplyPreset = async (preset: "sync_team" | "video_loop" | "studio_pipeline") => {
+  const wfApplyPreset = async (preset: WorkflowPreset) => {
     try {
       await call("workflow.applyPreset", { graphId: wfGraphId, preset }, { quiet: true });
       pushToast(
         {
           tone: "ok",
           title:
-            preset === "studio_pipeline"
-              ? t("Đã chèn mẫu dây chuyền xưởng phim AI + cổng duyệt sửa lỗi")
-              : preset === "video_loop"
-                ? t("Đã chèn mẫu vòng lặp đội ngũ Video lên sơ đồ")
-                : t("Đã đồng bộ nhóm & nhân viên lên sơ đồ"),
+            preset === "christian_studio"
+              ? t("Đã chèn khung 8 nhóm sản xuất video ngắn Cơ Đốc (US/CA/AU/NZ)")
+              : preset === "brainstorm_starter"
+                ? t("Đã tạo cây phát tán ý tưởng cục bộ trên sơ đồ")
+                : preset === "studio_pipeline"
+                  ? t("Đã chèn mẫu dây chuyền xưởng phim AI + cổng duyệt sửa lỗi")
+                  : preset === "video_loop"
+                    ? t("Đã chèn mẫu vòng lặp đội ngũ Video lên sơ đồ")
+                    : t("Đã đồng bộ nhóm & nhân viên lên sơ đồ"),
         },
-        3000,
+        3200,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const wfSpawnIdea = async (anchorNodeId: string, mode: "child" | "sibling") => {
+    try {
+      const res = await call<{ createdNodes: WorkflowNode[] }>(
+        "workflow.spawnIdeaBranches",
+        {
+          graphId: wfGraphId,
+          parentNodeId: anchorNodeId,
+          mode,
+          items: [{ title: t("Ý tưởng mới") }],
+        },
+        { quiet: true },
+      );
+      const first = res.createdNodes[0];
+      if (first) {
+        setSelectedNodeIds([first.id]);
+        setSelectedEdgeId(null);
+        setLastBrainstormAnchorId(first.id);
+        if (viewLayout === "fusion_full") setViewLayout("fusion");
+        setViewPane("inspector");
+      }
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const wfToggleIdeaCollapse = async (node: WorkflowNode) => {
+    try {
+      await call("workflow.updateNode", { id: node.id, config: { ...node.config, collapsed: !node.config.collapsed } }, { quiet: true });
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const sendIdeaToDirectChat = (nodeId: string) => {
+    if (!workflowGraph) return;
+    if (employees.length === 0) {
+      pushToast({ tone: "attention", title: t("Chưa có nhân viên AI nào — hãy tạo nhân viên trước để chat trực tiếp") }, 4000);
+      return;
+    }
+    const ctx = collectBranchContext(workflowGraph, nodeId);
+    const prompt = `${t("Dựa trên nhánh tư duy dưới đây, hãy giúp tôi phát tán thêm 3–5 ý tưởng cụ thể (dạng gạch đầu dòng) và đề xuất hướng triển khai:")}\n\n${ctx}`;
+    setLastBrainstormAnchorId(nodeId);
+    setPendingDirectPrompt({ seq: Date.now(), text: prompt, sourceNodeId: nodeId });
+    if (!selectedDirectEmpId && employees[0]) setSelectedDirectEmpId(employees[0].id);
+    if (viewLayout === "fusion_full") setViewLayout("fusion");
+    setViewPane("direct");
+  };
+
+  const sendIdeaToGroupChat = (nodeId: string) => {
+    if (!workflowGraph) return;
+    if (groups.length === 0) {
+      pushToast({ tone: "attention", title: t("Chưa có nhóm AI nào — hãy tạo nhóm trước để thảo luận") }, 4000);
+      return;
+    }
+    const ctx = collectBranchContext(workflowGraph, nodeId);
+    const prompt = `${t("Cả nhóm cùng phát tán ý tưởng & phân công từ nhánh sơ đồ này:")}\n\n${ctx}`;
+    setLastBrainstormAnchorId(nodeId);
+    setPendingMention({ seq: Date.now(), text: prompt });
+    if (viewLayout === "fusion_full") setViewLayout("fusion");
+    if (!resolvedSessionId && activeGroup) {
+      openChatForGroups([activeGroup.id], "chat");
+    } else {
+      setViewPane("chat");
+    }
+  };
+
+  const extractReplyToCanvas = async (replyText: string, anchorNodeId?: string | null) => {
+    const ideas = extractIdeasFromReply(replyText, 6);
+    if (ideas.length === 0) {
+      pushToast({ tone: "attention", title: t("Không tìm thấy nội dung để tách thành nhánh") }, 3000);
+      return;
+    }
+    const anchor = anchorNodeId ?? lastBrainstormAnchorId ?? (selectedNodeIds.length === 1 ? selectedNodeIds[0]! : null);
+    try {
+      const res = await call<{ createdNodes: WorkflowNode[] }>(
+        "workflow.spawnIdeaBranches",
+        {
+          graphId: wfGraphId,
+          parentNodeId: anchor,
+          mode: "child",
+          items: ideas,
+        },
+        { quiet: true },
+      );
+      if (res.createdNodes[0]) setSelectedNodeIds(res.createdNodes.map((n) => n.id));
+      pushToast(
+        {
+          tone: "ok",
+          title: t("Đã tách {n} nhánh ý tưởng từ phản hồi AI lên sơ đồ", { n: formatNumber(res.createdNodes.length) }),
+        },
+        3500,
       );
     } catch (err) {
       pushToast({ tone: "danger", title: errText(err) }, 4500);
@@ -482,7 +597,11 @@ export function EmployeeGroups({
     if (!title || busy) return;
     setBusy(true);
     try {
-      await wfProjects.createProject(title, newProjectDesc.trim());
+      const created = await wfProjects.createProject(title, newProjectDesc.trim());
+      if (newProjectTemplate !== "blank") {
+        await call("workflow.applyPreset", { graphId: created.id, preset: newProjectTemplate }, { quiet: true });
+        await wfProjects.reloadActive();
+      }
       setSelectedNodeIds([]);
       setSelectedEdgeId(null);
       setNewProjectName("");
@@ -681,6 +800,11 @@ export function EmployeeGroups({
                 onForceDetachEmployee={(emp) => void forceDetachEmpNow(emp)}
                 onForceRemoveEmployee={(emp) => setForceRemoveEmpTarget(emp)}
                 onApproveGroupNode={(gid, nid) => void approveGroupAll(gid, nid)}
+                onSpawnIdeaChild={(pid) => void wfSpawnIdea(pid, "child")}
+                onSpawnIdeaSibling={(aid) => void wfSpawnIdea(aid, "sibling")}
+                onToggleIdeaCollapse={(node) => void wfToggleIdeaCollapse(node)}
+                onSendIdeaToDirectChat={sendIdeaToDirectChat}
+                onSendIdeaToGroupChat={sendIdeaToGroupChat}
                 onApplyPreset={(preset) => void wfApplyPreset(preset)}
                 onSyncAsset={(nid) => void wfSyncAsset(nid)}
                 onStartRunFromNode={(nid) => {
@@ -989,6 +1113,9 @@ export function EmployeeGroups({
             onOpenGroupChat={(gid) => openChatForGroups([gid], "chat")}
             onOpenEmployeeChat={openDirectChatForEmp}
             onSyncAsset={wfSyncAsset}
+            onSpawnIdeaChild={(nid) => void wfSpawnIdea(nid, "child")}
+            onSendIdeaToDirectChat={sendIdeaToDirectChat}
+            onSendIdeaToGroupChat={sendIdeaToGroupChat}
           />
         ) : viewPane === "library" && workflowGraph ? (
           <WorkflowLibraryPane
@@ -1023,11 +1150,19 @@ export function EmployeeGroups({
             employees={employees}
             onSelectEmployee={(id) => setSelectedDirectEmpId(id)}
             onControlAccount={(accId) => void controlMuseAccount(accId)}
+            pendingPrompt={pendingDirectPrompt}
+            onExtractToCanvas={(replyText, anchorId) => void extractReplyToCanvas(replyText, anchorId)}
           />
         ) : viewPane === "knowledge" && activeGroup ? (
           <GroupKnowledgePane key={activeGroup.id} group={activeGroup} employees={employees} />
         ) : resolvedSessionId && detail ? (
-          <GroupSessionRoom detail={detail} groups={groups} onReload={reload} pendingMention={pendingMention} />
+          <GroupSessionRoom
+            detail={detail}
+            groups={groups}
+            onReload={reload}
+            pendingMention={pendingMention}
+            onExtractToCanvas={(replyText) => void extractReplyToCanvas(replyText)}
+          />
         ) : loadingDetail ? (
           <div className="flex flex-1 items-center justify-center">
             <Spinner label={t("Đang tải")} />
@@ -1173,6 +1308,18 @@ export function EmployeeGroups({
               onChange={(e) => setNewProjectDesc(e.target.value)}
             />
           </Field>
+          <Field label={t("Khung khởi tạo ban đầu")} htmlFor="wf-project-tpl">
+            <Select
+              id="wf-project-tpl"
+              value={newProjectTemplate}
+              onChange={(e) => setNewProjectTemplate(e.target.value as typeof newProjectTemplate)}
+            >
+              <option value="brainstorm_starter">{t("Bảng phát tán ý tưởng cục bộ (Tab / Enter mọc nhánh)")}</option>
+              <option value="christian_studio">{t("Khung 8 nhóm video ngắn Cơ Đốc (Mỹ / Canada / Úc / NZ)")}</option>
+              <option value="studio_pipeline">{t("Dây chuyền xưởng phim AI + Cổng duyệt sửa lỗi")}</option>
+              <option value="blank">{t("Bảng trống (chỉ có 1 cổng đầu vào)")}</option>
+            </Select>
+          </Field>
         </div>
       </Dialog>
 
@@ -1210,11 +1357,13 @@ function GroupSessionRoom({
   groups,
   onReload,
   pendingMention,
+  onExtractToCanvas,
 }: {
   detail: NonNullable<ReturnType<typeof useGroupSessionDetail>["detail"]>;
   groups: Group[];
   onReload: () => void;
   pendingMention: { seq: number; text: string } | null;
+  onExtractToCanvas?: (replyText: string) => void;
 }) {
   const { session, messages, participants } = detail;
   const now = useNow(10_000);
@@ -1565,6 +1714,18 @@ function GroupSessionRoom({
                 <span className="ml-auto text-ink-3">{formatAgo(m.createdAt, now)}</span>
               </div>
               <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">{m.content}</div>
+              {!isUser && onExtractToCanvas && m.content.trim().length > 0 && (
+                <div className="mt-2 flex items-center justify-end border-t border-line/50 pt-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onExtractToCanvas(m.content)}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
+                  >
+                    <Lightbulb className="size-3" />
+                    <span>{t("Tách thành nhánh sơ đồ")}</span>
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}

@@ -7,8 +7,8 @@ import { getLocale } from "./i18n";
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const en = () => getLocale() !== "vi";
-/** Chinese and Japanese write dates the same way: 2026年11月2日. */
-const zh = () => getLocale() === "zh" || getLocale() === "ja";
+/** Simplified Chinese writes dates as 2026年11月2日. */
+const zh = () => getLocale() === "zh";
 const groupSep = () => (en() ? "," : ".");
 const decimal = (s: string) => (en() ? s : s.replace(".", ","));
 

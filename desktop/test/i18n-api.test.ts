@@ -23,7 +23,7 @@ afterEach(async () => {
 const VI_MARKS = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
 
 describe("AC-I18N-06 REST problem detail language", () => {
-  for (const locale of ["zh", "ja"] as const) {
+  for (const locale of ["zh"] as const) {
     it(`${locale}: REST respects caller language without changing the error code`, async () => {
       h = makeHarness(); rig = await makeApi(h, { failDelayMs: 0 });
       const wrong = rig.gen.slice(0, -2) + "zz";

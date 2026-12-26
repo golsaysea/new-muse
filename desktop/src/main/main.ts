@@ -13,7 +13,7 @@ import { EVENT_BATCH_MS, HEARTBEAT_MS } from "../shared/constants";
 import { UI_MAX_RANGE } from "../shared/execution";
 import type { EventBatchItem } from "../shared/ipc";
 import { formatDateTime, formatNumber } from "../shared/format";
-import { getLocale, isLocale, resolveStartLocale, setLocale, t } from "../shared/i18n";
+import { getLocale, isLocale, isUiLocale, normalizeUiLocale, resolveStartLocale, setLocale, t } from "../shared/i18n";
 import { registerSecret } from "../shared/redact";
 import type { CapabilityKey, JobKind } from "../shared/types";
 import type { AuthMeResponse } from "../shared/vibes";
@@ -195,12 +195,15 @@ async function boot(): Promise<void> {
   let bootFileLocale: string | null = null;
   try {
     const saved = fs.readFileSync(localeFile, "utf8").trim();
-    if (isLocale(saved)) {
+    if (isUiLocale(saved)) {
       bootFileLocale = saved;
       setLocale(saved);
+    } else if (saved) {
+      setLocale("zh");
     }
   } catch {
-    /* first run: DEFAULT_LOCALE (English) */
+    /* first run: default Simplified Chinese in desktop UI */
+    setLocale("zh");
   }
   const logger = new Logger(paths.logs);
   const launchRoute = routeFromArgv(process.argv);
@@ -1199,9 +1202,14 @@ async function boot(): Promise<void> {
   mark("core");
   createTray();
   // R124: a language picked in the EXE installer (written to ui-locale) is the first choice when none is saved yet.
-  const startLocale = resolveStartLocale(coord.hasStoredSetting("language") ? coord.settings().language : null, bootFileLocale);
-  if (startLocale.persist) coord.setSetting("language", startLocale.locale);
-  applyLocale(startLocale.locale);
+  // Desktop UI only exposes Simplified Chinese ("zh") and English ("en"); coerce any legacy vi/ja preference to "zh".
+  const storedLang = coord.hasStoredSetting("language") ? coord.settings().language : null;
+  const rawStart = resolveStartLocale(storedLang && isUiLocale(storedLang) ? storedLang : null, bootFileLocale);
+  const startUiLocale = !storedLang && !bootFileLocale ? "zh" : normalizeUiLocale(rawStart.locale);
+  if (rawStart.persist || (storedLang && !isUiLocale(storedLang))) {
+    coord.setSetting("language", startUiLocale);
+  }
+  applyLocale(startUiLocale);
   await coord.init({ deferSessionChecks: true });
   employees.recover();
   tasks.recover();

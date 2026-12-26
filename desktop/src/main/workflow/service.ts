@@ -31,10 +31,13 @@ import {
   type WorkflowEdgeKind,
   type WorkflowGraph,
   type WorkflowGraphSummary,
+  type WorkflowIdeaColor,
+  type WorkflowIdeaStage,
   type WorkflowNode,
   type WorkflowNodeConfig,
   type WorkflowNodeKind,
   type WorkflowPortSide,
+  type WorkflowPreset,
   type WorkflowTemplateItem,
   type WorkflowTriggerMode,
   type WorkflowViewport,
@@ -61,6 +64,7 @@ const DEFAULT_TITLE_BY_KIND: Record<WorkflowNodeKind, string> = {
   asset: "Tài sản đội nhóm",
   router: "Điều hướng điều kiện",
   tool: "Phụ kiện mô hình / Công cụ",
+  idea: "Ý tưởng mới",
 };
 
 const TONES = ["crimson", "pine", "amber", "sky", "violet", "teal"] as const;
@@ -895,13 +899,126 @@ export class WorkflowService {
   }
 
   /**
+   * Spawns 1–8 connected local brainstorm Idea nodes as children (`mode="child"`, to the right) or siblings
+   * (`mode="sibling"`, stacked underneath) of `parentNodeId` in a single atomic transaction.
+   */
+  spawnIdeaBranches(input: {
+    graphId?: string;
+    parentNodeId?: string | null;
+    mode?: "child" | "sibling";
+    items: { title: string; note?: string; ideaColor?: WorkflowIdeaColor; ideaStage?: WorkflowIdeaStage }[];
+  }): { graph: WorkflowGraph; createdNodes: WorkflowNode[] } {
+    const graph = this.getGraph(input.graphId ?? DEFAULT_WORKFLOW_GRAPH_ID);
+    const items = (input.items ?? []).slice(0, 8);
+    if (items.length === 0) throw new CommandError("Cần ít nhất một ý tưởng để thêm nhánh", "validation");
+    const t0 = this.now();
+    const mode = input.mode === "sibling" ? "sibling" : "child";
+    const anchor = input.parentNodeId ? graph.nodes.find((n) => n.id === input.parentNodeId) ?? null : null;
+
+    let wireParent: WorkflowNode | null = anchor;
+    if (mode === "sibling" && anchor) {
+      const parentEdge = graph.edges.find((e) => e.enabled && e.toNodeId === anchor.id && e.kind === "flow");
+      wireParent = parentEdge ? graph.nodes.find((n) => n.id === parentEdge.fromNodeId) ?? null : null;
+    }
+
+    const createdNodes: WorkflowNode[] = [];
+    this.store.tx(() => {
+      if (wireParent && wireParent.kind === "idea" && wireParent.config.collapsed) {
+        this.store.updateNode(wireParent.id, { config: { ...wireParent.config, collapsed: false } }, t0);
+      }
+
+      const w = DEFAULT_NODE_SIZE.idea.w;
+      const h = DEFAULT_NODE_SIZE.idea.h;
+      const gapY = 24;
+
+      let baseX = 120;
+      let startY = 120;
+      if (mode === "sibling" && anchor) {
+        baseX = anchor.x;
+        const siblingIds = wireParent
+          ? graph.edges.filter((e) => e.fromNodeId === wireParent!.id && e.kind === "flow").map((e) => e.toNodeId)
+          : [anchor.id];
+        const lowestBottom = siblingIds.reduce((m, sid) => {
+          const sn = graph.nodes.find((x) => x.id === sid);
+          return sn ? Math.max(m, sn.y + sn.h) : m;
+        }, anchor.y + anchor.h);
+        startY = snapCoord(lowestBottom + gapY);
+      } else if (wireParent) {
+        baseX = snapCoord(wireParent.x + wireParent.w + 88);
+        const existingChildren = graph.edges
+          .filter((e) => e.fromNodeId === wireParent!.id && e.kind === "flow")
+          .map((e) => graph.nodes.find((x) => x.id === e.toNodeId))
+          .filter((x): x is WorkflowNode => !!x);
+        if (existingChildren.length > 0) {
+          const lowestBottom = existingChildren.reduce((m, c) => Math.max(m, c.y + c.h), wireParent.y);
+          startY = snapCoord(lowestBottom + gapY);
+        } else {
+          const totalH = items.length * h + (items.length - 1) * gapY;
+          startY = snapCoord(Math.max(32, wireParent.y + Math.round((wireParent.h - totalH) / 2)));
+        }
+      } else {
+        const lowest = graph.nodes.reduce((m, n) => Math.max(m, n.y + n.h), 48);
+        startY = snapCoord(lowest + 36);
+      }
+
+      const palette: WorkflowIdeaColor[] = ["amber", "sky", "violet", "emerald", "rose", "slate"];
+      items.forEach((it, idx) => {
+        const color =
+          it.ideaColor ??
+          (wireParent?.kind === "idea" && wireParent.config.ideaColor ? wireParent.config.ideaColor : palette[idx % palette.length]);
+        const node = this.store.insertNode({
+          graphId: graph.id,
+          kind: "idea",
+          title: sanitizeNodeTitle(it.title, DEFAULT_TITLE_BY_KIND.idea),
+          refId: null,
+          x: baseX,
+          y: snapCoord(startY + idx * (h + gapY)),
+          w,
+          h,
+          config: sanitizeNodeConfig("idea", {
+            note: it.note ?? "",
+            ideaColor: color,
+            ideaStage: it.ideaStage ?? "spark",
+            collapsed: false,
+          }),
+          now: t0,
+        });
+        createdNodes.push(node);
+        if (wireParent && wireParent.kind !== "asset") {
+          this.store.insertEdge({
+            graphId: graph.id,
+            fromNodeId: wireParent.id,
+            fromPort: "out",
+            toNodeId: node.id,
+            toPort: "in",
+            kind: "flow",
+            label: "",
+            triggerMode: "manual",
+            conditionKeyword: "",
+            promptTemplate: "",
+            maxLoops: 1,
+            cooldownSec: 0,
+            enabled: true,
+            now: t0,
+          });
+        }
+      });
+    });
+
+    const next = this.decorateGraph(this.store.getGraph(graph.id)!);
+    this.emitGraph(next);
+    return { graph: next, createdNodes };
+  }
+
+  /**
    * Presets:
    * - `"sync_team"`: places any existing Groups or unassigned Employees not yet represented on the canvas.
    * - `"video_loop"`: self-looping AI Content Company blueprint (Research -> Video -> Publishing + Feedback & Sequel).
-   * - `"studio_pipeline"`: full end-to-end Production + External Models + QA Review & Rework Loop
-   *   (Brief -> Script Team -> Arena/ChatGPT Image Tool -> Colab/Flow Animation Tool -> FFmpeg Compose -> QA Review Gate -> Publish / Rework Image / Rework Animation).
+   * - `"studio_pipeline"`: full end-to-end Production + External Models + QA Review & Rework Loop.
+   * - `"brainstorm_starter"`: local freeform mind-map starter tree ready for Tab/Enter branching + AI chat.
+   * - `"christian_studio"`: 8-group US/CA/AU/NZ Christian Short-Form Video Matrix (3 mid-office + 5 content groups + SOP assets + feedback loop).
    */
-  applyPreset(graphId: string, preset: "sync_team" | "video_loop" | "studio_pipeline"): WorkflowGraph {
+  applyPreset(graphId: string, preset: WorkflowPreset): WorkflowGraph {
     const graph = this.getGraph(graphId);
     const t0 = this.now();
 
@@ -960,6 +1077,324 @@ export class WorkflowService {
       const next = this.store.getGraph(graph.id)!;
       this.emitGraph(next);
       return this.decorateGraph(next);
+    }
+
+    if (preset === "brainstorm_starter") {
+      this.store.tx(() => {
+        const baseY = graph.nodes.length === 0 ? 176 : snapCoord(graph.nodes.reduce((m, n) => Math.max(m, n.y + n.h), 0) + 128);
+        const root = this.store.insertNode({
+          graphId: graph.id,
+          kind: "idea",
+          title: "Chủ đề phát tán ý tưởng",
+          x: 64,
+          y: baseY + 144,
+          w: DEFAULT_NODE_SIZE.idea.w,
+          h: DEFAULT_NODE_SIZE.idea.h,
+          config: sanitizeNodeConfig("idea", {
+            note: "Bấm Tab để mọc nhánh con, Enter để thêm nhánh ngang, hoặc chuột phải gửi AI phát tán tiếp.",
+            ideaColor: "amber",
+            ideaStage: "spark",
+          }),
+          now: t0,
+        });
+        const branches: { title: string; note: string; color: WorkflowIdeaColor; stage: WorkflowIdeaStage; dy: number }[] = [
+          { title: "Móc nối nỗi đau 3 giây đầu", note: "Đời sống thực tế tại Mỹ / Canada / Úc / NZ (lo âu, gia đình, mất ngủ…)", color: "rose", stage: "hook", dy: 0 },
+          { title: "Câu chuyện / Lời cầu nguyện chính", note: "30–50 giây chạm cảm xúc, có câu Kinh Thánh ứng dụng thực tế", color: "sky", stage: "script", dy: 152 },
+          { title: "Kêu gọi bình luận & vào thông công", note: "Ghim bình luận mời để lại lời xin cầu nguyện hoặc nhắn PRAY", color: "emerald", stage: "ready", dy: 304 },
+        ];
+        for (const b of branches) {
+          const child = this.store.insertNode({
+            graphId: graph.id,
+            kind: "idea",
+            title: b.title,
+            x: 392,
+            y: baseY + b.dy,
+            w: DEFAULT_NODE_SIZE.idea.w,
+            h: DEFAULT_NODE_SIZE.idea.h,
+            config: sanitizeNodeConfig("idea", { note: b.note, ideaColor: b.color, ideaStage: b.stage }),
+            now: t0,
+          });
+          this.store.insertEdge({
+            graphId: graph.id,
+            fromNodeId: root.id,
+            fromPort: "out",
+            toNodeId: child.id,
+            toPort: "in",
+            kind: "flow",
+            label: "",
+            triggerMode: "manual",
+            conditionKeyword: "",
+            promptTemplate: "",
+            maxLoops: 1,
+            cooldownSec: 0,
+            enabled: true,
+            now: t0,
+          });
+        }
+      });
+      const next = this.decorateGraph(this.store.getGraph(graph.id)!);
+      this.emitGraph(next);
+      return next;
+    }
+
+    if (preset === "christian_studio") {
+      this.store.tx(() => {
+        const baseY = graph.nodes.length === 0 ? 160 : snapCoord(graph.nodes.reduce((m, n) => Math.max(m, n.y + n.h), 0) + 192);
+        const existingGroups = this.groups.listGroups();
+        const findGroupByHint = (re: RegExp) => existingGroups.find((g) => re.test(`${g.name} ${g.description}`))?.id ?? null;
+
+        const ideaRoot = this.store.insertNode({
+          graphId: graph.id,
+          kind: "idea",
+          title: "Cây phát tán đề tài Cơ Đốc (US/CA/AU/NZ)",
+          x: 48,
+          y: baseY + 460,
+          w: DEFAULT_NODE_SIZE.idea.w,
+          h: DEFAULT_NODE_SIZE.idea.h,
+          config: sanitizeNodeConfig("idea", {
+            note: "Ghi ý tưởng mới tại đây (Tab thêm nhánh) rồi nối vào Trung tâm khai thác đề tài để giao cho 5 nhóm chuyên trách.",
+            ideaColor: "amber",
+            ideaStage: "spark",
+          }),
+          now: t0,
+        });
+
+        const researchGrp = this.store.insertNode({
+          graphId: graph.id,
+          kind: "group",
+          title: "Trung tâm · Khai thác đề tài & nỗi đau bình luận",
+          refId: findGroupByHint(/đề tài|选题|tham khảo|参考|research/i),
+          x: 368,
+          y: baseY + 420,
+          w: DEFAULT_NODE_SIZE.group.w,
+          h: DEFAULT_NODE_SIZE.group.h,
+          config: { tone: "sky", note: "Thu thập nỗi đau thật từ bình luận FB/YT/TT Mỹ-Canada-Úc-NZ và phân luồng sang 5 nhóm nội dung." },
+          now: t0,
+        });
+
+        const specSpecs: {
+          title: string;
+          hint: RegExp;
+          tone: NonNullable<WorkflowNodeConfig["tone"]>;
+          note: string;
+          edgeLabel: string;
+        }[] = [
+          {
+            title: "Nhóm 1 · Móc nối đời sống + Thiên Đàng (30%)",
+            hint: /thiên đàng|天堂|hook|钩子/i,
+            tone: "crimson",
+            note: "Chủ lực kéo người xem chuẩn: 3s đầu móc nối đời sống Mỹ/Canada + hình ảnh Thiên Đàng chữa lành (FB Reels & TikTok).",
+            edgeLabel: "30% · Đời sống + Thiên Đàng",
+          },
+          {
+            title: "Nhóm 2 · Cầu nguyện đúng nỗi đau (25%)",
+            hint: /cầu nguyện|祷告|prayer/i,
+            tone: "pine",
+            note: "Chủ lực dẫn vào thông công: cầu nguyện theo từng hoàn cảnh (lo âu, gia đình, bệnh tật, mất ngủ) + ghim lời mời cầu thay.",
+            edgeLabel: "25% · Cầu nguyện nỗi đau",
+          },
+          {
+            title: "Nhóm 3 · Chuyện Kinh Thánh & Làm chứng (20%)",
+            hint: /chuyện|故事|làm chứng|见证|story/i,
+            tone: "violet",
+            note: "Chuyện ngắn 35–60s (hy vọng Thiên Đàng, nhân vật Kinh Thánh, làm chứng biến đổi) — đánh mạnh YouTube Shorts & FB.",
+            edgeLabel: "20% · Truyện ngắn & Làm chứng",
+          },
+          {
+            title: "Nhóm 4 · Giải đáp đức tin & Phụ đề từng chữ (15%)",
+            hint: /giải đáp|解惑|phụ đề|逐字|reels/i,
+            tone: "amber",
+            note: "Nâng cấp dạng âm thanh + phụ đề từng chữ thành giải đáp thắc mắc thật & đính chính hiểu lầm Kinh Thánh.",
+            edgeLabel: "15% · Giải đáp & Từng chữ",
+          },
+          {
+            title: "Nhóm 5 · Câu ngắn tương tác đo từ khoá (10%)",
+            hint: /câu ngắn|短句|测词|quote/i,
+            tone: "teal",
+            note: "Sản xuất nhẹ chi phí thấp để đo từ khoá cảm xúc đang nóng, có bài chạy tốt chuyển ngay sang Nhóm 1–3 đào sâu.",
+            edgeLabel: "10% · Câu ngắn đo từ khoá",
+          },
+        ];
+
+        const specNodes = specSpecs.map((sp, i) =>
+          this.store.insertNode({
+            graphId: graph.id,
+            kind: "group",
+            title: sp.title,
+            refId: findGroupByHint(sp.hint),
+            x: 784,
+            y: baseY + i * 240,
+            w: DEFAULT_NODE_SIZE.group.w,
+            h: DEFAULT_NODE_SIZE.group.h,
+            config: { tone: sp.tone, note: sp.note },
+            now: t0,
+          }),
+        );
+
+        const editGrp = this.store.insertNode({
+          graphId: graph.id,
+          kind: "group",
+          title: "Trung tâm · Dựng hình, lồng tiếng & ghép FFmpeg",
+          refId: findGroupByHint(/dựng|剪辑|合成|video|ffmpeg/i),
+          x: 1200,
+          y: baseY + 420,
+          w: DEFAULT_NODE_SIZE.group.w,
+          h: DEFAULT_NODE_SIZE.group.h,
+          config: { tone: "crimson", note: "Quản lý kho phong cảnh Mỹ/Canada, kho hoạt hình Thiên Đàng, lồng tiếng Anh & phụ đề 9:16." },
+          now: t0,
+        });
+
+        const reviewGate = this.store.insertNode({
+          graphId: graph.id,
+          kind: "output",
+          title: "Cổng duyệt thành phẩm & chọn nhánh sửa",
+          x: 1584,
+          y: baseY + 464,
+          w: DEFAULT_NODE_SIZE.output.w,
+          h: DEFAULT_NODE_SIZE.output.h,
+          config: { targetType: "review_gate", note: "Xem trước thành phẩm 9:16 · Duyệt đăng bài hoặc trả lại chỉnh sửa." },
+          now: t0,
+        });
+
+        const publishGrp = this.store.insertNode({
+          graphId: graph.id,
+          kind: "group",
+          title: "Trung tâm · Đăng bài (FB / YT / TT) & dẫn vào thông công",
+          refId: findGroupByHint(/đăng|发帖|publish|团契|fellowship/i),
+          x: 1888,
+          y: baseY + 420,
+          w: DEFAULT_NODE_SIZE.group.w,
+          h: DEFAULT_NODE_SIZE.group.h,
+          config: { tone: "pine", note: "Đăng theo giờ Mỹ (EST 7–9am / 12–1pm / 7–9pm) · Ghim bình luận mời cầu thay · Báo bài hot để làm phần 2." },
+          now: t0,
+        });
+
+        const hooksAsset = this.store.insertNode({
+          graphId: graph.id,
+          kind: "asset",
+          title: "Kho mẫu Hook & Kịch bản Cơ Đốc (US/CA/AU/NZ)",
+          x: 784,
+          y: Math.max(24, baseY - 144),
+          w: DEFAULT_NODE_SIZE.asset.w + 48,
+          h: DEFAULT_NODE_SIZE.asset.h,
+          config: {
+            assetKind: "skill",
+            slug: "us-christian-shortform-sop",
+            content: [
+              "---",
+              "name: US/CA/AU/NZ Christian Short-Form SOP",
+              "description: Proven hooks, 35-60s structures, and 2-tier fellowship CTAs for FB Reels, YT Shorts & TikTok",
+              "---",
+              "",
+              "# Proven 3-Second Hooks",
+              "- Life + Heaven: \"If you've been holding back tears all week, pause for 20 seconds...\"",
+              "- Specific Prayer: \"A 30-second prayer for the mother crying in her car right now.\"",
+              "- Real Question: \"Why does God feel completely silent when life falls apart?\"",
+              "- Bible Story: \"The night Peter thought he failed Jesus forever — what happened next.\"",
+              "- Myth Busting: \"3 things Christians think are in the Bible, but actually aren't.\"",
+              "",
+              "# Two-Tier Conversion Funnel",
+              "1. End-of-video CTA (reach): \"Type 'PEACE' if you needed this reminder today.\"",
+              "2. Pinned First Comment (fellowship): \"If you're carrying a heavy burden today, drop a short prayer request below or message us 'PRAY' — our small fellowship prays through every single name tonight.\"",
+            ].join("\n"),
+          },
+          now: t0,
+        });
+
+        const scheduleAsset = this.store.insertNode({
+          graphId: graph.id,
+          kind: "asset",
+          title: "Lịch đăng giờ Mỹ & Kịch bản ghim bình luận",
+          x: 1888,
+          y: Math.max(24, baseY + 256),
+          w: DEFAULT_NODE_SIZE.asset.w + 48,
+          h: DEFAULT_NODE_SIZE.asset.h,
+          config: {
+            assetKind: "prompt_template",
+            slug: "us-publish-fellowship-cta",
+            content: [
+              "Posting Windows (US Eastern / EST):",
+              "- 07:30 AM EST: Specific Morning Prayer (FB Reels)",
+              "- 12:15 PM EST: Faith Q&A / Kinetic Captions (YT Shorts + TikTok)",
+              "- 08:00 PM EST: Life Hook + Heaven / Testimony Story (FB Reels + YT Shorts)",
+              "",
+              "Trigger Sequel ('续贴') whenever a post exceeds 2x average long comments or 5+ prayer requests.",
+            ].join("\n"),
+          },
+          now: t0,
+        });
+
+        const addEdge = (
+          from: string,
+          to: string,
+          label: string,
+          kind: WorkflowEdgeKind = "flow",
+          fromPort: WorkflowPortSide = "out",
+          toPort: WorkflowPortSide = "in",
+          kw = "",
+          tpl = "",
+        ) =>
+          this.store.insertEdge({
+            graphId: graph.id,
+            fromNodeId: from,
+            fromPort,
+            toNodeId: to,
+            toPort,
+            kind,
+            label,
+            triggerMode: kind === "asset" ? "manual" : "approval",
+            conditionKeyword: kw,
+            promptTemplate: tpl,
+            maxLoops: 3,
+            cooldownSec: 60,
+            enabled: true,
+            now: t0,
+          });
+
+        addEdge(ideaRoot.id, researchGrp.id, "Đưa ý tưởng vào phân tích");
+        specNodes.forEach((sn, idx) => {
+          addEdge(researchGrp.id, sn.id, specSpecs[idx]!.edgeLabel);
+          addEdge(sn.id, editGrp.id, "Chuyển kịch bản & tài nguyên");
+        });
+        addEdge(editGrp.id, reviewGate.id, "Gửi bản dựng 9:16 duyệt");
+        addEdge(reviewGate.id, publishGrp.id, "Duyệt đạt → Đăng đa nền tảng");
+        addEdge(
+          reviewGate.id,
+          editGrp.id,
+          "Chưa đạt → Trả sửa dựng/phụ đề",
+          "feedback",
+          "out",
+          "in",
+          "",
+          "Chỉnh sửa thành phẩm theo góp ý sau:\n{{feedback}}\n\nBản gốc:\n{{input}}",
+        );
+        addEdge(
+          publishGrp.id,
+          researchGrp.id,
+          "Phản hồi bình luận & chủ đề hot",
+          "feedback",
+          "out",
+          "in",
+          "",
+          "Tổng hợp chủ đề có nhiều bình luận thật / lời xin cầu nguyện để khai thác tiếp:\n{{input}}",
+        );
+        addEdge(
+          publishGrp.id,
+          specNodes[0]!.id,
+          "Tuyến làm tiếp phần 2 (续贴)",
+          "feedback",
+          "out",
+          "in",
+          "续贴",
+          "Bài đăng đang nhận nhiều tương tác thật, hãy viết ngay Phần 2 cùng cảm xúc:\n{{input}}",
+        );
+        addEdge(hooksAsset.id, specNodes[0]!.id, "SOP & Hook", "asset", "asset_out", "asset");
+        addEdge(scheduleAsset.id, publishGrp.id, "Lịch & CTA", "asset", "asset_out", "asset");
+      });
+
+      const next = this.decorateGraph(this.store.getGraph(graph.id)!);
+      this.emitGraph(next);
+      return next;
     }
 
     if (preset === "studio_pipeline") {

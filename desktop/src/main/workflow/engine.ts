@@ -452,6 +452,16 @@ export class WorkflowEngine {
         return;
       }
 
+      // 2b. Local Brainstorm Idea node -> formats idea title + notes and passes cleanly downstream
+      if (node.kind === "idea") {
+        const note = (node.config.note || "").trim();
+        const combined = [node.title, note, inputText].filter((s) => s.trim().length > 0).join("\n\n");
+        const doneStep = this.store.updateStep(step.id, { state: "done", outputText: combined, endedAt: this.now() })!;
+        this.audit("step_done", node.title, runId, node.id);
+        await this.advanceFromStep(runId, graph, node, doneStep);
+        return;
+      }
+
       // 3. Single AI Employee node -> real TaskService.assign
       if (node.kind === "employee") {
         if (!node.refId) throw new CommandError("Nút nhân viên AI chưa gắn với nhân viên thực tế", "validation");

@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.9",
+    date: "2026-12-26",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add Local Mind-Map Brainstorming (Idea cards with color tags, stages, double-click creation, Tab child / Enter sibling keyboard branching, subtree collapse) connected bidirectionally with live 1-on-1 AI Chat and Group Relay (send full branch context to AI and extract AI replies straight back onto the canvas); add one-click 8-Group US/CA/AU/NZ Christian Short-Form Studio blueprint (3 mid-office hubs + 5 specialized content teams + English Hook/SOP/Pinned-Prayer CTA assets + sequel loop); simplify desktop UI and Windows installer strictly to Simplified Chinese and English.",
+        vi: "Bổ sung chế độ phát tán ý tưởng cục bộ trên Sơ đồ tư duy (thẻ Ý tưởng phân màu & giai đoạn, nhấp đúp tạo mới, phím Tab thêm nhánh con / Enter thêm nhánh ngang, gập mở nhánh) liên thông hai chiều với Chat AI trực tiếp & Phòng họp nhóm; thêm khung 8 nhóm sản xuất video ngắn Cơ Đốc (Mỹ/Canada/Úc/NZ) một chạm kèm SOP & vòng lặp tiếp phần 2; tinh gọn giao diện và trình cài đặt chỉ giữ Tiếng Trung giản thể và Tiếng Anh.",
+        zh: "新增本地思维发散模式（彩色/阶段想法节点、双击画布新建、Tab 长子分支 / Enter 加同级分支、子分支折叠展开）并与单人 AI 实时对话及群组多轮接力双向打通（一键携整条分支找 AI 发散、AI 回复一键拆成思维分支回流画布）；内置「美加澳新基督教短视频 8 组团队框架」一键蓝图（3 中台 + 5 内容专项组 + 英文 Hook/置顶代祷 SOP 资产 + 续贴闭环）；软件界面与 Windows 安装向导精简为仅保留简体中文与 English。",
+        ja: "ローカル発想マップ（Ideaノード・Tab/Enter分岐・折りたたみ）とライブAI双方向連携、8チーム動画スタジオ構成テンプレートを追加し、UIとインストーラーを中国語（簡体字）・英語の2言語に整理しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.8",
     date: "2026-12-23",
     bytes: null,

@@ -22,7 +22,11 @@ export const WORKFLOW_DEFAULT_COOLDOWN_SEC = 60;
 export const WORKFLOW_MAX_RUN_STEPS = 40;
 export const WORKFLOW_DEDUP_WINDOW_MS = 5 * 60 * 1000;
 
-export type WorkflowNodeKind = "employee" | "group" | "input" | "output" | "asset" | "router" | "tool";
+export type WorkflowNodeKind = "employee" | "group" | "input" | "output" | "asset" | "router" | "tool" | "idea";
+
+export type WorkflowIdeaColor = "amber" | "sky" | "violet" | "emerald" | "rose" | "slate";
+export type WorkflowIdeaStage = "spark" | "hook" | "script" | "review" | "ready";
+export type WorkflowPreset = "sync_team" | "video_loop" | "studio_pipeline" | "christian_studio" | "brainstorm_starter";
 
 export type WorkflowInputSource = "manual" | "portal" | "webhook" | "schedule" | "local_watch";
 export type WorkflowOutputTarget = "upstream" | "local_dir" | "portal" | "webhook" | "review_gate";
@@ -72,8 +76,12 @@ export interface WorkflowNodeConfig {
   hasSecret?: boolean;
   /** Router node settings */
   defaultRouteLabel?: string;
-  /** Group node display / behavior */
+  /** Group / Idea node display / behavior (collapse child brainstorm branches) */
   collapsed?: boolean;
+  /** Local brainstorm Idea card color tag */
+  ideaColor?: WorkflowIdeaColor;
+  /** Local brainstorm Idea card workflow stage */
+  ideaStage?: WorkflowIdeaStage;
   /** Tone override for visual grouping */
   tone?: "crimson" | "pine" | "amber" | "sky" | "violet" | "teal";
   /** Optional subtitle / note displayed on node card */

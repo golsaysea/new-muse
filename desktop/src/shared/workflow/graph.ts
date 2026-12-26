@@ -3,6 +3,9 @@ import type {
   WorkflowBrowserMode,
   WorkflowEdge,
   WorkflowEdgeKind,
+  WorkflowGraph,
+  WorkflowIdeaColor,
+  WorkflowIdeaStage,
   WorkflowInputSource,
   WorkflowNode,
   WorkflowNodeConfig,
@@ -40,6 +43,7 @@ export const DEFAULT_NODE_SIZE: Record<WorkflowNodeKind, { w: number; h: number 
   asset: { w: 224, h: 112 },
   router: { w: 210, h: 102 },
   tool: { w: 244, h: 122 },
+  idea: { w: 240, h: 128 },
 };
 
 export const VALID_NODE_KINDS: ReadonlySet<WorkflowNodeKind> = new Set([
@@ -50,6 +54,24 @@ export const VALID_NODE_KINDS: ReadonlySet<WorkflowNodeKind> = new Set([
   "asset",
   "router",
   "tool",
+  "idea",
+]);
+
+export const VALID_IDEA_COLORS: ReadonlySet<WorkflowIdeaColor> = new Set([
+  "amber",
+  "sky",
+  "violet",
+  "emerald",
+  "rose",
+  "slate",
+]);
+
+export const VALID_IDEA_STAGES: ReadonlySet<WorkflowIdeaStage> = new Set([
+  "spark",
+  "hook",
+  "script",
+  "review",
+  "ready",
 ]);
 
 export const VALID_INPUT_SOURCES: ReadonlySet<WorkflowInputSource> = new Set([
@@ -304,6 +326,10 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
     if (typeof src.defaultRouteLabel === "string") out.defaultRouteLabel = cleanSingleLine(src.defaultRouteLabel, 80);
   } else if (kind === "group") {
     if (typeof src.collapsed === "boolean") out.collapsed = src.collapsed;
+  } else if (kind === "idea") {
+    out.ideaColor = VALID_IDEA_COLORS.has(src.ideaColor as WorkflowIdeaColor) ? (src.ideaColor as WorkflowIdeaColor) : "amber";
+    out.ideaStage = VALID_IDEA_STAGES.has(src.ideaStage as WorkflowIdeaStage) ? (src.ideaStage as WorkflowIdeaStage) : "spark";
+    if (typeof src.collapsed === "boolean") out.collapsed = src.collapsed;
   }
   return out;
 }
@@ -319,6 +345,7 @@ export function nodePorts(kind: WorkflowNodeKind): readonly WorkflowPortSide[] {
       return ["asset_out"];
     case "router":
     case "tool":
+    case "idea":
       return ["in", "out"];
     case "employee":
     case "group":
@@ -501,4 +528,148 @@ export function boundingBoxOfNodes(nodes: readonly Pick<WorkflowNode, "x" | "y" 
     w: Math.max(DEFAULT_NODE_SIZE.group.w, snapCoord(maxX - minX + pad * 2)),
     h: Math.max(DEFAULT_NODE_SIZE.group.h, snapCoord(maxY - minY + pad * 2)),
   };
+}
+
+/**
+ * Walks upstream connected idea/input/asset nodes (BFS with cycle guard) and formats a crisp structured brief
+ * ready to send straight to live 1-on-1 AI chat or Group Relay discussion.
+ */
+export function collectBranchContext(graph: Pick<WorkflowGraph, "nodes" | "edges">, nodeId: string, maxDepth = 6): string {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const start = byId.get(nodeId);
+  if (!start) return "";
+
+  const incoming = new Map<string, string[]>();
+  for (const e of graph.edges) {
+    if (!e.enabled) continue;
+    const list = incoming.get(e.toNodeId) ?? [];
+    list.push(e.fromNodeId);
+    incoming.set(e.toNodeId, list);
+  }
+
+  const visited = new Set<string>([nodeId]);
+  const depthMap = new Map<string, number>([[nodeId, 0]]);
+  const queue: { id: string; depth: number }[] = [{ id: nodeId, depth: 0 }];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (cur.depth >= maxDepth) continue;
+    for (const prevId of incoming.get(cur.id) ?? []) {
+      if (visited.has(prevId)) continue;
+      visited.add(prevId);
+      depthMap.set(prevId, cur.depth + 1);
+      queue.push({ id: prevId, depth: cur.depth + 1 });
+    }
+  }
+
+  const ordered = [...visited]
+    .map((id) => ({ node: byId.get(id)!, depth: depthMap.get(id) ?? 0 }))
+    .filter((x) => !!x.node)
+    .sort((a, b) => b.depth - a.depth || a.node.y - b.node.y);
+
+  const lines: string[] = [];
+  for (const { node } of ordered) {
+    const body = (node.config.note || node.config.content || node.config.defaultBrief || "").trim();
+    const header = node.id === nodeId ? `★ ${node.title}` : `• ${node.title}`;
+    lines.push(body ? `${header}\n${body}` : header);
+  }
+  return lines.join("\n\n").trim();
+}
+
+/**
+ * Extracts 1–6 structured idea cards from an AI reply (numbered lists, bullets, or headings) so users can drop
+ * live AI brainstorm outputs straight back onto the mind-map canvas as connected child branches.
+ */
+export function extractIdeasFromReply(replyText: string, maxItems = 6): { title: string; note: string }[] {
+  const clean = replyText.replace(/\r\n?/g, "\n").trim();
+  if (!clean) return [];
+  const cap = Math.max(1, Math.min(8, maxItems));
+  const items: { title: string; note: string }[] = [];
+
+  // 1. Try extracting markdown bullet / numbered / heading items
+  const lines = clean.split("\n");
+  let cur: { title: string; notes: string[] } | null = null;
+  const pushCur = () => {
+    if (!cur) return;
+    const title = cleanSingleLine(cur.title.replace(/^\*+|\*+$/g, ""), WORKFLOW_TITLE_MAX);
+    const note = cur.notes.join("\n").trim().slice(0, 1200);
+    if (title) items.push({ title, note });
+    cur = null;
+  };
+
+  const itemRe = /^(?:\s*(?:[-*•]|(?:\d{1,2}[.)、]))\s+|\s*#{2,4}\s+)(.+)$/;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const m = itemRe.exec(rawLine);
+    if (m) {
+      pushCur();
+      const body = m[1]!.replace(/\*\*(.+?)\*\*/g, "$1").trim();
+      const splitIdx = body.search(/[:：—–-]\s+/);
+      if (splitIdx > 2 && splitIdx <= 60) {
+        cur = { title: body.slice(0, splitIdx).trim(), notes: [body.slice(splitIdx).replace(/^[:：—–-]\s*/, "").trim()] };
+      } else {
+        cur = { title: body.slice(0, 72), notes: body.length > 72 ? [body] : [] };
+      }
+    } else if (cur) {
+      cur.notes.push(line.replace(/\*\*(.+?)\*\*/g, "$1"));
+    }
+  }
+  pushCur();
+
+  if (items.length > 0) return items.slice(0, cap);
+
+  // 2. Fallback: split by paragraphs into concise cards
+  const paras = clean
+    .split(/\n{2,}/)
+    .map((p) => p.replace(/\*\*(.+?)\*\*/g, "$1").trim())
+    .filter(Boolean);
+  for (const p of paras.slice(0, cap)) {
+    const firstLine = p.split("\n")[0]!.trim();
+    const title = cleanSingleLine(firstLine.slice(0, 72), WORKFLOW_TITLE_MAX) || "Ý tưởng AI";
+    const note = p.length > 72 || p.includes("\n") ? p.slice(0, 1200) : "";
+    items.push({ title, note });
+  }
+  return items;
+}
+
+/** Computes descendant idea nodes hidden by any `idea` node with `config.collapsed === true`. */
+export function hiddenByCollapse(graph: Pick<WorkflowGraph, "nodes" | "edges">): {
+  hiddenNodeIds: Set<string>;
+  collapsedCounts: Map<string, number>;
+} {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const outgoing = new Map<string, string[]>();
+  const incomingCount = new Map<string, number>();
+  for (const e of graph.edges) {
+    if (!e.enabled || e.kind === "feedback" || e.kind === "asset") continue;
+    const from = byId.get(e.fromNodeId);
+    const to = byId.get(e.toNodeId);
+    if (!from || !to || to.kind !== "idea") continue;
+    const list = outgoing.get(e.fromNodeId) ?? [];
+    list.push(e.toNodeId);
+    outgoing.set(e.fromNodeId, list);
+    incomingCount.set(e.toNodeId, (incomingCount.get(e.toNodeId) ?? 0) + 1);
+  }
+
+  const hiddenNodeIds = new Set<string>();
+  const collapsedCounts = new Map<string, number>();
+
+  for (const n of graph.nodes) {
+    if (n.kind !== "idea" || !n.config.collapsed) continue;
+    const sub = new Set<string>();
+    const q = [...(outgoing.get(n.id) ?? [])];
+    while (q.length > 0) {
+      const cid = q.shift()!;
+      if (cid === n.id || sub.has(cid)) continue;
+      // Only hide descendants whose tree parent is in this branch (avoid hiding multi-parent hubs)
+      if ((incomingCount.get(cid) ?? 1) > 1 && !sub.has(cid)) continue;
+      sub.add(cid);
+      hiddenNodeIds.add(cid);
+      for (const next of outgoing.get(cid) ?? []) q.push(next);
+    }
+    if (sub.size > 0) collapsedCounts.set(n.id, sub.size);
+  }
+
+  return { hiddenNodeIds, collapsedCounts };
 }

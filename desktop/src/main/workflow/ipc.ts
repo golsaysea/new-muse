@@ -1,8 +1,11 @@
 import {
   DEFAULT_WORKFLOW_GRAPH_ID,
   type WorkflowEdgeKind,
+  type WorkflowIdeaColor,
+  type WorkflowIdeaStage,
   type WorkflowNodeKind,
   type WorkflowPortSide,
+  type WorkflowPreset,
   type WorkflowTriggerMode,
   type WorkflowViewport,
 } from "../../shared/workflow";
@@ -158,8 +161,17 @@ export class WorkflowIpc {
         });
       case "workflow.deleteEdge":
         return w.deleteEdge(String(a.id));
+      case "workflow.spawnIdeaBranches":
+        return w.spawnIdeaBranches({
+          graphId,
+          parentNodeId: a.parentNodeId === null || typeof a.parentNodeId === "string" ? (a.parentNodeId as string | null) : undefined,
+          mode: a.mode === "sibling" ? "sibling" : "child",
+          items: Array.isArray(a.items)
+            ? (a.items as { title: string; note?: string; ideaColor?: WorkflowIdeaColor; ideaStage?: WorkflowIdeaStage }[])
+            : [],
+        });
       case "workflow.applyPreset":
-        return w.applyPreset(graphId, a.preset as "sync_team" | "video_loop" | "studio_pipeline");
+        return w.applyPreset(graphId, a.preset as WorkflowPreset);
       case "workflow.pickDir":
         return { path: await this.sh.pickDirectory() };
 

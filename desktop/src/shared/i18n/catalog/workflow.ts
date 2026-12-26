@@ -591,6 +591,128 @@ const workflow: Catalog = {
   "Số vòng tiếp sức": "Relay Rounds",
   "{n} vòng nối tiếp": "{n} relay rounds",
   "Tự duyệt toàn nhóm (tự chủ)": "Group Auto-Approve (Autonomous)",
+
+  // Build 6.6 — Local Brainstorming Idea Nodes, Bidirectional AI Branching & US/CA/AU/NZ Christian 8-Group Blueprint
+  "Ý tưởng mới": "New Idea",
+  "Ý tưởng AI": "AI Idea",
+  "Cần ít nhất một ý tưởng để thêm nhánh": "At least one idea is required to spawn branches",
+  "Chủ đề phát tán ý tưởng": "Brainstorm Topic Root",
+  "Bấm Tab để mọc nhánh con, Enter để thêm nhánh ngang, hoặc chuột phải gửi AI phát tán tiếp.":
+    "Press Tab to add a child branch, Enter for a sibling, or right-click to expand with live AI.",
+  "Móc nối nỗi đau 3 giây đầu": "3-Second Real-Life Hook",
+  "Đời sống thực tế tại Mỹ / Canada / Úc / NZ (lo âu, gia đình, mất ngủ…)":
+    "Everyday US / Canada / Australia / NZ struggles (anxiety, family, sleepless nights…)",
+  "Câu chuyện / Lời cầu nguyện chính": "Core Story / Guided Prayer",
+  "30–50 giây chạm cảm xúc, có câu Kinh Thánh ứng dụng thực tế":
+    "30–50s heartfelt message grounded in practical Scripture",
+  "Kêu gọi bình luận & vào thông công": "Comment & Fellowship CTA",
+  "Ghim bình luận mời để lại lời xin cầu nguyện hoặc nhắn PRAY":
+    "Pin first comment inviting prayer requests or DMing 'PRAY'",
+  "Cây phát tán đề tài Cơ Đốc (US/CA/AU/NZ)": "Christian Topic Brainstorm Tree (US/CA/AU/NZ)",
+  "Ghi ý tưởng mới tại đây (Tab thêm nhánh) rồi nối vào Trung tâm khai thác đề tài để giao cho 5 nhóm chuyên trách.":
+    "Capture raw ideas here (Tab to branch) and wire into the Topic Research Hub to dispatch to all 5 content teams.",
+  "Trung tâm · Khai thác đề tài & nỗi đau bình luận": "Hub · Topic Research & Comment Pain-Point Mining",
+  "Thu thập nỗi đau thật từ bình luận FB/YT/TT Mỹ-Canada-Úc-NZ và phân luồng sang 5 nhóm nội dung.":
+    "Mine real audience pain points from US/CA/AU/NZ FB/YT/TT comments and route briefs to the 5 specialized teams.",
+  "Nhóm 1 · Móc nối đời sống + Thiên Đàng (30%)": "Team 1 · Life Hook + Heaven Visuals (30%)",
+  "Chủ lực kéo người xem chuẩn: 3s đầu móc nối đời sống Mỹ/Canada + hình ảnh Thiên Đàng chữa lành (FB Reels & TikTok).":
+    "Primary reach engine: relatable US/CA 3-second life hooks paired with healing Heaven visuals (FB Reels & TikTok).",
+  "30% · Đời sống + Thiên Đàng": "30% · Life Hook + Heaven",
+  "Nhóm 2 · Cầu nguyện đúng nỗi đau (25%)": "Team 2 · Specific-Need Prayer (25%)",
+  "Chủ lực dẫn vào thông công: cầu nguyện theo từng hoàn cảnh (lo âu, gia đình, bệnh tật, mất ngủ) + ghim lời mời cầu thay.":
+    "Primary fellowship converter: situation-specific prayers (anxiety, family, health, insomnia) + pinned prayer invitation.",
+  "25% · Cầu nguyện nỗi đau": "25% · Specific Prayer",
+  "Nhóm 3 · Chuyện Kinh Thánh & Làm chứng (20%)": "Team 3 · Bible & Testimony Micro-Stories (20%)",
+  "Chuyện ngắn 35–60s (hy vọng Thiên Đàng, nhân vật Kinh Thánh, làm chứng biến đổi) — đánh mạnh YouTube Shorts & FB.":
+    "35–60s immersive stories (Heaven hope, Bible figures, real testimonies) built for YouTube Shorts & Facebook Reels.",
+  "20% · Truyện ngắn & Làm chứng": "20% · Stories & Testimonies",
+  "Nhóm 4 · Giải đáp đức tin & Phụ đề từng chữ (15%)": "Team 4 · Faith Q&A & Kinetic Captions (15%)",
+  "Nâng cấp dạng âm thanh + phụ đề từng chữ thành giải đáp thắc mắc thật & đính chính hiểu lầm Kinh Thánh.":
+    "Upgrades word-by-word kinetic caption videos into real-question explainers and gentle Bible myth-busting.",
+  "15% · Giải đáp & Từng chữ": "15% · Faith Q&A & Captions",
+  "Nhóm 5 · Câu ngắn tương tác đo từ khoá (10%)": "Team 5 · Quick Prompts & Keyword Testing (10%)",
+  "Sản xuất nhẹ chi phí thấp để đo từ khoá cảm xúc đang nóng, có bài chạy tốt chuyển ngay sang Nhóm 1–3 đào sâu.":
+    "Lightweight high-velocity prompts to test trending emotional keywords and feed winners back to Teams 1–3.",
+  "10% · Câu ngắn đo từ khoá": "10% · Quick Keyword Tests",
+  "Trung tâm · Dựng hình, lồng tiếng & ghép FFmpeg": "Hub · Visuals, Voiceover & FFmpeg Compositing",
+  "Quản lý kho phong cảnh Mỹ/Canada, kho hoạt hình Thiên Đàng, lồng tiếng Anh & phụ đề 9:16.":
+    "Manages US/CA scenery, Heaven animation assets, English voiceovers, and 9:16 vertical caption renders.",
+  "Cổng duyệt thành phẩm & chọn nhánh sửa": "Final Cut QA Review & Rework Gate",
+  "Xem trước thành phẩm 9:16 · Duyệt đăng bài hoặc trả lại chỉnh sửa.":
+    "Preview finished 9:16 cuts · Approve for publishing or route back for quick edits.",
+  "Trung tâm · Đăng bài (FB / YT / TT) & dẫn vào thông công": "Hub · Publishing (FB / YT / TT) & Fellowship Intake",
+  "Đăng theo giờ Mỹ (EST 7–9am / 12–1pm / 7–9pm) · Ghim bình luận mời cầu thay · Báo bài hot để làm phần 2.":
+    "Publishes on US EST windows (7–9am / 12–1pm / 7–9pm) · Pins prayer CTA · Triggers Part-2 sequels on high-comment hits.",
+  "Kho mẫu Hook & Kịch bản Cơ Đốc (US/CA/AU/NZ)": "US/CA/AU/NZ Christian Hooks & SOP Pack",
+  "Lịch đăng giờ Mỹ & Kịch bản ghim bình luận": "US Posting Schedule & Pinned Comment Scripts",
+  "Đưa ý tưởng vào phân tích": "Send Ideas to Topic Hub",
+  "Chuyển kịch bản & tài nguyên": "Send Scripts & Assets",
+  "Gửi bản dựng 9:16 duyệt": "Submit 9:16 Cut for QA",
+  "Duyệt đạt → Đăng đa nền tảng": "Approved → Publish Multi-Platform",
+  "Chưa đạt → Trả sửa dựng/phụ đề": "Needs Fix → Return to Edit",
+  "Chỉnh sửa thành phẩm theo góp ý sau:\n{{feedback}}\n\nBản gốc:\n{{input}}":
+    "Revise the edit based on these review notes:\n{{feedback}}\n\nOriginal:\n{{input}}",
+  "Phản hồi bình luận & chủ đề hot": "Comment & Winning-Topic Feedback",
+  "Tổng hợp chủ đề có nhiều bình luận thật / lời xin cầu nguyện để khai thác tiếp:\n{{input}}":
+    "Synthesize topics with the strongest authentic comments & prayer requests for the next batch:\n{{input}}",
+  "Tuyến làm tiếp phần 2 (续贴)": "Part-2 Sequel Wire",
+  "Bài đăng đang nhận nhiều tương tác thật, hãy viết ngay Phần 2 cùng cảm xúc:\n{{input}}":
+    "This post drew strong real engagement — draft a Part-2 sequel matching the same tone:\n{{input}}",
+  "Lịch & CTA": "Schedule & CTA",
+  "Cảm hứng": "Spark",
+  "Móc nối": "Hook",
+  "Kịch bản": "Script",
+  "Chờ kiểm": "Review",
+  "Chốt sản xuất": "Ready",
+  "Thêm nút phát tán ý tưởng cục bộ (hoặc nhấp đúp vùng trống, bấm Tab để mọc nhánh)":
+    "Add a local brainstorm Idea card (or double-click blank canvas, press Tab to branch)",
+  "+ Ý tưởng": "+ Idea",
+  "Chèn khung 8 nhóm sản xuất video ngắn Cơ Đốc (Mỹ / Canada / Úc / NZ): 3 trung tâm + 5 nhóm nội dung + vòng lặp tiếp phần 2":
+    "Insert 8-Group US/CA/AU/NZ Christian Short-Form Studio blueprint: 3 hubs + 5 content teams + sequel feedback loop",
+  "Khung 8 nhóm Cơ Đốc": "Christian 8-Team Map",
+  "Mở nhánh đã gập": "Expand collapsed branches",
+  "Gập các nhánh con": "Collapse child branches",
+  "Nhấp đúp để ghi chú · Bấm Tab thêm nhánh con · Enter thêm nhánh ngang":
+    "Double-click to edit notes · Tab for child branch · Enter for sibling",
+  "Thêm nhánh ý tưởng con (Tab)": "Add Child Idea Branch (Tab)",
+  "Nhánh (Tab)": "Branch (Tab)",
+  "Mang cả nhánh ý tưởng này chat trực tiếp với AI": "Send this whole idea branch to live AI chat",
+  "Hỏi AI": "Ask AI",
+  "Nhấp đúp tạo ý tưởng · Tab mọc nhánh con · Enter thêm nhánh ngang · Chuột phải gọi AI · Kéo chấm cổng nối dây · Space + kéo di chuyển":
+    "Double-click to add Idea · Tab for child · Enter for sibling · Right-click for AI · Drag ports to wire · Space + drag to pan",
+  "Tạo nút ý tưởng phát tán cục bộ": "New Local Brainstorm Idea Node",
+  "Thêm nhánh ý tưởng cùng cấp (Enter)": "Add Sibling Idea Branch (Enter)",
+  "Gửi nhánh này chat AI riêng (phát tán tiếp)": "Send Branch to Direct AI Chat (Brainstorm)",
+  "Gửi nhánh này cho nhóm AI thảo luận": "Send Branch to Group AI Chat",
+  "Giai đoạn ý tưởng": "Idea Stage",
+  "Màu thẻ": "Card Color",
+  "Xanh da trời": "Sky Blue",
+  "Tím sáng tạo": "Creative Violet",
+  "Hồng san hô": "Coral Rose",
+  "Xám trung tính": "Neutral Slate",
+  "+ Nhánh con (Tab)": "+ Child Branch (Tab)",
+  "Chat AI riêng phát tán tiếp": "Brainstorm in Direct AI Chat",
+  "Gửi nhóm AI thảo luận": "Send to Group AI Discussion",
+  "Nội dung ý tưởng / dàn ý chi tiết": "Idea Notes / Detailed Outline",
+  "Tách thành nhánh sơ đồ": "Branch to Mind Map",
+  "Đã chèn khung 8 nhóm sản xuất video ngắn Cơ Đốc (US/CA/AU/NZ)":
+    "Inserted 8-Group Christian Short-Form Studio blueprint (US/CA/AU/NZ)",
+  "Đã tạo cây phát tán ý tưởng cục bộ trên sơ đồ": "Inserted local brainstorm starter tree",
+  "Chưa có nhân viên AI nào — hãy tạo nhân viên trước để chat trực tiếp":
+    "No AI employees yet — create an employee first for direct chat",
+  "Dựa trên nhánh tư duy dưới đây, hãy giúp tôi phát tán thêm 3–5 ý tưởng cụ thể (dạng gạch đầu dòng) và đề xuất hướng triển khai:":
+    "Based on this mind-map branch, brainstorm 3–5 concrete ideas (as bullet points) and suggest an execution angle:",
+  "Chưa có nhóm AI nào — hãy tạo nhóm trước để thảo luận":
+    "No AI groups yet — create a group first to discuss",
+  "Cả nhóm cùng phát tán ý tưởng & phân công từ nhánh sơ đồ này:":
+    "Let's brainstorm together and divide tasks from this mind-map branch:",
+  "Không tìm thấy nội dung để tách thành nhánh": "No content found to split into branches",
+  "Đã tách {n} nhánh ý tưởng từ phản hồi AI lên sơ đồ": "Created {n} idea branches on the mind map from AI reply",
+  "Khung khởi tạo ban đầu": "Starter Blueprint",
+  "Bảng phát tán ý tưởng cục bộ (Tab / Enter mọc nhánh)": "Local Brainstorm Canvas (Tab / Enter Branching)",
+  "Khung 8 nhóm video ngắn Cơ Đốc (Mỹ / Canada / Úc / NZ)": "8-Group Christian Short-Form Studio (US/CA/AU/NZ)",
+  "Dây chuyền xưởng phim AI + Cổng duyệt sửa lỗi": "AI Studio Pipeline + QA Review & Rework Gate",
+  "Bảng trống (chỉ có 1 cổng đầu vào)": "Blank Canvas (Single Request Intake Port)",
 };
 
 export default workflow;

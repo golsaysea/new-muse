@@ -8,7 +8,9 @@ import {
   GitBranch,
   Globe,
   KeyRound,
+  Lightbulb,
   MessageSquare,
+  MessagesSquare,
   MonitorPlay,
   Plus,
   RefreshCw,
@@ -36,6 +38,8 @@ import {
   type WorkflowEdge,
   type WorkflowEdgeKind,
   type WorkflowGraph,
+  type WorkflowIdeaColor,
+  type WorkflowIdeaStage,
   type WorkflowInputSource,
   type WorkflowNode,
   type WorkflowOutputTarget,
@@ -71,6 +75,9 @@ export function WorkflowInspectorPane({
   onOpenGroupChat,
   onOpenEmployeeChat,
   onSyncAsset,
+  onSpawnIdeaChild,
+  onSendIdeaToDirectChat,
+  onSendIdeaToGroupChat,
 }: {
   graph: WorkflowGraph;
   node: WorkflowNode | null;
@@ -85,6 +92,9 @@ export function WorkflowInspectorPane({
   onOpenGroupChat: (groupId: string) => void;
   onOpenEmployeeChat: (employeeId: string) => void;
   onSyncAsset?: (nodeId: string) => Promise<void>;
+  onSpawnIdeaChild?: (nodeId: string) => void;
+  onSendIdeaToDirectChat?: (nodeId: string) => void;
+  onSendIdeaToGroupChat?: (nodeId: string) => void;
 }) {
   if (edge) {
     return (
@@ -111,6 +121,9 @@ export function WorkflowInspectorPane({
         onOpenGroupChat={onOpenGroupChat}
         onOpenEmployeeChat={onOpenEmployeeChat}
         onSyncAsset={onSyncAsset ? () => onSyncAsset(node.id) : undefined}
+        onSpawnIdeaChild={onSpawnIdeaChild ? () => onSpawnIdeaChild(node.id) : undefined}
+        onSendIdeaToDirectChat={onSendIdeaToDirectChat ? () => onSendIdeaToDirectChat(node.id) : undefined}
+        onSendIdeaToGroupChat={onSendIdeaToGroupChat ? () => onSendIdeaToGroupChat(node.id) : undefined}
       />
     );
   }
@@ -134,6 +147,9 @@ function NodeInspector({
   onOpenGroupChat,
   onOpenEmployeeChat,
   onSyncAsset,
+  onSpawnIdeaChild,
+  onSendIdeaToDirectChat,
+  onSendIdeaToGroupChat,
 }: {
   graph: WorkflowGraph;
   node: WorkflowNode;
@@ -145,10 +161,15 @@ function NodeInspector({
   onOpenGroupChat: (groupId: string) => void;
   onOpenEmployeeChat: (employeeId: string) => void;
   onSyncAsset?: () => Promise<void>;
+  onSpawnIdeaChild?: () => void;
+  onSendIdeaToDirectChat?: () => void;
+  onSendIdeaToGroupChat?: () => void;
 }) {
   const [title, setTitle] = useState(node.title);
   const [refId, setRefId] = useState(node.refId ?? "");
   const [note, setNote] = useState(node.config.note ?? "");
+  const [ideaColor, setIdeaColor] = useState<WorkflowIdeaColor>(node.config.ideaColor ?? "amber");
+  const [ideaStage, setIdeaStage] = useState<WorkflowIdeaStage>(node.config.ideaStage ?? "spark");
   const [sourceType, setSourceType] = useState<WorkflowInputSource>(node.config.sourceType ?? "manual");
   const [endpoint, setEndpoint] = useState(node.config.endpoint ?? "");
   const [scheduleCron, setScheduleCron] = useState(node.config.scheduleCron ?? "");
@@ -315,6 +336,10 @@ function NodeInspector({
         config.slug = slug;
         config.content = content;
         config.localPath = localPath;
+      } else if (node.kind === "idea") {
+        config.ideaColor = ideaColor;
+        config.ideaStage = ideaStage;
+        config.collapsed = !!node.config.collapsed;
       } else if (node.kind === "tool") {
         config.provider = provider;
         config.toolMode = toolMode;
@@ -858,8 +883,51 @@ function NodeInspector({
         </>
       )}
 
-      <Field label={t("Ghi chú hiển thị trên thẻ")} htmlFor="wf-node-note">
-        <TextArea id="wf-node-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+      {node.kind === "idea" && (
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-500/35 bg-amber-500/5 p-3">
+          <div className="grid grid-cols-2 gap-2">
+            <Field label={t("Giai đoạn ý tưởng")} htmlFor="wf-idea-stage">
+              <Select id="wf-idea-stage" value={ideaStage} onChange={(e) => setIdeaStage(e.target.value as WorkflowIdeaStage)}>
+                <option value="spark">{t("Cảm hứng")}</option>
+                <option value="hook">{t("Móc nối")}</option>
+                <option value="script">{t("Kịch bản")}</option>
+                <option value="review">{t("Chờ kiểm")}</option>
+                <option value="ready">{t("Chốt sản xuất")}</option>
+              </Select>
+            </Field>
+            <Field label={t("Màu thẻ")} htmlFor="wf-idea-color">
+              <Select id="wf-idea-color" value={ideaColor} onChange={(e) => setIdeaColor(e.target.value as WorkflowIdeaColor)}>
+                <option value="amber">{t("Vàng hổ phách")}</option>
+                <option value="sky">{t("Xanh da trời")}</option>
+                <option value="violet">{t("Tím sáng tạo")}</option>
+                <option value="emerald">{t("Xanh ngọc")}</option>
+                <option value="rose">{t("Hồng san hô")}</option>
+                <option value="slate">{t("Xám trung tính")}</option>
+              </Select>
+            </Field>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {onSpawnIdeaChild && (
+              <Button size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={onSpawnIdeaChild}>
+                {t("+ Nhánh con (Tab)")}
+              </Button>
+            )}
+            {onSendIdeaToDirectChat && (
+              <Button size="sm" variant="primary" icon={<MessageSquare className="size-3.5" />} onClick={onSendIdeaToDirectChat}>
+                {t("Chat AI riêng phát tán tiếp")}
+              </Button>
+            )}
+            {onSendIdeaToGroupChat && (
+              <Button size="sm" icon={<MessagesSquare className="size-3.5" />} onClick={onSendIdeaToGroupChat}>
+                {t("Gửi nhóm AI thảo luận")}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <Field label={node.kind === "idea" ? t("Nội dung ý tưởng / dàn ý chi tiết") : t("Ghi chú hiển thị trên thẻ")} htmlFor="wf-node-note">
+        <TextArea id="wf-node-note" rows={node.kind === "idea" ? 6 : 2} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
     </div>
   );
@@ -998,11 +1066,15 @@ export function EmployeeDirectChatPane({
   employees,
   onSelectEmployee,
   onControlAccount,
+  pendingPrompt,
+  onExtractToCanvas,
 }: {
   employee: EmployeeView | null;
   employees: EmployeeView[];
   onSelectEmployee: (empId: string) => void;
   onControlAccount?: (accountId: string) => void;
+  pendingPrompt?: { seq: number; text: string; sourceNodeId?: string } | null;
+  onExtractToCanvas?: (replyText: string, anchorNodeId?: string | null) => void;
 }) {
   const empId = employee?.id ?? "";
   const list = useTaskList({ employee: empId }, { key: `direct:${empId}`, limit: 20, enabled: !!empId });
@@ -1018,6 +1090,11 @@ export function EmployeeDirectChatPane({
     setNewMode(false);
     setText("");
   }, [empId]);
+
+  useEffect(() => {
+    if (!pendingPrompt?.text) return;
+    setText(pendingPrompt.text);
+  }, [pendingPrompt?.seq]);
 
   const activeCode = useMemo(() => {
     if (newMode) return null;
@@ -1193,6 +1270,18 @@ export function EmployeeDirectChatPane({
                       <span>{employee.name}</span>
                     </div>
                     <AnswerBody text={turn.answer.text} clamp={false} />
+                    {onExtractToCanvas && turn.answer.text.trim().length > 0 && (
+                      <div className="mt-2 flex items-center justify-end border-t border-line/50 pt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onExtractToCanvas(turn.answer!.text, pendingPrompt?.sourceNodeId ?? null)}
+                          className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
+                        >
+                          <Lightbulb className="size-3" />
+                          <span>{t("Tách thành nhánh sơ đồ")}</span>
+                        </button>
+                      </div>
+                    )}
                     {turn.answer.choices && turn.answer.choices.length > 0 && turn.no === detail.turns[detail.turns.length - 1]?.no && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2">
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-accent-ink">

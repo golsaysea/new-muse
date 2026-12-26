@@ -24,6 +24,7 @@ import { t } from "@shared/i18n";
 import {
   buildMountedBrowserContextPrompt,
   collectBranchContext,
+  DEFAULT_TOOL_WEB_URL,
   DEFAULT_WORKFLOW_GRAPH_ID,
   extractIdeasFromReply,
   getMountedBrowserTools,
@@ -47,13 +48,14 @@ import {
   EmployeeDirectChatPane,
   MountedBrowserBar,
   PackNodesToGroupDialog,
+  QuickLoginBindAccountDialog,
   WorkflowInspectorPane,
 } from "../components/WorkflowPanels";
 import { WorkflowRunPanel } from "../components/WorkflowRunPanel";
 import { Confirm, Dialog } from "../components/Overlay";
 import { Button, Empty, Field, IconButton, Pill, Segmented, Spinner, Stepper, TextInput } from "../components/ui";
 import { call } from "../lib/api";
-import { formatAgo, useEmployees, useGroups, useGroupSessionDetail, useGroupSessions } from "../lib/employees";
+import { formatAgo, useEmployees, useGroups, useGroupSessionDetail, useGroupSessions, useLooseAccounts } from "../lib/employees";
 import { useNow } from "../lib/hooks";
 import { usePortalConfig, usePortalOrders } from "../lib/portal";
 import { useWorkflowProjects, useWorkflowRuns } from "../lib/workflow";
@@ -96,6 +98,7 @@ export function EmployeeGroups({
   const employees = useEmployees();
   const groups = useGroups();
   const sessions = useGroupSessions();
+  const looseAccounts = useLooseAccounts();
   const accounts = useUi((s) => s.snap?.accounts ?? []);
   const portalCfg = usePortalConfig();
   const portalOrders = usePortalOrders();
@@ -129,7 +132,61 @@ export function EmployeeGroups({
   const [newProjectTemplate, setNewProjectTemplate] = useState<"blank" | "brainstorm_starter" | "christian_studio" | "studio_pipeline">("brainstorm_starter");
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [forceRemoveEmpTarget, setForceRemoveEmpTarget] = useState<EmployeeView | null>(null);
+  const [loginBindEmp, setLoginBindEmp] = useState<EmployeeView | null>(null);
+  const [pendingAutoBinds, setPendingAutoBinds] = useState<Record<string, { employeeId: string; employeeName: string; alias: string }>>({});
+  const autoBindingRef = useRef<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+
+  // Auto-bind newly logged-in Muse account back to the employee once its state becomes `ready`.
+  useEffect(() => {
+    const entries = Object.entries(pendingAutoBinds);
+    if (entries.length === 0) return;
+    for (const [accountId, info] of entries) {
+      if (autoBindingRef.current.has(accountId)) continue;
+      const acc = accounts.find((a) => a.id === accountId);
+      if (!acc) {
+        setPendingAutoBinds((prev) => {
+          const next = { ...prev };
+          delete next[accountId];
+          return next;
+        });
+        continue;
+      }
+      if (acc.state === "ready") {
+        autoBindingRef.current.add(accountId);
+        void call(
+          "employee.swap",
+          { id: info.employeeId, toAccountId: accountId, mode: "merge" },
+          { quiet: true },
+        )
+          .then(() => {
+            pushToast(
+              {
+                tone: "ok",
+                title: t("Đã đăng nhập và tự động gắn tài khoản {alias} cho {name}", {
+                  alias: info.alias,
+                  name: info.employeeName,
+                }),
+              },
+              4500,
+            );
+            void wfProjects.reloadActive();
+          })
+          .catch((err) => {
+            pushToast({ tone: "danger", title: errText(err) }, 5000);
+          })
+          .finally(() => {
+            autoBindingRef.current.delete(accountId);
+            setPendingAutoBinds((prev) => {
+              const next = { ...prev };
+              delete next[accountId];
+              return next;
+            });
+          });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts, pendingAutoBinds]);
 
   const brokenEmpCount = useMemo(() => {
     const accMap = new Map(accounts.map((a) => [a.id, a]));
@@ -594,6 +651,90 @@ export function EmployeeGroups({
     }
   };
 
+  const bindExistingAccountToEmployee = async (emp: EmployeeView, accountId: string) => {
+    const acc = looseAccounts.find((a) => a.id === accountId);
+    try {
+      await call("employee.swap", { id: emp.id, toAccountId: accountId, mode: "merge" }, { quiet: true });
+      pushToast(
+        {
+          tone: "ok",
+          title: t("Đã gắn tài khoản {alias} cho {name}", { alias: acc?.alias ?? accountId, name: emp.name }),
+        },
+        3500,
+      );
+      void wfProjects.reloadActive();
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const mountBrowserForEmployee = async (
+    empNode: WorkflowNode,
+    preset: "chatgpt_web" | "google_flow" | "hedra" | "web_browser",
+  ) => {
+    const labelMap: Record<typeof preset, string> = {
+      chatgpt_web: "ChatGPT",
+      google_flow: "Google Flow",
+      hedra: "Hedra",
+      web_browser: t("Thành phần trình duyệt web"),
+    };
+    const modeMap: Record<typeof preset, "text" | "video"> = {
+      chatgpt_web: "text",
+      google_flow: "video",
+      hedra: "video",
+      web_browser: "text",
+    };
+    try {
+      const created = await call<{ node: WorkflowNode }>(
+        "workflow.createNode",
+        {
+          graphId: wfGraphId,
+          kind: "tool",
+          title: labelMap[preset],
+          x: Math.max(24, empNode.x),
+          y: Math.max(24, empNode.y - 168),
+          config: {
+            provider: preset,
+            browserMode: "builtin_session",
+            toolMode: modeMap[preset],
+            toolWebUrl: DEFAULT_TOOL_WEB_URL[preset],
+            accountLabel: `${labelMap[preset]} · ${empNode.title}`,
+          },
+        },
+        { quiet: true },
+      );
+      await call(
+        "workflow.createEdge",
+        {
+          graphId: wfGraphId,
+          fromNodeId: created.node.id,
+          fromPort: "asset_out",
+          toNodeId: empNode.id,
+          toPort: "asset",
+        },
+        { quiet: true },
+      );
+      setSelectedNodeIds([created.node.id]);
+      setSelectedEdgeId(null);
+      if (preset === "web_browser") {
+        if (viewLayout === "fusion_full") setViewLayout("fusion");
+        setViewPane("inspector");
+        pushToast({ tone: "ok", title: t("Đã gắn nút trình duyệt web cho {name} — hãy nhập URL rồi bấm Mở web", { name: empNode.title }) }, 3800);
+      } else {
+        await wfOpenToolBrowser(created.node);
+        pushToast(
+          {
+            tone: "ok",
+            title: t("Đã gắn và mở trình duyệt {site} cho {name}", { site: labelMap[preset], name: empNode.title }),
+          },
+          3800,
+        );
+      }
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
   const approveGroupAll = async (groupId: string, nodeId?: string) => {
     try {
       const grpRes = await call<{ approvedTasks: string[] }>(
@@ -812,6 +953,44 @@ export function EmployeeGroups({
         </div>
       </div>
 
+      {Object.entries(pendingAutoBinds).length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent-soft/45 px-3 py-2 text-xs">
+          {Object.entries(pendingAutoBinds).map(([accId, info]) => (
+            <div key={accId} className="flex flex-wrap items-center gap-2">
+              <Spinner />
+              <span className="font-medium text-ink">
+                {t("Đang chờ bạn đăng nhập tài khoản Muse “{alias}” — xong sẽ tự gắn cho {name}", {
+                  alias: info.alias,
+                  name: info.employeeName,
+                })}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-6 px-2 text-[11px]"
+                onClick={() => navigate(`/accounts/${accId}/takeover?login=1`)}
+              >
+                {t("Mở trang hướng dẫn đăng nhập")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-6 px-2 text-[11px]"
+                onClick={() =>
+                  setPendingAutoBinds((prev) => {
+                    const next = { ...prev };
+                    delete next[accId];
+                    return next;
+                  })
+                }
+              >
+                {t("Đóng")}
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
         {/* Left side: Fusion Node Canvas OR classic Tree Mind-Map OR traditional sidebar list */}
         {viewLayout === "fusion" || viewLayout === "fusion_full" ? (
@@ -872,6 +1051,10 @@ export function EmployeeGroups({
                 onOpenLibrary={openLibraryPane}
                 onControlAccount={(accId) => void controlMuseAccount(accId)}
                 onReloginAccount={(accId) => void reloginMuseAccount(accId)}
+                looseAccounts={looseAccounts}
+                onLoginNewAccountForEmployee={(emp) => setLoginBindEmp(emp)}
+                onBindExistingAccountToEmployee={(emp, accId) => void bindExistingAccountToEmployee(emp, accId)}
+                onMountBrowserForEmployee={(empNode, preset) => void mountBrowserForEmployee(empNode, preset)}
                 onForceDetachEmployee={(emp) => void forceDetachEmpNow(emp)}
                 onForceRemoveEmployee={(emp) => setForceRemoveEmpTarget(emp)}
                 onApproveGroupNode={(gid, nid) => void approveGroupAll(gid, nid)}
@@ -1413,6 +1596,28 @@ export function EmployeeGroups({
         confirmLabel={t("Xoá dự án")}
         onConfirm={() => void handleDeleteProject()}
         onCancel={() => setDeleteProjectOpen(false)}
+      />
+
+      <QuickLoginBindAccountDialog
+        open={loginBindEmp !== null}
+        employee={loginBindEmp}
+        onStarted={(info) => {
+          setPendingAutoBinds((prev) => ({
+            ...prev,
+            [info.accountId]: { employeeId: info.employeeId, employeeName: info.employeeName, alias: info.alias },
+          }));
+          pushToast(
+            {
+              tone: "info",
+              title: t("Đã mở cửa sổ đăng nhập Muse “{alias}” — đăng nhập xong sẽ tự gắn cho {name}", {
+                alias: info.alias,
+                name: info.employeeName,
+              }),
+            },
+            4500,
+          );
+        }}
+        onClose={() => setLoginBindEmp(null)}
       />
 
       <Confirm

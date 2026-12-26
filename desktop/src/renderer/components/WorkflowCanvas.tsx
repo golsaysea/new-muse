@@ -118,6 +118,7 @@ const TRIGGER_BADGE: Record<WorkflowEdge["triggerMode"], string> = {
 
 const TOOL_PROVIDER_LABEL: Record<WorkflowToolProvider, string> = {
   openai_compat: "ChatGPT / OpenAI API",
+  chatgpt_web: "ChatGPT (Trình duyệt đăng nhập)",
   arena_ai: "Arena AI (Đa mô hình)",
   google_flow: "Google Flow Video",
   colab_bridge: "Google Colab GPU",
@@ -187,6 +188,10 @@ export interface WorkflowCanvasProps {
   onOpenLibrary?: () => void;
   onControlAccount?: (accountId: string) => void;
   onReloginAccount?: (accountId: string) => void;
+  looseAccounts?: readonly { id: string; alias: string }[];
+  onLoginNewAccountForEmployee?: (emp: EmployeeView) => void;
+  onBindExistingAccountToEmployee?: (emp: EmployeeView, accountId: string) => void;
+  onMountBrowserForEmployee?: (empNode: WorkflowNode, preset: "chatgpt_web" | "google_flow" | "hedra" | "web_browser") => void;
   onForceDetachEmployee?: (emp: EmployeeView) => void;
   onForceRemoveEmployee?: (emp: EmployeeView) => void;
   onApproveGroupNode?: (groupId: string, nodeId: string) => void;
@@ -236,6 +241,10 @@ export function WorkflowCanvas({
   onOpenLibrary,
   onControlAccount,
   onReloginAccount,
+  looseAccounts = [],
+  onLoginNewAccountForEmployee,
+  onBindExistingAccountToEmployee,
+  onMountBrowserForEmployee,
   onForceDetachEmployee,
   onForceRemoveEmployee,
   onApproveGroupNode,
@@ -1264,17 +1273,44 @@ export function WorkflowCanvas({
                           : node.config.note || t("Nhấp đúp để gắn nhân viên")}
                       </span>
                       {boundEmp && (
-                        <button
-                          type="button"
-                          onClick={(ev) => {
-                            ev.stopPropagation();
-                            onOpenEmployeeChat(boundEmp.id);
-                          }}
-                          className="inline-flex h-5 shrink-0 items-center gap-1 rounded bg-sky-500/15 px-1.5 text-[10px] font-medium text-sky-700 hover:bg-sky-500/25 dark:text-sky-300"
-                        >
-                          <MessageSquare className="size-2.5" />
-                          <span>{t("Chat")}</span>
-                        </button>
+                        boundEmp.accountId ? (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onOpenEmployeeChat(boundEmp.id);
+                            }}
+                            className="inline-flex h-5 shrink-0 items-center gap-1 rounded bg-sky-500/15 px-1.5 text-[10px] font-medium text-sky-700 hover:bg-sky-500/25 dark:text-sky-300"
+                          >
+                            <MessageSquare className="size-2.5" />
+                            <span>{t("Chat")}</span>
+                          </button>
+                        ) : onLoginNewAccountForEmployee ? (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onLoginNewAccountForEmployee(boundEmp);
+                            }}
+                            className="inline-flex h-5 shrink-0 items-center gap-1 rounded bg-amber-500/18 px-1.5 text-[10px] font-medium text-amber-800 hover:bg-amber-500/28 dark:text-amber-200"
+                            title={t("Tạo và mở cửa sổ đăng nhập tài khoản Muse mới, tự động gắn cho nhân viên này")}
+                          >
+                            <KeyRound className="size-2.5" />
+                            <span>{t("Đăng nhập")}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onOpenEmployeeChat(boundEmp.id);
+                            }}
+                            className="inline-flex h-5 shrink-0 items-center gap-1 rounded bg-sky-500/15 px-1.5 text-[10px] font-medium text-sky-700 hover:bg-sky-500/25 dark:text-sky-300"
+                          >
+                            <MessageSquare className="size-2.5" />
+                            <span>{t("Chat")}</span>
+                          </button>
+                        )
                       )}
                     </div>
                   </div>
@@ -1710,6 +1746,34 @@ export function WorkflowCanvas({
               <div className="my-1 border-t border-line/70" />
               <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Thành phần trình duyệt (giữ phiên đăng nhập)")}</div>
               <MenuBtn
+                icon={<Globe className="size-3.5 text-emerald-600" />}
+                label={t("ChatGPT (Cửa sổ đăng nhập)")}
+                onClick={() => {
+                  onCreateNode({
+                    kind: "tool",
+                    title: "ChatGPT",
+                    x: ctxMenu.canvasX,
+                    y: ctxMenu.canvasY,
+                    config: { provider: "chatgpt_web", browserMode: "builtin_session", toolMode: "text", toolWebUrl: DEFAULT_TOOL_WEB_URL.chatgpt_web },
+                  });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
+                icon={<Film className="size-3.5 text-cyan-600" />}
+                label={t("Google Flow (Cửa sổ đăng nhập)")}
+                onClick={() => {
+                  onCreateNode({
+                    kind: "tool",
+                    title: "Google Flow",
+                    x: ctxMenu.canvasX,
+                    y: ctxMenu.canvasY,
+                    config: { provider: "google_flow", browserMode: "builtin_session", toolMode: "video", toolWebUrl: DEFAULT_TOOL_WEB_URL.google_flow },
+                  });
+                  setCtxMenu(null);
+                }}
+              />
+              <MenuBtn
                 icon={<Globe className="size-3.5 text-cyan-600" />}
                 label={t("Trình duyệt web tuỳ chọn (mọi URL)")}
                 onClick={() => {
@@ -1975,6 +2039,31 @@ export function WorkflowCanvas({
                   <>
                     {boundEmp && (
                       <>
+                        {!boundEmp.accountId && onLoginNewAccountForEmployee && (
+                          <MenuBtn
+                            icon={<KeyRound className="size-3.5 text-emerald-600" />}
+                            label={t("Đăng nhập tài khoản Muse mới & gắn")}
+                            onClick={() => {
+                              onLoginNewAccountForEmployee(boundEmp);
+                              setCtxMenu(null);
+                            }}
+                          />
+                        )}
+                        {!boundEmp.accountId && onBindExistingAccountToEmployee && looseAccounts.length > 0 && (
+                          <div className="my-0.5 max-h-28 overflow-y-auto border-y border-line/60 py-0.5">
+                            {looseAccounts.slice(0, 4).map((acc) => (
+                              <MenuBtn
+                                key={acc.id}
+                                icon={<UserPlus className="size-3.5 text-emerald-600" />}
+                                label={t("Gắn tài khoản sẵn sàng: {alias}", { alias: acc.alias })}
+                                onClick={() => {
+                                  onBindExistingAccountToEmployee(boundEmp, acc.id);
+                                  setCtxMenu(null);
+                                }}
+                              />
+                            ))}
+                          </div>
+                        )}
                         <MenuBtn
                           icon={<MessageSquare className="size-3.5 text-sky-600" />}
                           label={t("Chat riêng ngay trên sơ đồ")}
@@ -2002,6 +2091,47 @@ export function WorkflowCanvas({
                               setCtxMenu(null);
                             }}
                           />
+                        )}
+                        {boundEmp.accountId && onLoginNewAccountForEmployee && (
+                          <MenuBtn
+                            icon={<KeyRound className="size-3.5 text-emerald-600" />}
+                            label={t("Đăng nhập tài khoản Muse mới (đổi)")}
+                            onClick={() => {
+                              onLoginNewAccountForEmployee(boundEmp);
+                              setCtxMenu(null);
+                            }}
+                          />
+                        )}
+                        {onMountBrowserForEmployee && (
+                          <>
+                            <div className="my-1 border-t border-line/60" />
+                            <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Gắn trình duyệt làm việc cho nhân viên")}</div>
+                            <MenuBtn
+                              icon={<Globe className="size-3.5 text-emerald-600" />}
+                              label={t("Gắn & Mở trình duyệt ChatGPT")}
+                              onClick={() => {
+                                onMountBrowserForEmployee(node, "chatgpt_web");
+                                setCtxMenu(null);
+                              }}
+                            />
+                            <MenuBtn
+                              icon={<Film className="size-3.5 text-cyan-600" />}
+                              label={t("Gắn & Mở trình duyệt Google Flow")}
+                              onClick={() => {
+                                onMountBrowserForEmployee(node, "google_flow");
+                                setCtxMenu(null);
+                              }}
+                            />
+                            <MenuBtn
+                              icon={<Globe className="size-3.5 text-cyan-600" />}
+                              label={t("Gắn & Mở trình duyệt web tuỳ chọn")}
+                              onClick={() => {
+                                onMountBrowserForEmployee(node, "web_browser");
+                                setCtxMenu(null);
+                              }}
+                            />
+                            <div className="my-1 border-t border-line/60" />
+                          </>
                         )}
                         <MenuBtn
                           icon={<Users className="size-3.5 text-ink-2" />}

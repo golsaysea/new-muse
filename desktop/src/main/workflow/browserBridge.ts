@@ -35,7 +35,12 @@ export interface BrowserBridgeHost {
   /** Base folder for isolated persistent profiles when launching local Chrome/Edge with CDP. */
   profileRoot: () => string;
   /** Opens or focuses a sandboxed persistent Electron BrowserWindow (`persist:tool-<slot>`) for one-time manual login. */
-  openBuiltinSession?: (slotId: string, url: string, title: string, opts?: { forceNavigate?: boolean }) => Promise<void>;
+  openBuiltinSession?: (
+    slotId: string,
+    url: string,
+    title: string,
+    opts?: { forceNavigate?: boolean; proxyId?: string | null },
+  ) => Promise<void>;
   /** Reads safe, credential-free page state from an already-open built-in persistent tool window (never reads cookies or passwords). */
   inspectBuiltinSession?: (slotId: string) => Promise<{ isOpen: boolean; url: string; pageTitle: string; textExcerpt: string } | null>;
   /** Safely fills a prompt/caption into the active/main non-password text field of an open built-in tool window (never submits or touches password inputs). */
@@ -352,6 +357,7 @@ export class BrowserBridge {
     cdpPort?: number;
     promptToCopy?: string;
     forceNavigate?: boolean;
+    proxyId?: string | null;
   }): Promise<OpenToolBrowserResult> {
     const safeUrl = safeExternalHttpUrl(opts.url);
     if (!safeUrl) {
@@ -365,7 +371,10 @@ export class BrowserBridge {
       if (!this.host.openBuiltinSession) {
         throw new CommandError("Cửa sổ phiên đăng nhập tích hợp chưa sẵn sàng", "unavailable");
       }
-      await this.host.openBuiltinSession(opts.slotId, safeUrl, opts.title, { forceNavigate: opts.forceNavigate });
+      await this.host.openBuiltinSession(opts.slotId, safeUrl, opts.title, {
+        forceNavigate: opts.forceNavigate,
+        proxyId: opts.proxyId ?? null,
+      });
       return { mode: "builtin_session", url: safeUrl };
     }
 
@@ -546,6 +555,7 @@ export class BrowserBridge {
       cdpPort: node.config.cdpPort,
       promptToCopy: cleanText || undefined,
       forceNavigate: Boolean(opts.url?.trim()),
+      proxyId: node.config.proxyId ?? null,
     });
 
     let filled = false;

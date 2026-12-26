@@ -6,14 +6,15 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { shrinkImage } from "./imageFit";
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, screen, session, shell, systemPreferences, Tray } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, screen, session, type Session, shell, systemPreferences, Tray } from "electron";
 import { registerAllLocales } from "@content/locales/all";
 import { BRAND } from "../shared/brand";
 import { EVENT_BATCH_MS, HEARTBEAT_MS } from "../shared/constants";
 import { UI_MAX_RANGE } from "../shared/execution";
 import type { EventBatchItem } from "../shared/ipc";
 import { formatDateTime, formatNumber } from "../shared/format";
-import { getLocale, isLocale, isUiLocale, normalizeUiLocale, resolveStartLocale, setLocale, t } from "../shared/i18n";
+import { acceptLanguageFor, getLocale, isLocale, isUiLocale, normalizeUiLocale, resolveStartLocale, setLocale, t } from "../shared/i18n";
+import { CHROME_UA } from "./adapter/muse/selectors";
 import { registerSecret } from "../shared/redact";
 import type { CapabilityKey, JobKind } from "../shared/types";
 import type { AuthMeResponse } from "../shared/vibes";
@@ -604,18 +605,43 @@ async function boot(): Promise<void> {
     vault,
   );
   const toolWindows = new Map<string, BrowserWindow>();
+  const toolSessionProxies = new Map<Session, string>();
+  const toolProxyRules = (p: { scheme: string; host: string; port: number }): string =>
+    p.scheme === "socks5" ? `socks5://${p.host}:${p.port}` : p.scheme === "https" ? `https://${p.host}:${p.port}` : `${p.host}:${p.port}`;
+  app.on("login", (event, wc, _details, authInfo, callback) => {
+    if (!authInfo.isProxy || !wc) return;
+    const pid = toolSessionProxies.get(wc.session);
+    if (!pid) return;
+    try {
+      const creds = coord.proxyCreds(pid);
+      if (creds.username && creds.password) {
+        event.preventDefault();
+        callback(creds.username, creds.password);
+      }
+    } catch {
+      /* vault locked or missing creds */
+    }
+  });
   const safeToolSlot = (slotId: string) => slotId.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48) || "default";
   const openPersistentToolWindow = async (
     slotId: string,
     url: string,
     title: string,
-    opts?: { forceNavigate?: boolean },
+    opts?: { forceNavigate?: boolean; proxyId?: string | null },
   ): Promise<void> => {
     const safeSlot = safeToolSlot(slotId);
+    const part = session.fromPartition(`persist:tool-${safeSlot}`);
+    part.setUserAgent(CHROME_UA(process.versions.chrome), acceptLanguageFor(getLocale()));
+    const boundProxy = opts?.proxyId ? repo.getProxy(opts.proxyId) : null;
+    if (boundProxy) {
+      toolSessionProxies.set(part, boundProxy.id);
+      await part.setProxy({ mode: "fixed_servers", proxyRules: toolProxyRules(boundProxy), proxyBypassRules: "<-loopback>" }).catch(() => undefined);
+    } else {
+      toolSessionProxies.delete(part);
+      await part.setProxy({ mode: "system" }).catch(() => undefined);
+    }
     let win = toolWindows.get(safeSlot);
     if (!win || win.isDestroyed()) {
-      const part = session.fromPartition(`persist:tool-${safeSlot}`);
-      await part.setProxy({ mode: "system" }).catch(() => undefined);
       win = new BrowserWindow({
         width: 1220,
         height: 820,

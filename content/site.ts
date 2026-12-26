@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.11",
+    date: "2026-12-26",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add 1-click direct Muse account creation, login & auto-bind right from any employee node on the Mind Map (including an inline Sign In button on unbound employees and instant binding of existing ready accounts); add dedicated ChatGPT and Google Flow login-browser presets with 1-click employee mounting and optional per-component proxy binding.",
+        vi: "Bổ sung đăng nhập tài khoản Muse mới & tự gắn ngay từ menu chuột phải nút nhân viên trên Sơ đồ tư duy (kèm nút Đăng nhập nhanh trên thẻ chưa gắn và gắn nhanh tài khoản rời sẵn sàng); thêm sẵn mẫu trình duyệt đăng nhập ChatGPT & Google Flow gắn 1 chạm cho nhân viên cùng tuỳ chọn proxy riêng từng trình duyệt.",
+        zh: "支持在思维导图员工节点右键（及未绑定卡片快捷按钮）一键「新建并登录 Muse 账号且登录完成自动绑定」以及一键绑定已有闲置账号；新增「ChatGPT（独立登录浏览器）」与「Google Flow（独立登录浏览器）」右键一键挂载给员工并立即弹窗登录，同时支持为每个外部浏览器组件单独选择本机 VPN 或代理池独立代理。",
+        ja: "マインドマップ上のスタッフノード右クリックからの新規Museアカウント作成・ログイン・自動紐付けと、ChatGPT / Google Flow専用ログインブラウザのワンクリック接続および個別プロキシ設定を追加しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.10",
     date: "2026-12-26",
     bytes: null,

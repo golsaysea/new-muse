@@ -243,6 +243,7 @@ export class WorkflowIpc {
           browserExePath: typeof a.browserExePath === "string" ? a.browserExePath : node?.config.browserExePath,
           cdpPort: typeof a.cdpPort === "number" ? a.cdpPort : node?.config.cdpPort,
           promptToCopy: typeof a.promptToCopy === "string" ? a.promptToCopy : undefined,
+          proxyId: node?.config.proxyId ?? null,
         });
       }
       case "workflow.inspectToolBrowser": {

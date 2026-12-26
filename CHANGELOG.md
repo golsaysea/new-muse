@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.11 — 2026-12-26
+
+- Add 1-click direct Muse account creation, login & auto-bind right from any employee node on the Mind Map (including an inline Sign In button on unbound employees and instant binding of existing ready accounts); add dedicated ChatGPT and Google Flow login-browser presets with 1-click employee mounting and optional per-component proxy binding.
+
 ## 1.0.10 — 2026-12-26
 
 - Add Native Mind-Map Browser Component Nodes (Custom Web Browser for any URL, Google Flow, Hedra, Facebook/Meta Business, YouTube Studio) with isolated per-slot persistent login sessions, bottom-to-top mounting onto Muse Employees & Groups, and a two-way local browser bridge: automatically shares desensitized URLs and visible page summaries with Muse (zero passwords/cookies ever leave your PC), renders approval cards for Muse-proposed browser actions with safe non-password prompt auto-fill, and lets users capture live page state & recent downloads right back into chat.

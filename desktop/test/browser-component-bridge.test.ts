@@ -16,6 +16,7 @@ import {
   nodePorts,
   redactSensitivePageText,
   resolveBrowserSlotId,
+  sanitizeNodeConfig,
   sanitizeUrlForAiContext,
   type BrowserSessionSnapshot,
   type WorkflowGraph,
@@ -411,5 +412,46 @@ describe("Browser Component Nodes & Bidirectional Muse Bridge (v1.0.10)", () => 
       engine.stop();
       h.close();
     }
+  });
+
+  it("supports chatgpt_web preset and passes dedicated proxyId through to builtin browser sessions", async () => {
+    const cfg = sanitizeNodeConfig("tool", {
+      provider: "chatgpt_web",
+      proxyId: "px_us_01",
+      accountLabel: "GPT-Plus-1",
+    });
+    expect(cfg.provider).toBe("chatgpt_web");
+    expect(cfg.browserMode).toBe("builtin_session");
+    expect(cfg.proxyId).toBe("px_us_01");
+
+    const gptNode = makeNode({
+      id: "wn_gpt_web",
+      kind: "tool",
+      title: "ChatGPT Account 1",
+      config: cfg,
+    });
+    expect(isBrowserComponentNode(gptNode)).toBe(true);
+
+    const openCalls: { slotId: string; url: string; proxyId: string | null | undefined }[] = [];
+    const bridge = new BrowserBridge({
+      profileRoot: () => os.tmpdir(),
+      openBuiltinSession: async (slotId, url, _title, opts) => {
+        openCalls.push({ slotId, url, proxyId: opts?.proxyId });
+      },
+      fillBuiltinSession: async () => ({
+        filled: true,
+        url: "https://chatgpt.com",
+        pageTitle: "ChatGPT",
+        textExcerpt: "Ready",
+      }),
+    });
+
+    const res = await bridge.executeToolBridgeAction(gptNode, {
+      action: "fill_prompt",
+      text: "Draft 3 US Christian morning prayer hooks",
+    });
+    expect(res.ok).toBe(true);
+    expect(res.filled).toBe(true);
+    expect(openCalls).toEqual([{ slotId: "wn_gpt_web", url: "https://chatgpt.com", proxyId: "px_us_01" }]);
   });
 });

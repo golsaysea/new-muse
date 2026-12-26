@@ -33,6 +33,7 @@ export type WorkflowOutputTarget = "upstream" | "local_dir" | "portal" | "webhoo
 export type WorkflowAssetKind = "skill" | "doc" | "prompt_template" | "local_dir";
 export type WorkflowToolProvider =
   | "openai_compat"
+  | "chatgpt_web"
   | "arena_ai"
   | "google_flow"
   | "colab_bridge"
@@ -87,6 +88,8 @@ export interface WorkflowNodeConfig {
   capabilityNote?: string;
   /** Optional explicit persistent browser partition/profile slot id (defaults to node.id for per-node isolation). */
   sessionSlot?: string;
+  /** Optional proxy id from the user's Proxy Pool for built-in persistent browser windows (null = system network / VPN). */
+  proxyId?: string | null;
   /** Optional local folder monitored/checked for newly exported media files from this browser component. */
   watchDir?: string;
   /** Read-only indicator populated by main process from OS Vault (never stores the raw secret). */

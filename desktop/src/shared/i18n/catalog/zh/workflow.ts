@@ -805,6 +805,44 @@ const workflow: Catalog = {
   "Nội dung trang hiện tại:\n{text}": "当前页面摘要：\n{text}",
   "(Cửa sổ chưa mở — hãy mở và đăng nhập trước)": "（组件窗口尚未打开 — 请先点击打开并登录）",
   "Tệp mới tải về gần đây:\n{files}": "最近下载 / 导出的本地文件：\n{files}",
+
+  // v1.0.11 — 员工节点右键直接登录新 Muse 账号并自动绑定 + ChatGPT/Flow 浏览器账号与代理绑定
+  "ChatGPT (Trình duyệt đăng nhập)": "ChatGPT（独立登录浏览器）",
+  "Tạo và mở cửa sổ đăng nhập tài khoản Muse mới, tự động gắn cho nhân viên này":
+    "新建隔离 Muse 账号并立即弹出登录窗口，登录成功后自动绑定给该员工",
+  "ChatGPT (Cửa sổ đăng nhập)": "ChatGPT（独立登录窗口）",
+  "Đăng nhập tài khoản Muse mới & gắn": "登录新 Muse 账号并自动绑定",
+  "Gắn tài khoản sẵn sàng: {alias}": "绑定已有闲置账号：{alias}",
+  "Đăng nhập tài khoản Muse mới (đổi)": "登录新 Muse 账号（换绑）",
+  "Gắn trình duyệt làm việc cho nhân viên": "为该员工挂载独立浏览器账号",
+  "Gắn & Mở trình duyệt ChatGPT": "挂载并打开 ChatGPT 浏览器",
+  "Gắn & Mở trình duyệt Google Flow": "挂载并打开 Google Flow 浏览器",
+  "Gắn & Mở trình duyệt web tuỳ chọn": "挂载并打开自定义网页浏览器",
+  "ChatGPT (Trình duyệt đăng nhập giữ Cookie)": "ChatGPT（独立持久化登录浏览器）",
+  "Proxy riêng cho trình duyệt này (tuỳ chọn)": "该浏览器的独立代理（可选）",
+  "Mặc định dùng mạng hệ thống / VPN trên máy; chọn proxy riêng nếu chạy nhiều tài khoản ChatGPT / Flow độc lập.":
+    "默认走本机系统网络 / VPN；如需同时隔离多开多个 ChatGPT 或 Google Flow 账号，可在此绑定独立代理。",
+  "Mạng hệ thống / VPN trên máy (mặc định)": "系统网络 / 本机 VPN（默认）",
+  "Đăng nhập tài khoản Muse mới cho {name}": "为「{name}」登录新 Muse 账号",
+  "Mở cửa sổ đăng nhập & tự gắn": "打开登录窗口并自动绑定",
+  "New-muse sẽ tạo tài khoản cô lập mới và mở cửa sổ đăng nhập Muse ngay. Sau khi bạn đăng nhập xong, tài khoản sẽ tự động gắn vào nhân viên này.":
+    "将新建一个独立隔离的 Muse 账号并立即弹出登录窗口；你完成登录后，软件会自动将其绑定给该员工。",
+  "Tên gợi nhớ cho tài khoản Muse": "新 Muse 账号备注名",
+  "Proxy cho tài khoản này (tuỳ chọn)": "该账号使用的代理（可选）",
+  "Email đăng nhập gợi nhớ (tuỳ chọn)": "登录邮箱提示（可选）",
+  "Chỉ hỗ trợ điền sẵn email vào cửa sổ đăng nhập — tuyệt đối không lưu mật khẩu.":
+    "仅用于在登录页便捷预填邮箱 — 绝不存储或上传密码。",
+  "Đã đăng nhập và tự động gắn tài khoản {alias} cho {name}":
+    "已登录并自动将账号「{alias}」绑定给 {name}",
+  "Đã gắn tài khoản {alias} cho {name}": "已将账号「{alias}」绑定给 {name}",
+  "Đã gắn nút trình duyệt web cho {name} — hãy nhập URL rồi bấm Mở web":
+    "已为 {name} 挂载网页浏览器组件 — 请在右侧填写网址并点击「打开网页」",
+  "Đã gắn và mở trình duyệt {site} cho {name}": "已为 {name} 挂载并打开 {site} 独立浏览器",
+  "Đang chờ bạn đăng nhập tài khoản Muse “{alias}” — xong sẽ tự gắn cho {name}":
+    "正在等待你登录 Muse 账号「{alias}」— 登录完成后将自动绑定给 {name}",
+  "Mở trang hướng dẫn đăng nhập": "查看登录进度",
+  "Đã mở cửa sổ đăng nhập Muse “{alias}” — đăng nhập xong sẽ tự gắn cho {name}":
+    "已弹出 Muse 账号「{alias}」登录窗口 — 登录成功后将自动绑定给 {name}",
 };
 
 export default workflow;

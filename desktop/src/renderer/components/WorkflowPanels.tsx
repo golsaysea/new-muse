@@ -63,9 +63,10 @@ import { Button, Empty, Field, Pill, Segmented, Spinner, Stepper, TextInput } fr
 import { call } from "../lib/api";
 import { TASK_TONE, taskLabel, useTaskDetail, useTaskList } from "../lib/employees";
 import { navigate } from "../lib/router";
-import { pushToast } from "../lib/store";
+import { pushToast, useUi } from "../lib/store";
 import { cx } from "../lib/ui";
 import { AnswerBody } from "../screens/ChatResult";
+import type { Account } from "@shared/types";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -209,9 +210,11 @@ function NodeInspector({
   const [toolWebUrl, setToolWebUrl] = useState(
     node.config.toolWebUrl ?? DEFAULT_TOOL_WEB_URL[node.config.provider ?? "arena_ai"],
   );
+  const proxies = useUi((s) => s.snap?.proxies ?? []);
   const [accountLabel, setAccountLabel] = useState(node.config.accountLabel ?? "");
   const [capabilityNote, setCapabilityNote] = useState(node.config.capabilityNote ?? "");
   const [sessionSlot, setSessionSlot] = useState(node.config.sessionSlot ?? "");
+  const [proxyId, setProxyId] = useState(node.config.proxyId ?? "");
   const [watchDir, setWatchDir] = useState(node.config.watchDir ?? "");
   const [liveSnapshot, setLiveSnapshot] = useState<BrowserSessionSnapshot | null>(null);
   const [inspectingBrowser, setInspectingBrowser] = useState(false);
@@ -398,6 +401,7 @@ function NodeInspector({
         config.accountLabel = accountLabel;
         config.capabilityNote = capabilityNote;
         config.sessionSlot = sessionSlot;
+        config.proxyId = proxyId || null;
         config.watchDir = watchDir;
       }
       await onSave({
@@ -671,15 +675,16 @@ function NodeInspector({
                     ? "video"
                     : next === "ffmpeg_compose" || next === "facebook_studio" || next === "youtube_studio"
                       ? "compose"
-                      : next === "web_browser"
+                      : next === "web_browser" || next === "chatgpt_web"
                         ? "text"
                         : "image",
                 );
                 if (BROWSER_FIRST_PROVIDERS.has(next) && browserMode === "api") setBrowserMode("builtin_session");
               }}
             >
-              <option value="web_browser">{t("Thành phần trình duyệt web (mọi URL tuỳ chọn)")}</option>
+              <option value="chatgpt_web">{t("ChatGPT (Trình duyệt đăng nhập giữ Cookie)")}</option>
               <option value="google_flow">{t("Google Flow (Tạo video / hoạt hình)")}</option>
+              <option value="web_browser">{t("Thành phần trình duyệt web (mọi URL tuỳ chọn)")}</option>
               <option value="hedra">{t("Hedra (Hoạt hình nhân vật / đối khẩu)")}</option>
               <option value="facebook_studio">{t("Facebook / Meta Business (Đăng bài)")}</option>
               <option value="youtube_studio">{t("YouTube Studio (Đăng Shorts / Video)")}</option>
@@ -690,7 +695,7 @@ function NodeInspector({
             </Select>
           </Field>
 
-          {(!BROWSER_FIRST_PROVIDERS.has(provider) || browserMode === "api") && (
+          {(provider === "ffmpeg_compose" || browserMode === "api") && (
             <>
               <div className="grid grid-cols-2 gap-2.5">
                 <Field label={t("Chế độ đầu ra")} htmlFor="wf-tool-mode">
@@ -828,6 +833,24 @@ function NodeInspector({
                       />
                     </Field>
                   </div>
+
+                  {browserMode === "builtin_session" && (
+                    <Field
+                      label={t("Proxy riêng cho trình duyệt này (tuỳ chọn)")}
+                      htmlFor="wf-tool-proxy"
+                      hint={t("Mặc định dùng mạng hệ thống / VPN trên máy; chọn proxy riêng nếu chạy nhiều tài khoản ChatGPT / Flow độc lập.")}
+                    >
+                      <Select id="wf-tool-proxy" value={proxyId} onChange={(e) => setProxyId(e.target.value)}>
+                        <option value="">{t("Mạng hệ thống / VPN trên máy (mặc định)")}</option>
+                        {proxies.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.scheme}://{p.host}:{p.port}
+                            {p.country ? ` (${p.country})` : ""}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  )}
 
                   <Field
                     label={t("Mô tả công việc của thành phần này (gửi cho Muse)")}
@@ -1910,6 +1933,130 @@ export function PackNodesToGroupDialog({
             </Select>
           </Field>
         )}
+        {error && <Band tone="danger">{error}</Band>}
+      </div>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Quick Create & Login New Muse Account + Auto-Bind to Employee
+
+export function QuickLoginBindAccountDialog({
+  open,
+  employee,
+  onStarted,
+  onClose,
+}: {
+  open: boolean;
+  employee: EmployeeView | null;
+  onStarted: (info: { accountId: string; alias: string; employeeId: string; employeeName: string }) => void;
+  onClose: () => void;
+}) {
+  const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const proxies = useUi((s) => s.snap?.proxies ?? []);
+  const [alias, setAlias] = useState("");
+  const [proxyId, setProxyId] = useState("");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !employee) return;
+    const taken = new Set(accounts.map((a) => a.alias.trim().toLowerCase()));
+    let candidate = employee.name.trim() || "Muse";
+    let n = 2;
+    while (taken.has(candidate.toLowerCase())) {
+      candidate = `${employee.name.trim() || "Muse"} #${n++}`;
+    }
+    setAlias(candidate);
+    setEmail("");
+    setProxyId("");
+    setBusy(false);
+    setError(null);
+    void call<{ proxyId: string | null }>("account.suggestProxy", {}, { quiet: true })
+      .then((res) => {
+        if (res?.proxyId) setProxyId(res.proxyId);
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, employee?.id]);
+
+  const submit = async () => {
+    if (!employee || !alias.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await call<Account>(
+        "account.add",
+        {
+          alias: alias.trim(),
+          avatar: employee.avatar,
+          proxyId: proxyId || null,
+        },
+        { quiet: true },
+      );
+      const cleanEmail = email.trim();
+      if (cleanEmail) {
+        await call("account.setLoginHint", { id: created.id, email: cleanEmail }, { quiet: true }).catch(() => undefined);
+      }
+      await call("account.openLogin", { id: created.id, site: "muse" }, { quiet: true });
+      onStarted({
+        accountId: created.id,
+        alias: created.alias,
+        employeeId: employee.id,
+        employeeName: employee.name,
+      });
+      onClose();
+    } catch (err) {
+      setError(errText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open && !!employee}
+      onClose={busy ? () => undefined : onClose}
+      dismissable={!busy}
+      title={t("Đăng nhập tài khoản Muse mới cho {name}", { name: employee?.name ?? "" })}
+      width={480}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            {t("Huỷ")}
+          </Button>
+          <Button variant="primary" icon={<KeyRound className="size-4" />} loading={busy} disabled={!alias.trim()} onClick={() => void submit()}>
+            {t("Mở cửa sổ đăng nhập & tự gắn")}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-xs leading-relaxed text-ink-2">
+          {t("New-muse sẽ tạo tài khoản cô lập mới và mở cửa sổ đăng nhập Muse ngay. Sau khi bạn đăng nhập xong, tài khoản sẽ tự động gắn vào nhân viên này.")}
+        </p>
+        <Field label={t("Tên gợi nhớ cho tài khoản Muse")} htmlFor="ql-acc-alias">
+          <TextInput id="ql-acc-alias" value={alias} onChange={(e) => setAlias(e.target.value)} autoFocus />
+        </Field>
+        <Field label={t("Proxy cho tài khoản này (tuỳ chọn)")} htmlFor="ql-acc-proxy">
+          <Select id="ql-acc-proxy" value={proxyId} onChange={(e) => setProxyId(e.target.value)}>
+            <option value="">{t("Mạng hệ thống / VPN trên máy (mặc định)")}</option>
+            {proxies.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.scheme}://{p.host}:{p.port}
+                {p.country ? ` (${p.country})` : ""}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          label={t("Email đăng nhập gợi nhớ (tuỳ chọn)")}
+          htmlFor="ql-acc-email"
+          hint={t("Chỉ hỗ trợ điền sẵn email vào cửa sổ đăng nhập — tuyệt đối không lưu mật khẩu.")}
+        >
+          <TextInput id="ql-acc-email" type="email" value={email} placeholder="name@yourdomain.com" onChange={(e) => setEmail(e.target.value)} />
+        </Field>
         {error && <Band tone="danger">{error}</Band>}
       </div>
     </Dialog>

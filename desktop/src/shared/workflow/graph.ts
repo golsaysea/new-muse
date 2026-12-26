@@ -101,6 +101,7 @@ export const VALID_ASSET_KINDS: ReadonlySet<WorkflowAssetKind> = new Set([
 
 export const VALID_TOOL_PROVIDERS: ReadonlySet<WorkflowToolProvider> = new Set([
   "openai_compat",
+  "chatgpt_web",
   "arena_ai",
   "google_flow",
   "colab_bridge",
@@ -112,6 +113,7 @@ export const VALID_TOOL_PROVIDERS: ReadonlySet<WorkflowToolProvider> = new Set([
 ]);
 
 export const BROWSER_FIRST_PROVIDERS: ReadonlySet<WorkflowToolProvider> = new Set([
+  "chatgpt_web",
   "google_flow",
   "web_browser",
   "hedra",
@@ -134,6 +136,7 @@ export const VALID_TRIGGER_MODES: ReadonlySet<WorkflowTriggerMode> = new Set([
 
 export const DEFAULT_TOOL_BASE_URL: Record<WorkflowToolProvider, string> = {
   openai_compat: "https://api.openai.com/v1",
+  chatgpt_web: "https://chatgpt.com",
   arena_ai: "https://api.arena.ai/v1",
   google_flow: "https://labs.google/fx/tools/flow",
   colab_bridge: "",
@@ -146,6 +149,7 @@ export const DEFAULT_TOOL_BASE_URL: Record<WorkflowToolProvider, string> = {
 
 export const DEFAULT_TOOL_MODEL: Record<WorkflowToolProvider, string> = {
   openai_compat: "gpt-image-1",
+  chatgpt_web: "chatgpt-web",
   arena_ai: "gpt-image-1",
   google_flow: "veo-3",
   colab_bridge: "wan2.1-i2v",
@@ -158,6 +162,7 @@ export const DEFAULT_TOOL_MODEL: Record<WorkflowToolProvider, string> = {
 
 export const DEFAULT_TOOL_WEB_URL: Record<WorkflowToolProvider, string> = {
   openai_compat: "https://chatgpt.com",
+  chatgpt_web: "https://chatgpt.com",
   arena_ai: "https://arena.ai",
   google_flow: "https://labs.google/fx/tools/flow",
   colab_bridge: "https://colab.research.google.com",
@@ -332,7 +337,7 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
         ? "video"
         : prov === "ffmpeg_compose" || prov === "facebook_studio" || prov === "youtube_studio"
           ? "compose"
-          : prov === "web_browser"
+          : prov === "web_browser" || prov === "chatgpt_web"
             ? "text"
             : "image";
     out.toolMode = VALID_TOOL_MODES.has(src.toolMode as WorkflowToolMode) ? (src.toolMode as WorkflowToolMode) : defaultMode;
@@ -358,6 +363,9 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
     if (typeof src.sessionSlot === "string") {
       const cleaned = src.sessionSlot.trim().replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48);
       if (cleaned) out.sessionSlot = cleaned;
+    }
+    if (src.proxyId === null || typeof src.proxyId === "string") {
+      out.proxyId = typeof src.proxyId === "string" ? cleanSingleLine(src.proxyId, 100) || null : null;
     }
     if (typeof src.watchDir === "string") out.watchDir = cleanSingleLine(src.watchDir, 1_000);
     if (typeof src.hasSecret === "boolean") out.hasSecret = src.hasSecret;

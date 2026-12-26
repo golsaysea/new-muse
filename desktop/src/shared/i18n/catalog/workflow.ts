@@ -805,6 +805,44 @@ const workflow: Catalog = {
   "Nội dung trang hiện tại:\n{text}": "Current Page Summary:\n{text}",
   "(Cửa sổ chưa mở — hãy mở và đăng nhập trước)": "(Window not open yet — open and sign in first)",
   "Tệp mới tải về gần đây:\n{files}": "Recent Downloaded Files:\n{files}",
+
+  // v1.0.11 — Direct Employee Right-Click Muse Login & Auto-Bind + ChatGPT/Flow Browser Accounts & Proxy Binding
+  "ChatGPT (Trình duyệt đăng nhập)": "ChatGPT (Login Browser)",
+  "Tạo và mở cửa sổ đăng nhập tài khoản Muse mới, tự động gắn cho nhân viên này":
+    "Create and open a new Muse account login window and auto-bind it to this employee",
+  "ChatGPT (Cửa sổ đăng nhập)": "ChatGPT (Login Window)",
+  "Đăng nhập tài khoản Muse mới & gắn": "Sign in New Muse Account & Bind",
+  "Gắn tài khoản sẵn sàng: {alias}": "Bind Ready Account: {alias}",
+  "Đăng nhập tài khoản Muse mới (đổi)": "Sign in New Muse Account (Swap)",
+  "Gắn trình duyệt làm việc cho nhân viên": "Mount Work Browser for Employee",
+  "Gắn & Mở trình duyệt ChatGPT": "Mount & Open ChatGPT Browser",
+  "Gắn & Mở trình duyệt Google Flow": "Mount & Open Google Flow Browser",
+  "Gắn & Mở trình duyệt web tuỳ chọn": "Mount & Open Custom Web Browser",
+  "ChatGPT (Trình duyệt đăng nhập giữ Cookie)": "ChatGPT (Persistent Login Browser)",
+  "Proxy riêng cho trình duyệt này (tuỳ chọn)": "Dedicated Proxy for This Browser (Optional)",
+  "Mặc định dùng mạng hệ thống / VPN trên máy; chọn proxy riêng nếu chạy nhiều tài khoản ChatGPT / Flow độc lập.":
+    "Defaults to your system network / VPN; pick a dedicated proxy to isolate multiple ChatGPT or Flow accounts.",
+  "Mạng hệ thống / VPN trên máy (mặc định)": "System Network / Local VPN (Default)",
+  "Đăng nhập tài khoản Muse mới cho {name}": "Sign in New Muse Account for {name}",
+  "Mở cửa sổ đăng nhập & tự gắn": "Open Login Window & Auto-Bind",
+  "New-muse sẽ tạo tài khoản cô lập mới và mở cửa sổ đăng nhập Muse ngay. Sau khi bạn đăng nhập xong, tài khoản sẽ tự động gắn vào nhân viên này.":
+    "New-muse will create a fresh isolated account and open the Muse sign-in window now. Once signed in, it automatically binds to this employee.",
+  "Tên gợi nhớ cho tài khoản Muse": "Muse Account Alias",
+  "Proxy cho tài khoản này (tuỳ chọn)": "Proxy for This Account (Optional)",
+  "Email đăng nhập gợi nhớ (tuỳ chọn)": "Login Email Hint (Optional)",
+  "Chỉ hỗ trợ điền sẵn email vào cửa sổ đăng nhập — tuyệt đối không lưu mật khẩu.":
+    "Only helps pre-fill the email field on login — never stores passwords.",
+  "Đã đăng nhập và tự động gắn tài khoản {alias} cho {name}":
+    "Signed in and automatically bound account {alias} to {name}",
+  "Đã gắn tài khoản {alias} cho {name}": "Bound account {alias} to {name}",
+  "Đã gắn nút trình duyệt web cho {name} — hãy nhập URL rồi bấm Mở web":
+    "Mounted web browser node to {name} — enter a URL and click Open Web",
+  "Đã gắn và mở trình duyệt {site} cho {name}": "Mounted and opened {site} browser for {name}",
+  "Đang chờ bạn đăng nhập tài khoản Muse “{alias}” — xong sẽ tự gắn cho {name}":
+    "Waiting for you to sign in to Muse account “{alias}” — will auto-bind to {name} once ready",
+  "Mở trang hướng dẫn đăng nhập": "Open Login Guide",
+  "Đã mở cửa sổ đăng nhập Muse “{alias}” — đăng nhập xong sẽ tự gắn cho {name}":
+    "Opened Muse login window for “{alias}” — it will auto-bind to {name} after sign-in",
 };
 
 export default workflow;

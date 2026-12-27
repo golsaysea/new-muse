@@ -21,8 +21,10 @@ import {
   Send,
   Settings2,
   Trash2,
+  Unlink,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { classifyMuseAccountsForBind } from "@shared/employee/accounts";
 import type { Group } from "@shared/employee/groups";
 import type { EmployeeView, Task } from "@shared/employee/types";
 import { t } from "@shared/i18n";
@@ -61,13 +63,14 @@ import { Band, EmployeeAvatar, Select, TextArea } from "./EmployeeBits";
 import { Dialog } from "./Overlay";
 import { Button, Empty, Field, Pill, Segmented, Spinner, Stepper, TextInput } from "./ui";
 import { call } from "../lib/api";
+import { bindOrLoginMuseAccountForEmployee, cancelAccountAutoBind, queueAccountAutoBind } from "../lib/autoBind";
 import { TASK_TONE, taskLabel, useTaskDetail, useTaskList } from "../lib/employees";
 import { navigate } from "../lib/router";
 import { pushToast, useUi } from "../lib/store";
-import { cx } from "../lib/ui";
+import { accountStatus, cx } from "../lib/ui";
 import { AnswerBody } from "../screens/ChatResult";
 import type { Account } from "@shared/types";
-import { EXTERNAL_PLATFORM_META, platformToToolProvider } from "@shared/externalAccounts";
+import { EXTERNAL_PLATFORM_META, platformToToolProvider, type ExternalAccount } from "@shared/externalAccounts";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -90,6 +93,12 @@ export function WorkflowInspectorPane({
   onSpawnIdeaChild,
   onSendIdeaToDirectChat,
   onSendIdeaToGroupChat,
+  onLoginNewAccountForEmployee,
+  onControlAccount,
+  onReloginAccount,
+  onForceDetachEmployee,
+  onMountExistingExternalAccount,
+  onOpenToolBrowser,
 }: {
   graph: WorkflowGraph;
   node: WorkflowNode | null;
@@ -107,6 +116,12 @@ export function WorkflowInspectorPane({
   onSpawnIdeaChild?: (nodeId: string) => void;
   onSendIdeaToDirectChat?: (nodeId: string) => void;
   onSendIdeaToGroupChat?: (nodeId: string) => void;
+  onLoginNewAccountForEmployee?: (emp: EmployeeView) => void;
+  onControlAccount?: (accountId: string) => void;
+  onReloginAccount?: (accountId: string) => void;
+  onForceDetachEmployee?: (emp: EmployeeView) => void;
+  onMountExistingExternalAccount?: (empNode: WorkflowNode, extAcc: ExternalAccount) => void;
+  onOpenToolBrowser?: (node: WorkflowNode) => void;
 }) {
   if (edge) {
     return (
@@ -136,6 +151,12 @@ export function WorkflowInspectorPane({
         onSpawnIdeaChild={onSpawnIdeaChild ? () => onSpawnIdeaChild(node.id) : undefined}
         onSendIdeaToDirectChat={onSendIdeaToDirectChat ? () => onSendIdeaToDirectChat(node.id) : undefined}
         onSendIdeaToGroupChat={onSendIdeaToGroupChat ? () => onSendIdeaToGroupChat(node.id) : undefined}
+        onLoginNewAccountForEmployee={onLoginNewAccountForEmployee}
+        onControlAccount={onControlAccount}
+        onReloginAccount={onReloginAccount}
+        onForceDetachEmployee={onForceDetachEmployee}
+        onMountExistingExternalAccount={onMountExistingExternalAccount}
+        onOpenToolBrowser={onOpenToolBrowser}
       />
     );
   }
@@ -162,6 +183,12 @@ function NodeInspector({
   onSpawnIdeaChild,
   onSendIdeaToDirectChat,
   onSendIdeaToGroupChat,
+  onLoginNewAccountForEmployee,
+  onControlAccount,
+  onReloginAccount,
+  onForceDetachEmployee,
+  onMountExistingExternalAccount,
+  onOpenToolBrowser,
 }: {
   graph: WorkflowGraph;
   node: WorkflowNode;
@@ -176,6 +203,12 @@ function NodeInspector({
   onSpawnIdeaChild?: () => void;
   onSendIdeaToDirectChat?: () => void;
   onSendIdeaToGroupChat?: () => void;
+  onLoginNewAccountForEmployee?: (emp: EmployeeView) => void;
+  onControlAccount?: (accountId: string) => void;
+  onReloginAccount?: (accountId: string) => void;
+  onForceDetachEmployee?: (emp: EmployeeView) => void;
+  onMountExistingExternalAccount?: (empNode: WorkflowNode, extAcc: ExternalAccount) => void;
+  onOpenToolBrowser?: (node: WorkflowNode) => void;
 }) {
   const [title, setTitle] = useState(node.title);
   const [refId, setRefId] = useState(node.refId ?? "");
@@ -212,7 +245,12 @@ function NodeInspector({
     node.config.toolWebUrl ?? DEFAULT_TOOL_WEB_URL[node.config.provider ?? "arena_ai"],
   );
   const proxies = useUi((s) => s.snap?.proxies ?? []);
+  const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const pendingBinds = useUi((s) => s.pendingBinds);
   const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
+  const [selectedBindAccId, setSelectedBindAccId] = useState("");
+  const [selectedMountExtId, setSelectedMountExtId] = useState("");
+  const [bindingAcc, setBindingAcc] = useState(false);
   const [externalAccountId, setExternalAccountId] = useState(node.config.externalAccountId ?? "");
   const [accountLabel, setAccountLabel] = useState(node.config.accountLabel ?? "");
   const [capabilityNote, setCapabilityNote] = useState(node.config.capabilityNote ?? "");
@@ -488,39 +526,225 @@ function NodeInspector({
         </>
       )}
 
-      {node.kind === "employee" && (
-        <>
-          <Field label={t("Gắn với nhân viên AI")} htmlFor="wf-node-emp">
-            <Select
-              id="wf-node-emp"
-              value={refId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setRefId(nextId);
-                const found = employees.find((x) => x.id === nextId);
-                if (found) setTitle(found.name);
-              }}
-            >
-              <option value="">{t("Chưa gắn nhân viên")}</option>
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name} (@{e.handle})
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {refId && (
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="primary" icon={<MessageSquare className="size-3.5" />} onClick={() => onOpenEmployeeChat(refId)}>
-                {t("Chat riêng ngay trên sơ đồ")}
-              </Button>
-              <Button size="sm" variant="ghost" icon={<ExternalLink className="size-3.5" />} onClick={() => navigate(`/employees/${refId}`)}>
-                {t("Mở hồ sơ đầy đủ")}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+      {node.kind === "employee" && (() => {
+        const boundEmp = refId ? employees.find((x) => x.id === refId) ?? null : null;
+        const boundAcc = boundEmp?.accountId ? accounts.find((a) => a.id === boundEmp.accountId) ?? null : null;
+        const boundBadge = boundAcc ? accountStatus(boundAcc) : null;
+        const empPool = boundEmp ? classifyMuseAccountsForBind(accounts, employees, Date.now(), boundEmp.id) : null;
+        const empPendingBind = boundEmp ? Object.values(pendingBinds).find((p) => p.employeeId === boundEmp.id) ?? null : null;
+        const mountedForEmp = boundEmp ? getMountedBrowserTools(graph, { employeeId: boundEmp.id }) : [];
+        return (
+          <>
+            <Field label={t("Gắn với nhân viên AI")} htmlFor="wf-node-emp">
+              <Select
+                id="wf-node-emp"
+                value={refId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setRefId(nextId);
+                  const found = employees.find((x) => x.id === nextId);
+                  if (found) setTitle(found.name);
+                }}
+              >
+                <option value="">{t("Chưa gắn nhân viên")}</option>
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name} (@{e.handle})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            {boundEmp && (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="primary" icon={<MessageSquare className="size-3.5" />} onClick={() => onOpenEmployeeChat(boundEmp.id)}>
+                    {t("Chat riêng ngay trên sơ đồ")}
+                  </Button>
+                  <Button size="sm" variant="ghost" icon={<ExternalLink className="size-3.5" />} onClick={() => navigate(`/employees/${boundEmp.id}`)}>
+                    {t("Mở hồ sơ đầy đủ")}
+                  </Button>
+                </div>
+
+                {/* Muse Account Binding Box */}
+                <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-ink/3 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-ink">{t("Gắn tài khoản Muse")}</span>
+                    {boundBadge && boundAcc ? (
+                      <Pill tone={boundBadge.tone} className="h-5 px-2 text-[11px]">
+                        {boundAcc.alias} · {boundBadge.label}
+                      </Pill>
+                    ) : (
+                      <Pill tone="attention" className="h-5 px-2 text-[11px]">
+                        {t("Chưa gắn tài khoản")}
+                      </Pill>
+                    )}
+                  </div>
+
+                  {empPendingBind && (
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-accent/40 bg-accent-soft/45 px-2.5 py-1.5 text-[11px]">
+                      <span className="flex items-center gap-1.5 text-ink">
+                        <Spinner />
+                        {t("Đang chờ đăng nhập “{alias}” để tự gắn…", { alias: empPendingBind.alias })}
+                      </span>
+                      <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[11px]" onClick={() => cancelAccountAutoBind(empPendingBind.accountId)}>
+                        {t("Huỷ")}
+                      </Button>
+                    </div>
+                  )}
+
+                  {empPool && (
+                    <div className="flex flex-col gap-2">
+                      <Select
+                        aria-label={t("Chọn tài khoản Muse từ kho")}
+                        value={selectedBindAccId}
+                        onChange={(e) => setSelectedBindAccId(e.target.value)}
+                      >
+                        <option value="">
+                          {t("— Chọn từ toàn bộ Kho Muse ({ready} rảnh · {login} chờ đăng nhập) —", {
+                            ready: empPool.ready.length,
+                            login: empPool.needsLogin.length,
+                          })}
+                        </option>
+                        {empPool.ready.length > 0 && (
+                          <optgroup label={t("Tài khoản rảnh sẵn sàng ({n})", { n: empPool.ready.length })}>
+                            {empPool.ready.map((item) => (
+                              <option key={item.account.id} value={item.account.id}>
+                                {item.account.alias}
+                                {item.quotaExhausted ? ` (${t("Hết hạn mức tuần")})` : ""}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {empPool.needsLogin.length > 0 && (
+                          <optgroup label={t("Cần đăng nhập rồi tự gắn ({n})", { n: empPool.needsLogin.length })}>
+                            {empPool.needsLogin.map((item) => (
+                              <option key={item.account.id} value={item.account.id}>
+                                {item.account.alias} · {t("Đăng nhập & gắn")}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {(empPool.boundOther.length > 0 || empPool.unavailable.length > 0) && (
+                          <optgroup label={t("Đang gắn nhân viên khác / Chưa sẵn sàng")}>
+                            {empPool.boundOther.map((item) => (
+                              <option key={item.account.id} value={item.account.id} disabled>
+                                {item.account.alias} ({t("Đang gắn cho {name}", { name: item.ownerName ?? "" })})
+                              </option>
+                            ))}
+                            {empPool.unavailable.map((item) => (
+                              <option key={item.account.id} value={item.account.id} disabled>
+                                {item.account.alias} ({item.reason ? t(item.reason) : t("Tài khoản chưa sẵn sàng")})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </Select>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          icon={<KeyRound className="size-3.5" />}
+                          loading={bindingAcc}
+                          disabled={!selectedBindAccId}
+                          onClick={async () => {
+                            const acc = accounts.find((a) => a.id === selectedBindAccId);
+                            if (!acc) return;
+                            setBindingAcc(true);
+                            await bindOrLoginMuseAccountForEmployee(boundEmp, acc);
+                            setSelectedBindAccId("");
+                            setBindingAcc(false);
+                          }}
+                        >
+                          {boundEmp.accountId ? t("Đổi sang tài khoản đã chọn") : t("Gắn tài khoản đã chọn")}
+                        </Button>
+                        {onLoginNewAccountForEmployee && (
+                          <Button size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={() => onLoginNewAccountForEmployee(boundEmp)}>
+                            {t("Đăng nhập tài khoản Muse mới")}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {boundEmp.accountId && (
+                    <div className="flex flex-wrap gap-1.5 border-t border-line/60 pt-2">
+                      {onControlAccount && (
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" icon={<MonitorPlay className="size-3.5" />} onClick={() => onControlAccount(boundEmp.accountId!)}>
+                          {t("Điều khiển Muse")}
+                        </Button>
+                      )}
+                      {onReloginAccount && (
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" icon={<KeyRound className="size-3.5" />} onClick={() => onReloginAccount(boundEmp.accountId!)}>
+                          {t("Đăng nhập lại")}
+                        </Button>
+                      )}
+                      {onForceDetachEmployee && (
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-attention-ink" icon={<Unlink className="size-3.5" />} onClick={() => onForceDetachEmployee(boundEmp)}>
+                          {t("Ngắt tài khoản")}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Mounted External Browser Accounts Box */}
+                <div className="flex flex-col gap-2 rounded-xl border border-line bg-ink/3 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-ink">
+                      {t("Thành phần trình duyệt đã nối ({n})", { n: mountedForEmp.length })}
+                    </span>
+                  </div>
+                  {mountedForEmp.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {mountedForEmp.map((tn) => (
+                        <button
+                          key={tn.id}
+                          type="button"
+                          onClick={() => onOpenToolBrowser?.(tn)}
+                          className="inline-flex items-center gap-1 rounded-full border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-800 hover:bg-cyan-500/20 dark:text-cyan-200"
+                        >
+                          <Globe className="size-3" />
+                          <span>{tn.title}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {onMountExistingExternalAccount && externalAccounts.length > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      <Select
+                        aria-label={t("Chọn tài khoản từ Kho đa nền tảng để gắn")}
+                        value={selectedMountExtId}
+                        onChange={(e) => setSelectedMountExtId(e.target.value)}
+                        className="flex-1 text-xs"
+                      >
+                        <option value="">{t("— Chọn ChatGPT / Flow / Hedra từ Kho —")}</option>
+                        {externalAccounts.map((ea) => (
+                          <option key={ea.id} value={ea.id}>
+                            {ea.alias} · {t(EXTERNAL_PLATFORM_META[ea.platform].shortLabel)}
+                          </option>
+                        ))}
+                      </Select>
+                      <Button
+                        size="sm"
+                        disabled={!selectedMountExtId}
+                        onClick={() => {
+                          const ea = externalAccounts.find((x) => x.id === selectedMountExtId);
+                          if (!ea) return;
+                          onMountExistingExternalAccount(node, ea);
+                          setSelectedMountExtId("");
+                        }}
+                      >
+                        {t("Gắn")}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </>
+        );
+      })()}
 
       {node.kind === "input" && (
         <>
@@ -1991,11 +2215,14 @@ export function QuickLoginBindAccountDialog({
 }: {
   open: boolean;
   employee: EmployeeView | null;
-  onStarted: (info: { accountId: string; alias: string; employeeId: string; employeeName: string }) => void;
+  onStarted?: (info: { accountId: string; alias: string; employeeId: string; employeeName: string }) => void;
   onClose: () => void;
 }) {
   const accounts = useUi((s) => s.snap?.accounts ?? []);
   const proxies = useUi((s) => s.snap?.proxies ?? []);
+  const sysNet = useUi((s) => !!s.snap?.settings?.allowSystemNetwork);
+  const healthyProxies = useMemo(() => proxies.filter((p) => p.health === "healthy"), [proxies]);
+  const unhealthyProxies = useMemo(() => proxies.filter((p) => p.health !== "healthy"), [proxies]);
   const [alias, setAlias] = useState("");
   const [proxyId, setProxyId] = useState("");
   const [email, setEmail] = useState("");
@@ -2012,19 +2239,23 @@ export function QuickLoginBindAccountDialog({
     }
     setAlias(candidate);
     setEmail("");
-    setProxyId("");
+    setProxyId(sysNet ? "" : (healthyProxies[0]?.id ?? ""));
     setBusy(false);
     setError(null);
     void call<{ proxyId: string | null }>("account.suggestProxy", {}, { quiet: true })
       .then((res) => {
-        if (res?.proxyId) setProxyId(res.proxyId);
+        if (res?.proxyId && healthyProxies.some((p) => p.id === res.proxyId)) {
+          setProxyId(res.proxyId);
+        }
       })
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, employee?.id]);
 
+  const canUseRoute = Boolean(proxyId) || sysNet;
+
   const submit = async () => {
-    if (!employee || !alias.trim() || busy) return;
+    if (!employee || !alias.trim() || !canUseRoute || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -2041,13 +2272,26 @@ export function QuickLoginBindAccountDialog({
       if (cleanEmail) {
         await call("account.setLoginHint", { id: created.id, email: cleanEmail }, { quiet: true }).catch(() => undefined);
       }
-      await call("account.openLogin", { id: created.id, site: "muse" }, { quiet: true });
-      onStarted({
+      const info = {
         accountId: created.id,
         alias: created.alias,
         employeeId: employee.id,
         employeeName: employee.name,
-      });
+      };
+      // Register in global store BEFORE opening login so navigating to takeover/accounts never loses it.
+      queueAccountAutoBind(info);
+      await call("account.openLogin", { id: created.id, site: "muse" }, { quiet: true });
+      pushToast(
+        {
+          tone: "info",
+          title: t("Đã mở cửa sổ đăng nhập Muse “{alias}” — đăng nhập xong sẽ tự gắn cho {name}", {
+            alias: info.alias,
+            name: info.employeeName,
+          }),
+        },
+        4500,
+      );
+      onStarted?.(info);
       onClose();
     } catch (err) {
       setError(errText(err));
@@ -2068,7 +2312,7 @@ export function QuickLoginBindAccountDialog({
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {t("Huỷ")}
           </Button>
-          <Button variant="primary" icon={<KeyRound className="size-4" />} loading={busy} disabled={!alias.trim()} onClick={() => void submit()}>
+          <Button variant="primary" icon={<KeyRound className="size-4" />} loading={busy} disabled={!alias.trim() || !canUseRoute} onClick={() => void submit()}>
             {t("Mở cửa sổ đăng nhập & tự gắn")}
           </Button>
         </>
@@ -2082,15 +2326,37 @@ export function QuickLoginBindAccountDialog({
           <TextInput id="ql-acc-alias" value={alias} onChange={(e) => setAlias(e.target.value)} autoFocus />
         </Field>
         <Field label={t("Proxy cho tài khoản này (tuỳ chọn)")} htmlFor="ql-acc-proxy">
-          <Select id="ql-acc-proxy" value={proxyId} onChange={(e) => setProxyId(e.target.value)}>
-            <option value="">{t("Mạng hệ thống / VPN trên máy (mặc định)")}</option>
-            {proxies.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.scheme}://{p.host}:{p.port}
-                {p.country ? ` (${p.country})` : ""}
-              </option>
-            ))}
-          </Select>
+          {!sysNet && healthyProxies.length === 0 ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-attention-soft px-3 py-2 text-xs text-ink">
+              <span>{t("Chưa có proxy khoẻ và chưa bật Mạng hệ thống / VPN.")}</span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  onClose();
+                  navigate("/settings/proxy");
+                }}
+              >
+                {t("Nhập proxy")}
+              </Button>
+            </div>
+          ) : (
+            <Select id="ql-acc-proxy" value={proxyId} onChange={(e) => setProxyId(e.target.value)}>
+              {sysNet && <option value="">{t("Mạng hệ thống / VPN trên máy (mặc định)")}</option>}
+              {healthyProxies.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label ? `${p.label} · ` : ""}
+                  {p.scheme}://{p.host}:{p.port}
+                  {p.country ? ` (${p.country})` : ""}
+                </option>
+              ))}
+              {unhealthyProxies.map((p) => (
+                <option key={p.id} value={p.id} disabled>
+                  {p.label ? `${p.label} · ` : ""}
+                  {p.scheme}://{p.host}:{p.port} ({t("Chưa kiểm / Lỗi")})
+                </option>
+              ))}
+            </Select>
+          )}
         </Field>
         <Field
           label={t("Email đăng nhập gợi nhớ (tuỳ chọn)")}

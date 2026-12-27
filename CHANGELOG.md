@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.13 — 2026-12-27
+
+- Overhaul Mind-Map right-click menus with viewport clamping, scroll wheel support, and compact 2-level submenus (eliminating clipping and duplicate items); fix right-click Muse login & auto-bind with a global lease-safe retry queue that persists across navigation and filters unhealthy proxies; show 100% of Muse pool accounts (removing the 4-item limit and adding 1-click login-and-bind for pending accounts); add account binding controls across Mind-Map Inspector, Master Library, and Accounts cards, plus two-way sync between Mind-Map browser mounting and the Multi-Platform External Account Pool.
+
 ## 1.0.12 — 2026-12-26
 
 - Add Multi-Platform Account Pool in Accounts (separate tabs for Muse, ChatGPT, Flow / Google, Arena AI, Hedra, and Social / Custom Web) with per-account isolated persistent cookie browsers, dedicated proxies, and OS-Vault API keys; share accounts across Mind-Map browser nodes, Studio Composer, and Batch Queue with both automatic API batch rotation and assisted browser queues (auto-fill prompt + one-click download capture + auto-advance).

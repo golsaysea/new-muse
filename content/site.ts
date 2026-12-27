@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.13",
+    date: "2026-12-27",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Overhaul Mind-Map right-click menus with viewport clamping, scroll wheel support, and compact 2-level submenus (eliminating clipping and duplicate items); fix right-click Muse login & auto-bind with a global lease-safe retry queue that persists across navigation and filters unhealthy proxies; show 100% of Muse pool accounts (removing the 4-item limit and adding 1-click login-and-bind for pending accounts); add account binding controls across Mind-Map Inspector, Master Library, and Accounts cards, plus two-way sync between Mind-Map browser mounting and the Multi-Platform External Account Pool.",
+        vi: "Thiết kế lại menu chuột phải Sơ đồ tư duy gọn gàng với phân cấp 2 tầng có thanh cuộn không tràn màn hình; sửa lỗi đăng nhập & tự gắn tài khoản Muse bằng hàng đợi toàn cục an toàn phiên có tự thử lại và lọc proxy chưa kiểm; hiển thị đầy đủ 100% tài khoản Muse trong kho (bỏ giới hạn 4 dòng); bổ sung nút gắn/đổi tài khoản ngay trong Thuộc tính nút, Tổng kho và thẻ Tài khoản cùng đồng bộ 2 chiều giữa trình duyệt trên Sơ đồ và Kho tài khoản đa nền tảng.",
+        zh: "全面重构思维导图右键菜单为「带滚轮自适应高度 + 二级折叠分类」（彻底解决菜单过长被裁切和重复项问题）；修复右键登录新 Muse 账号无法自动绑定的问题（升级为跨路由持久化的全局租约安全自动绑定队列，等登录释放锁后再绑定并自动重试，同时过滤未检测异常代理）；解除绑定列表最多只显示 4 个账号的截断并展示全部 Muse 账号池状态；在导图右侧属性面板、全局总库卡片以及「账号」页 Muse 卡片上同步新增一键绑定/换绑/解绑入口，并实现导图挂载浏览器组件与多平台外部账号池的双向实时互通。",
+        ja: "マインドマップの右クリックメニューをスクロール対応の2階層カテゴリに刷新し、グローバル自動紐付けキューの安定化、全Museアカウント池の完全表示、インスペクタ・ライブラリ・アカウント画面への紐付け操作追加および外部アカウント池との双方向同期を行いました。",
+      },
+    ],
+  },
+  {
     version: "1.0.12",
     date: "2026-12-26",
     bytes: null,

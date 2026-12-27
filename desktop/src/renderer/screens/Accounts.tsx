@@ -16,6 +16,7 @@ import { ProxyPicker, SYSTEM_PROXY_SENTINEL } from "../components/ProxyPicker";
 import { Confirm, Dialog, Menu } from "../components/Overlay";
 import { Button, Empty, Field, IconButton, Pill, SectionTitle, Spinner, Switch, TextInput } from "../components/ui";
 import { act, call } from "../lib/api";
+import { bindOrLoginMuseAccountForEmployee, cancelAccountAutoBind } from "../lib/autoBind";
 import { useEmployees } from "../lib/employees";
 import { navigate, useRoute } from "../lib/router";
 import { pushToast, useUi, type LoginProgressView } from "../lib/store";
@@ -30,6 +31,7 @@ export function Accounts() {
   const r = useRoute();
   const accounts = useUi((s) => s.snap?.accounts ?? []);
   const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
+  const pendingBinds = useUi((s) => s.pendingBinds);
   const proxies = useUi((s) => s.snap?.proxies ?? []);
   const [platformTab, setPlatformTab] = useState<"muse" | ExternalPlatform>("muse");
   const [extDialog, setExtDialog] = useState<{ platform: ExternalPlatform; initial: ExternalAccount | null } | null>(null);
@@ -159,6 +161,29 @@ export function Accounts() {
 
         {platformTab === "muse" ? (
           <>
+            {Object.values(pendingBinds).length > 0 && (
+              <div className="mt-4 flex flex-col gap-1.5 rounded-xl border border-accent/40 bg-accent-soft/40 px-3.5 py-2.5 text-xs">
+                {Object.values(pendingBinds).map((info) => (
+                  <div key={info.accountId} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 font-medium text-ink">
+                      <Spinner />
+                      {t("Đang chờ bạn đăng nhập tài khoản Muse “{alias}” — xong sẽ tự gắn cho {name}", {
+                        alias: info.alias,
+                        name: info.employeeName,
+                      })}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => navigate(`/accounts/${info.accountId}/takeover?login=1`)}>
+                        {t("Mở trang hướng dẫn đăng nhập")}
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => cancelAccountAutoBind(info.accountId)}>
+                        {t("Huỷ")}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <SafeLoginQueuePanel
               accounts={accounts}
               loginHints={loginHints}
@@ -686,6 +711,7 @@ function StaffBlock({ account: a }: { account: Account }) {
   const owner = employees.find((e) => e.accountId === a.id) ?? null;
   const [on, setOn] = useState(a.mediaWhenStaffed);
   const [saving, setSaving] = useState(false);
+  const [binding, setBinding] = useState(false);
   useEffect(() => setOn(a.mediaWhenStaffed), [a.mediaWhenStaffed]);
   if (!owner && employees.length === 0 && !a.mediaWhenStaffed) return null;
   const set = async (v: boolean) => {
@@ -695,18 +721,69 @@ function StaffBlock({ account: a }: { account: Account }) {
     setSaving(false);
     if (!ok) setOn(a.mediaWhenStaffed);
   };
+  const canBindNow = a.state === "ready" || a.state === "new" || a.state === "needs_login";
+  const unboundEmps = employees.filter((e) => !e.accountId);
+  const boundEmps = employees.filter((e) => !!e.accountId && e.accountId !== a.id);
+  const bindMenuItems = [
+    ...unboundEmps.map((emp) => ({
+      label: `${emp.name} (@${emp.handle})`,
+      icon: <span className="size-2 rounded-full bg-emerald-500" />,
+      onSelect: () => {
+        setBinding(true);
+        void bindOrLoginMuseAccountForEmployee(emp, a).finally(() => setBinding(false));
+      },
+    })),
+    ...(unboundEmps.length > 0 && boundEmps.length > 0 ? [{ label: "", separator: true }] : []),
+    ...boundEmps.map((emp) => ({
+      label: `${emp.name} (@${emp.handle}) · ${t("Đổi")}`,
+      icon: <span className="size-2 rounded-full bg-amber-500" />,
+      onSelect: () => {
+        setBinding(true);
+        void bindOrLoginMuseAccountForEmployee(emp, a).finally(() => setBinding(false));
+      },
+    })),
+  ];
   return (
     <div className="flex flex-col gap-2 rounded-[12px] bg-ink/4 px-3 py-2.5 text-sm">
-      <div className="flex min-w-0 items-center gap-2">
-        <IdCard className="size-4 shrink-0 text-ink-2" aria-hidden />
-        <span className="shrink-0 text-ink-2">{tc("field", "Nhân viên")}</span>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <IdCard className="size-4 shrink-0 text-ink-2" aria-hidden />
+          <span className="shrink-0 text-ink-2">{tc("field", "Nhân viên")}</span>
+          {owner ? (
+            <button type="button" onClick={() => navigate(`/employees/${owner.id}`)} className="min-w-0 truncate rounded font-medium text-accent-ink hover:underline focus-visible:ring-2 focus-visible:ring-accent" aria-label={t("Mở trang nhân viên {name}", { name: owner.name })}>
+              {owner.name}
+            </button>
+          ) : (
+            <span className="truncate text-ink">{t("Chưa gắn — tài khoản rời")}</span>
+          )}
+        </div>
         {owner ? (
-          <button type="button" onClick={() => navigate(`/employees/${owner.id}`)} className="min-w-0 truncate rounded font-medium text-accent-ink hover:underline focus-visible:ring-2 focus-visible:ring-accent" aria-label={t("Mở trang nhân viên {name}", { name: owner.name })}>
-            {owner.name}
-          </button>
-        ) : (
-          <span className="text-ink">{t("Chưa gắn — tài khoản rời")}</span>
-        )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 shrink-0 px-2 text-xs text-ink-2"
+            loading={binding}
+            onClick={async () => {
+              setBinding(true);
+              await act("employee.forceDetach", { id: owner.id }, t("Đã ngắt tài khoản khỏi {name}", { name: owner.name }));
+              setBinding(false);
+            }}
+          >
+            {t("Gỡ gắn")}
+          </Button>
+        ) : bindMenuItems.length > 0 && canBindNow ? (
+          <Menu
+            label={t("Gắn tài khoản {alias} cho nhân viên", { alias: a.alias })}
+            align="end"
+            width={240}
+            items={bindMenuItems}
+            trigger={(p) => (
+              <Button size="sm" variant="primary" className="h-6 shrink-0 px-2 text-xs" loading={binding} {...p}>
+                {a.state === "ready" ? t("Gắn cho nhân viên") : t("Đăng nhập & gắn")}
+              </Button>
+            )}
+          />
+        ) : null}
       </div>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">

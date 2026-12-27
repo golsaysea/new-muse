@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   CheckCheck,
   Cpu,
+  KeyRound,
   MessageSquare,
   MonitorPlay,
   Plus,
@@ -13,6 +14,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { classifyMuseAccountsForBind } from "@shared/employee/accounts";
 import type { Group } from "@shared/employee/groups";
 import type { EmployeeView } from "@shared/employee/types";
 import { formatNumber } from "@shared/format";
@@ -20,9 +22,10 @@ import { t } from "@shared/i18n";
 import type { Account } from "@shared/types";
 import type { WorkflowCleanupResult, WorkflowGraph, WorkflowTemplateItem } from "@shared/workflow";
 import { EmployeeAvatar } from "./EmployeeBits";
-import { Confirm } from "./Overlay";
+import { Confirm, Menu } from "./Overlay";
 import { Button, Pill, TextInput } from "./ui";
 import { call } from "../lib/api";
+import { bindOrLoginMuseAccountForEmployee } from "../lib/autoBind";
 import { pushToast, useUi } from "../lib/store";
 import { accountStatus } from "../lib/ui";
 
@@ -46,6 +49,7 @@ export function WorkflowLibraryPane({
   onOpenEmployeeChat,
   onOpenGroupChat,
   onControlAccount,
+  onLoginNewAccountForEmployee,
   onApproveGroup,
   onCleaned,
 }: {
@@ -59,6 +63,7 @@ export function WorkflowLibraryPane({
   onOpenEmployeeChat: (empId: string) => void;
   onOpenGroupChat: (groupId: string) => void;
   onControlAccount: (accountId: string) => void;
+  onLoginNewAccountForEmployee?: (emp: EmployeeView) => void;
   onApproveGroup: (groupId: string) => Promise<void>;
   onCleaned: () => void;
 }) {
@@ -242,6 +247,30 @@ export function WorkflowLibraryPane({
               const isBroken = !acc || BROKEN_ACCOUNT_STATES.has(acc.state);
               const isPlaced = placedEmpIds.has(emp.id);
               const accBadge = acc ? accountStatus(acc) : null;
+              const pool = classifyMuseAccountsForBind(accounts, employees, Date.now(), emp.id);
+              const bindItems = [
+                ...(onLoginNewAccountForEmployee
+                  ? [
+                      {
+                        label: emp.accountId ? t("Đăng nhập tài khoản Muse mới (đổi)") : t("Đăng nhập tài khoản Muse mới & gắn"),
+                        icon: <Plus className="size-3.5" />,
+                        onSelect: () => onLoginNewAccountForEmployee(emp),
+                      },
+                    ]
+                  : []),
+                ...(pool.ready.length > 0 && onLoginNewAccountForEmployee ? [{ label: "", separator: true }] : []),
+                ...pool.ready.map((item) => ({
+                  label: item.quotaExhausted ? `${item.account.alias} (${t("Hết hạn mức tuần")})` : item.account.alias,
+                  icon: <span className={`size-2 rounded-full ${item.quotaExhausted ? "bg-amber-500" : "bg-emerald-500"}`} />,
+                  onSelect: () => void bindOrLoginMuseAccountForEmployee(emp, item.account).then(() => onCleaned()),
+                })),
+                ...(pool.needsLogin.length > 0 && (pool.ready.length > 0 || onLoginNewAccountForEmployee) ? [{ label: "", separator: true }] : []),
+                ...pool.needsLogin.map((item) => ({
+                  label: `${item.account.alias} · ${t("Đăng nhập & gắn")}`,
+                  icon: <span className="size-2 rounded-full bg-amber-500" />,
+                  onSelect: () => void bindOrLoginMuseAccountForEmployee(emp, item.account),
+                })),
+              ];
               return (
                 <div
                   key={emp.id}
@@ -291,6 +320,18 @@ export function WorkflowLibraryPane({
                     >
                       {t("Chat")}
                     </Button>
+                    {bindItems.length > 0 && (
+                      <Menu
+                        label={t("Gắn tài khoản Muse cho {name}", { name: emp.name })}
+                        width={250}
+                        items={bindItems}
+                        trigger={(p) => (
+                          <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px] text-emerald-700 dark:text-emerald-300" icon={<KeyRound className="size-3" />} {...p}>
+                            {emp.accountId ? t("Đổi tài khoản") : t("Gắn tài khoản")}
+                          </Button>
+                        )}
+                      />
+                    )}
                     {acc && (
                       <Button
                         size="sm"

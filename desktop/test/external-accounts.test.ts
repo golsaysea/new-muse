@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { classifyMuseAccountsForBind } from "../src/shared/employee/accounts";
 import {
   formatExternalAccountPref,
   parseExternalAccountPref,
@@ -196,5 +197,63 @@ describe("Multi-Platform External Account Pool & Studio/Batch Runner (v1.0.12)",
     } finally {
       db.close();
     }
+  });
+
+  it("classifies 100% of Muse pool accounts for manual binding without truncating past 4 or hiding additional-token/needs-login accounts", () => {
+    const now = Date.now();
+    const accounts = [
+      // 6 ready unbound accounts including weekly-100%+extra-tokens and weekly-100%-exhausted
+      ...Array.from({ length: 5 }, (_, i) => ({
+        id: `acc_r${i + 1}`,
+        alias: `121${i}-58`,
+        state: "ready" as const,
+        quota: {
+          readAt: now - 1000,
+          usedPercent: i === 0 ? 100 : 50,
+          additional: i === 0 ? { remainingLabel: "19B tokens left", remainingApprox: 1.9e10, expiryLabel: "Never expires", usedPercent: 2 } : null,
+        },
+        lastActiveAt: now - 5000,
+      })),
+      {
+        id: "acc_exhausted",
+        alias: "1299-full",
+        state: "ready" as const,
+        quota: { readAt: now - 1000, usedPercent: 100, additional: null },
+        lastActiveAt: now - 5000,
+      },
+      { id: "acc_new", alias: "new-slot", state: "new" as const, quota: null, lastActiveAt: null },
+      { id: "acc_relogin", alias: "expired-slot", state: "needs_login" as const, quota: null, lastActiveAt: null },
+      { id: "acc_bound_other", alias: "002小言", state: "ready" as const, quota: null, lastActiveAt: now },
+      { id: "acc_bound_self", alias: "003小诺", state: "ready" as const, quota: null, lastActiveAt: now },
+      { id: "acc_paused", alias: "paused-slot", state: "paused" as const, quota: null, lastActiveAt: null },
+    ];
+    const employees = [
+      { id: "e_yan", name: "小言", accountId: "acc_bound_other" },
+      { id: "e_nuo", name: "003 小诺", accountId: "acc_bound_self" },
+      { id: "e_su", name: "004 小苏", accountId: null },
+    ];
+
+    const poolForSu = classifyMuseAccountsForBind(accounts, employees, now, "e_su");
+    // All 6 ready unbound accounts preserved (no .slice(0, 4)!), exhausted sorted last
+    expect(poolForSu.ready).toHaveLength(6);
+    expect(poolForSu.ready[5]!.account.id).toBe("acc_exhausted");
+    expect(poolForSu.ready[5]!.quotaExhausted).toBe(true);
+    // Additional-token account (weekly 100% + 19B extra tokens) is NOT flagged exhausted
+    expect(poolForSu.ready.find((x) => x.account.id === "acc_r1")?.quotaExhausted).toBe(false);
+    // Unbound new / needs_login accounts preserved for 1-click login + auto-bind
+    expect(poolForSu.needsLogin.map((x) => x.account.id).sort()).toEqual(["acc_new", "acc_relogin"]);
+    // Already-bound accounts carry ownerName
+    expect(poolForSu.boundOther).toHaveLength(2);
+    expect(poolForSu.boundOther.find((x) => x.account.id === "acc_bound_other")?.ownerName).toBe("小言");
+    // Paused account appears in unavailable with a reason
+    expect(poolForSu.unavailable).toHaveLength(1);
+    expect(poolForSu.unavailable[0]!.reason).toBeTruthy();
+    // Total accounts across buckets = 100% of accounts!
+    expect(poolForSu.all).toHaveLength(accounts.length);
+
+    // When inspecting for 003 小诺, her own current account is excluded from target candidates
+    const poolForNuo = classifyMuseAccountsForBind(accounts, employees, now, "e_nuo");
+    expect(poolForNuo.all.some((x) => x.account.id === "acc_bound_self")).toBe(false);
+    expect(poolForNuo.all).toHaveLength(accounts.length - 1);
   });
 });

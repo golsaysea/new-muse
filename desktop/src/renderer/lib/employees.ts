@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StatusTone } from "@shared/accountMachine";
-import { isLooseCandidate } from "@shared/employee/accounts";
+import { classifyMuseAccountsForBind, isLooseCandidate, type ClassifiedMusePool } from "@shared/employee/accounts";
 import { EMPLOYEE_STATUS_LABEL, type EmployeeStatus } from "@shared/employee/status";
 import { TASK_LABEL, type TaskState } from "@shared/employee/tasks";
 import type { Group, GroupMessage, GroupSession, GroupSessionDetail } from "@shared/employee/groups";
@@ -49,6 +49,16 @@ export function useLooseAccounts(): Account[] {
     const now = Date.now();
     return accounts.filter((a) => isLooseCandidate(a, attached, now));
   }, [accounts, employees]);
+}
+
+/** Full Muse account pool classified for manual binding — never truncates or silently drops accounts. */
+export function useClassifiedMusePool(forEmployeeId?: string | null): ClassifiedMusePool<Account> {
+  const accounts = useUi((s) => s.snap?.accounts ?? NO_ACCOUNTS);
+  const employees = useEmployees();
+  return useMemo(
+    () => classifyMuseAccountsForBind(accounts, employees, Date.now(), forEmployeeId),
+    [accounts, employees, forEmployeeId],
+  );
 }
 
 /** “2 phút trước”, then the clock time once it is a day old. */

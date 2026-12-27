@@ -39,8 +39,11 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Group, GroupSession } from "@shared/employee/groups";
+import { classifyMuseAccountsForBind } from "@shared/employee/accounts";
 import type { EmployeeView } from "@shared/employee/types";
+import { EXTERNAL_PLATFORM_META, type ExternalAccount } from "@shared/externalAccounts";
 import type { ClientOrder } from "@shared/portal/types";
+import type { Account } from "@shared/types";
 import { formatNumber } from "@shared/format";
 import { t } from "@shared/i18n";
 import {
@@ -188,10 +191,17 @@ export interface WorkflowCanvasProps {
   onOpenLibrary?: () => void;
   onControlAccount?: (accountId: string) => void;
   onReloginAccount?: (accountId: string) => void;
-  looseAccounts?: readonly { id: string; alias: string }[];
+  accounts?: readonly Account[];
+  externalAccounts?: readonly ExternalAccount[];
   onLoginNewAccountForEmployee?: (emp: EmployeeView) => void;
-  onBindExistingAccountToEmployee?: (emp: EmployeeView, accountId: string) => void;
+  onBindAccountToEmployee?: (emp: EmployeeView, acc: Account) => void;
   onMountBrowserForEmployee?: (empNode: WorkflowNode, preset: "chatgpt_web" | "google_flow" | "hedra" | "web_browser") => void;
+  onMountExistingExternalAccount?: (empNode: WorkflowNode, extAcc: ExternalAccount) => void;
+  onPlaceExistingExternalAccount?: (extAcc: ExternalAccount, pos: WorkflowPoint) => void;
+  onCreateAndPlaceBrowser?: (
+    preset: "chatgpt_web" | "google_flow" | "hedra" | "facebook_studio" | "youtube_studio" | "web_browser",
+    pos: WorkflowPoint,
+  ) => void;
   onForceDetachEmployee?: (emp: EmployeeView) => void;
   onForceRemoveEmployee?: (emp: EmployeeView) => void;
   onApproveGroupNode?: (groupId: string, nodeId: string) => void;
@@ -241,10 +251,14 @@ export function WorkflowCanvas({
   onOpenLibrary,
   onControlAccount,
   onReloginAccount,
-  looseAccounts = [],
+  accounts = [],
+  externalAccounts = [],
   onLoginNewAccountForEmployee,
-  onBindExistingAccountToEmployee,
+  onBindAccountToEmployee,
   onMountBrowserForEmployee,
+  onMountExistingExternalAccount,
+  onPlaceExistingExternalAccount,
+  onCreateAndPlaceBrowser,
   onForceDetachEmployee,
   onForceRemoveEmployee,
   onApproveGroupNode,
@@ -276,6 +290,7 @@ export function WorkflowCanvas({
   } | null>(null);
   const [hoverPort, setHoverPort] = useState<{ nodeId: string; port: WorkflowPortSide } | null>(null);
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
+  const [openMenuSection, setOpenMenuSection] = useState<string | null>(null);
   const [spaceHeld, setSpaceHeld] = useState(false);
 
   const interactionRef = useRef<
@@ -591,6 +606,7 @@ export function WorkflowCanvas({
     const target = e.target as HTMLElement;
     if (target.closest("[data-wf-node], [data-wf-edge-pill]")) return;
     const pt = toCanvasPoint(e.clientX, e.clientY);
+    setOpenMenuSection(null);
     setCtxMenu({ kind: "canvas", clientX: e.clientX, clientY: e.clientY, canvasX: snapCoord(pt.x), canvasY: snapCoord(pt.y) });
   };
 
@@ -601,6 +617,7 @@ export function WorkflowCanvas({
       onSelectNodes([node.id]);
       onSelectEdge(null);
     }
+    setOpenMenuSection(null);
     setCtxMenu({ kind: "node", clientX: e.clientX, clientY: e.clientY, nodeId: node.id });
   };
 
@@ -609,6 +626,7 @@ export function WorkflowCanvas({
     e.stopPropagation();
     onSelectEdge(edge.id);
     onSelectNodes([]);
+    setOpenMenuSection(null);
     setCtxMenu({ kind: "edge", clientX: e.clientX, clientY: e.clientY, edgeId: edge.id });
   };
 
@@ -623,13 +641,14 @@ export function WorkflowCanvas({
   }, [graph.nodes, groups]);
 
   const menuPosition = useMemo(() => {
-    if (!ctxMenu) return { left: 0, top: 0 };
-    const w = 248;
-    const h = 340;
-    return {
-      left: Math.min(ctxMenu.clientX, Math.max(8, window.innerWidth - w - 12)),
-      top: Math.min(ctxMenu.clientY, Math.max(8, window.innerHeight - h - 12)),
-    };
+    if (!ctxMenu) return { left: 0, top: 0, maxHeight: 460 };
+    const w = 276;
+    const left = Math.min(ctxMenu.clientX, Math.max(8, window.innerWidth - w - 12));
+    // Clamp top so there is always comfortable room below for expanded submenus, and cap maxHeight to viewport.
+    const desiredRoom = 360;
+    const top = Math.max(12, Math.min(ctxMenu.clientY, Math.max(12, window.innerHeight - desiredRoom)));
+    const maxHeight = Math.max(200, Math.min(520, window.innerHeight - top - 12));
+    return { left, top, maxHeight };
   }, [ctxMenu]);
 
   const centerNewPos = (): WorkflowPoint => {
@@ -1285,30 +1304,18 @@ export function WorkflowCanvas({
                             <MessageSquare className="size-2.5" />
                             <span>{t("Chat")}</span>
                           </button>
-                        ) : onLoginNewAccountForEmployee ? (
-                          <button
-                            type="button"
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              onLoginNewAccountForEmployee(boundEmp);
-                            }}
-                            className="inline-flex h-5 shrink-0 items-center gap-1 rounded bg-amber-500/18 px-1.5 text-[10px] font-medium text-amber-800 hover:bg-amber-500/28 dark:text-amber-200"
-                            title={t("Tạo và mở cửa sổ đăng nhập tài khoản Muse mới, tự động gắn cho nhân viên này")}
-                          >
-                            <KeyRound className="size-2.5" />
-                            <span>{t("Đăng nhập")}</span>
-                          </button>
                         ) : (
                           <button
                             type="button"
                             onClick={(ev) => {
                               ev.stopPropagation();
-                              onOpenEmployeeChat(boundEmp.id);
+                              onInspectNode(node.id);
                             }}
-                            className="inline-flex h-5 shrink-0 items-center gap-1 rounded bg-sky-500/15 px-1.5 text-[10px] font-medium text-sky-700 hover:bg-sky-500/25 dark:text-sky-300"
+                            className="inline-flex h-5 shrink-0 items-center gap-1 rounded bg-emerald-500/18 px-1.5 text-[10px] font-medium text-emerald-800 hover:bg-emerald-500/28 dark:text-emerald-200"
+                            title={t("Chọn từ toàn bộ Kho tài khoản Muse để gắn cho nhân viên này")}
                           >
-                            <MessageSquare className="size-2.5" />
-                            <span>{t("Chat")}</span>
+                            <KeyRound className="size-2.5" />
+                            <span>{t("Gắn tài khoản")}</span>
                           </button>
                         )
                       )}
@@ -1676,299 +1683,331 @@ export function WorkflowCanvas({
         </div>
       </div>
 
-      {/* Right-Click Context Menu */}
+      {/* Right-Click Context Menu — Scrollable 2-level categorized menus, viewport-clamped */}
       {ctxMenu && (
         <div
-          style={{ left: menuPosition.left, top: menuPosition.top }}
+          style={{ left: menuPosition.left, top: menuPosition.top, maxHeight: menuPosition.maxHeight }}
           onMouseDown={(e) => e.stopPropagation()}
-          className="fixed z-50 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-xl"
+          onWheel={(e) => e.stopPropagation()}
+          className="scroll-area fixed z-50 w-[272px] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface p-1.5 shadow-xl"
         >
-          {ctxMenu.kind === "canvas" && (
-            <div className="flex flex-col gap-0.5 text-xs">
-              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-3">{t("Tạo nút mới tại đây")}</div>
-              <MenuBtn
-                icon={<Lightbulb className="size-3.5 text-amber-600" />}
-                label={t("Tạo nút ý tưởng phát tán cục bộ")}
-                onClick={() => {
-                  onCreateNode({
-                    kind: "idea",
-                    title: t("Ý tưởng mới"),
-                    x: ctxMenu.canvasX,
-                    y: ctxMenu.canvasY,
-                    config: { ideaColor: "amber", ideaStage: "spark" },
-                  });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<UserPlus className="size-3.5 text-sky-600" />}
-                label={t("Tạo nhân viên AI mới")}
-                onClick={() => {
-                  const pos = { x: ctxMenu.canvasX, y: ctxMenu.canvasY };
-                  setCtxMenu(null);
-                  onCreateEmployeeAt(pos);
-                }}
-              />
-              <MenuBtn
-                icon={<Users className="size-3.5 text-[#b4232c]" />}
-                label={t("Tạo nhóm / phòng ban mới")}
-                onClick={() => {
-                  const pos = { x: ctxMenu.canvasX, y: ctxMenu.canvasY };
-                  setCtxMenu(null);
-                  onCreateGroupAt(pos);
-                }}
-              />
-              <div className="my-1 border-t border-line/70" />
-              <MenuBtn
-                icon={<LogIn className="size-3.5 text-emerald-600" />}
-                label={t("Cổng đầu vào (Web / API / Thủ công)")}
-                onClick={() => {
-                  onCreateNode({ kind: "input", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { sourceType: "manual" } });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<LogOut className="size-3.5 text-amber-600" />}
-                label={t("Cổng đầu ra (Duyệt / Lưu / Trả nguồn)")}
-                onClick={() => {
-                  onCreateNode({ kind: "output", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { targetType: "review_gate" } });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<GitBranch className="size-3.5 text-indigo-600" />}
-                label={t("Nút phân nhánh điều kiện")}
-                onClick={() => {
-                  onCreateNode({ kind: "router", x: ctxMenu.canvasX, y: ctxMenu.canvasY });
-                  setCtxMenu(null);
-                }}
-              />
-              <div className="my-1 border-t border-line/70" />
-              <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Thành phần trình duyệt (giữ phiên đăng nhập)")}</div>
-              <MenuBtn
-                icon={<Globe className="size-3.5 text-emerald-600" />}
-                label={t("ChatGPT (Cửa sổ đăng nhập)")}
-                onClick={() => {
-                  onCreateNode({
-                    kind: "tool",
-                    title: "ChatGPT",
-                    x: ctxMenu.canvasX,
-                    y: ctxMenu.canvasY,
-                    config: { provider: "chatgpt_web", browserMode: "builtin_session", toolMode: "text", toolWebUrl: DEFAULT_TOOL_WEB_URL.chatgpt_web },
-                  });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<Film className="size-3.5 text-cyan-600" />}
-                label={t("Google Flow (Cửa sổ đăng nhập)")}
-                onClick={() => {
-                  onCreateNode({
-                    kind: "tool",
-                    title: "Google Flow",
-                    x: ctxMenu.canvasX,
-                    y: ctxMenu.canvasY,
-                    config: { provider: "google_flow", browserMode: "builtin_session", toolMode: "video", toolWebUrl: DEFAULT_TOOL_WEB_URL.google_flow },
-                  });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<Globe className="size-3.5 text-cyan-600" />}
-                label={t("Trình duyệt web tuỳ chọn (mọi URL)")}
-                onClick={() => {
-                  onCreateNode({
-                    kind: "tool",
-                    title: t("Thành phần trình duyệt web"),
-                    x: ctxMenu.canvasX,
-                    y: ctxMenu.canvasY,
-                    config: { provider: "web_browser", browserMode: "builtin_session", toolMode: "text", toolWebUrl: "https://" },
-                  });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<Film className="size-3.5 text-cyan-600" />}
-                label={t("Google Flow (Cửa sổ đăng nhập)")}
-                onClick={() => {
-                  onCreateNode({
-                    kind: "tool",
-                    title: "Google Flow",
-                    x: ctxMenu.canvasX,
-                    y: ctxMenu.canvasY,
-                    config: { provider: "google_flow", browserMode: "builtin_session", toolMode: "video", toolWebUrl: DEFAULT_TOOL_WEB_URL.google_flow },
-                  });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<Film className="size-3.5 text-cyan-600" />}
-                label={t("Hedra (Hoạt hình nhân vật)")}
-                onClick={() => {
-                  onCreateNode({
-                    kind: "tool",
-                    title: "Hedra",
-                    x: ctxMenu.canvasX,
-                    y: ctxMenu.canvasY,
-                    config: { provider: "hedra", browserMode: "builtin_session", toolMode: "video", toolWebUrl: DEFAULT_TOOL_WEB_URL.hedra },
-                  });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<Globe className="size-3.5 text-cyan-600" />}
-                label={t("Facebook / Meta Đăng bài")}
-                onClick={() => {
-                  onCreateNode({
-                    kind: "tool",
-                    title: "Facebook Studio",
-                    x: ctxMenu.canvasX,
-                    y: ctxMenu.canvasY,
-                    config: { provider: "facebook_studio", browserMode: "builtin_session", toolMode: "compose", toolWebUrl: DEFAULT_TOOL_WEB_URL.facebook_studio },
-                  });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<Globe className="size-3.5 text-cyan-600" />}
-                label={t("YouTube Studio")}
-                onClick={() => {
-                  onCreateNode({
-                    kind: "tool",
-                    title: "YouTube Studio",
-                    x: ctxMenu.canvasX,
-                    y: ctxMenu.canvasY,
-                    config: { provider: "youtube_studio", browserMode: "builtin_session", toolMode: "compose", toolWebUrl: DEFAULT_TOOL_WEB_URL.youtube_studio },
-                  });
-                  setCtxMenu(null);
-                }}
-              />
-              <div className="my-1 border-t border-line/70" />
-              <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Phụ kiện mô hình & Công cụ ngoài")}</div>
-              <MenuBtn
-                icon={<Cpu className="size-3.5 text-cyan-600" />}
-                label={t("Arena AI (Đa mô hình sinh ảnh)")}
-                onClick={() => {
-                  onCreateNode({ kind: "tool", title: "Arena AI", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { provider: "arena_ai", toolMode: "image" } });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<Cpu className="size-3.5 text-cyan-600" />}
-                label={t("ChatGPT / OpenAI API")}
-                onClick={() => {
-                  onCreateNode({ kind: "tool", title: "ChatGPT API", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { provider: "openai_compat", toolMode: "image" } });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<Film className="size-3.5 text-cyan-600" />}
-                label={t("Google Colab / Flow Tạo hoạt hình")}
-                onClick={() => {
-                  onCreateNode({ kind: "tool", title: "Colab / Flow Video", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { provider: "colab_bridge", toolMode: "video" } });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<ExternalLink className="size-3.5 text-cyan-600" />}
-                label={t("Ghép thành phẩm FFmpeg")}
-                onClick={() => {
-                  onCreateNode({ kind: "tool", title: "FFmpeg Compose", x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { provider: "ffmpeg_compose", toolMode: "compose" } });
-                  setCtxMenu(null);
-                }}
-              />
-              <div className="my-1 border-t border-line/70" />
-              <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Tài sản & Kiến thức đội nhóm")}</div>
-              <MenuBtn
-                icon={<Sparkles className="size-3.5 text-violet-600" />}
-                label={t("Kho Skill (SKILL.md)")}
-                onClick={() => {
-                  onCreateNode({ kind: "asset", title: t("Kho Skill"), x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { assetKind: "skill" } });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<FileText className="size-3.5 text-violet-600" />}
-                label={t("Tài liệu văn bản nhóm")}
-                onClick={() => {
-                  onCreateNode({ kind: "asset", title: t("Tài liệu nhóm"), x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { assetKind: "doc" } });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<Wand2 className="size-3.5 text-violet-600" />}
-                label={t("Thẻ mẫu lệnh (Prompt)")}
-                onClick={() => {
-                  onCreateNode({ kind: "asset", title: t("Thẻ mẫu lệnh"), x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { assetKind: "prompt_template" } });
-                  setCtxMenu(null);
-                }}
-              />
-              <MenuBtn
-                icon={<FolderOpen className="size-3.5 text-violet-600" />}
-                label={t("Thư mục tham khảo cục bộ")}
-                onClick={() => {
-                  onCreateNode({ kind: "asset", title: t("Thư mục tham khảo"), x: ctxMenu.canvasX, y: ctxMenu.canvasY, config: { assetKind: "local_dir" } });
-                  setCtxMenu(null);
-                }}
-              />
+          {ctxMenu.kind === "canvas" && (() => {
+            const toggle = (key: string) => setOpenMenuSection((cur) => (cur === key ? null : key));
+            const canvasPos = { x: ctxMenu.canvasX, y: ctxMenu.canvasY };
+            const createBrowserPreset = (
+              preset: "chatgpt_web" | "google_flow" | "hedra" | "facebook_studio" | "youtube_studio" | "web_browser",
+              fallbackTitle: string,
+              toolMode: "text" | "video" | "compose",
+            ) => {
+              setCtxMenu(null);
+              if (onCreateAndPlaceBrowser) {
+                onCreateAndPlaceBrowser(preset, canvasPos);
+              } else {
+                onCreateNode({
+                  kind: "tool",
+                  title: fallbackTitle,
+                  x: canvasPos.x,
+                  y: canvasPos.y,
+                  config: {
+                    provider: preset,
+                    browserMode: "builtin_session",
+                    toolMode,
+                    toolWebUrl: DEFAULT_TOOL_WEB_URL[preset] || "https://",
+                  },
+                });
+              }
+            };
+            const unplacedTotal = unplacedGroups.length + unplacedEmployees.length;
+            return (
+              <div className="flex flex-col gap-0.5 text-xs">
+                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-ink-3">{t("Tạo nút mới tại đây")}</div>
+                <MenuBtn
+                  icon={<Lightbulb className="size-3.5 text-amber-600" />}
+                  label={t("Tạo nút ý tưởng phát tán cục bộ")}
+                  onClick={() => {
+                    onCreateNode({
+                      kind: "idea",
+                      title: t("Ý tưởng mới"),
+                      x: canvasPos.x,
+                      y: canvasPos.y,
+                      config: { ideaColor: "amber", ideaStage: "spark" },
+                    });
+                    setCtxMenu(null);
+                  }}
+                />
 
-              {(unplacedEmployees.length > 0 || unplacedGroups.length > 0) && (
-                <>
-                  <div className="my-1 border-t border-line/70" />
-                  <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">
-                    {t("Đặt nhân viên / nhóm có sẵn ({n})", { n: formatNumber(unplacedGroups.length + unplacedEmployees.length) })}
-                  </div>
-                  <div className="max-h-48 overflow-y-auto">
-                    {unplacedGroups.map((g) => (
-                      <MenuBtn
-                        key={g.id}
-                        icon={<Users className="size-3.5 text-ink-2" />}
-                        label={g.name}
-                        onClick={() => {
-                          onCreateNode({ kind: "group", title: g.name, refId: g.id, x: ctxMenu.canvasX, y: ctxMenu.canvasY });
-                          setCtxMenu(null);
-                        }}
-                      />
-                    ))}
-                    {unplacedEmployees.map((emp) => (
-                      <MenuBtn
-                        key={emp.id}
-                        icon={<UserPlus className="size-3.5 text-ink-2" />}
-                        label={`${emp.name} (@${emp.handle})`}
-                        onClick={() => {
-                          onCreateNode({ kind: "employee", title: emp.name, refId: emp.id, x: ctxMenu.canvasX, y: ctxMenu.canvasY });
-                          setCtxMenu(null);
-                        }}
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
-
-              {onOpenLibrary && (
-                <>
-                  <div className="my-1 border-t border-line/70" />
+                {/* Level-2 Category: Employees & Groups */}
+                <MenuSection
+                  icon={<Users className="size-3.5 text-[#b4232c]" />}
+                  label={t("Nhân viên & Nhóm AI")}
+                  badge={unplacedTotal > 0 ? `+${unplacedTotal}` : undefined}
+                  open={openMenuSection === "canvas_team"}
+                  onToggle={() => toggle("canvas_team")}
+                >
                   <MenuBtn
-                    icon={<Library className="size-3.5 text-accent-ink" />}
-                    label={t("Mở Tổng kho (Tất cả nhân viên & mẫu)")}
+                    icon={<UserPlus className="size-3.5 text-sky-600" />}
+                    label={t("Tạo nhân viên AI mới")}
                     onClick={() => {
-                      onOpenLibrary();
+                      setCtxMenu(null);
+                      onCreateEmployeeAt(canvasPos);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<Users className="size-3.5 text-[#b4232c]" />}
+                    label={t("Tạo nhóm / phòng ban mới")}
+                    onClick={() => {
+                      setCtxMenu(null);
+                      onCreateGroupAt(canvasPos);
+                    }}
+                  />
+                  {unplacedTotal > 0 && (
+                    <>
+                      <div className="my-0.5 border-t border-line/60" />
+                      <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">
+                        {t("Đặt nhân viên / nhóm có sẵn ({n})", { n: formatNumber(unplacedTotal) })}
+                      </div>
+                      <div className="max-h-40 overflow-y-auto">
+                        {unplacedGroups.map((g) => (
+                          <MenuBtn
+                            key={g.id}
+                            icon={<Users className="size-3.5 text-ink-2" />}
+                            label={g.name}
+                            onClick={() => {
+                              onCreateNode({ kind: "group", title: g.name, refId: g.id, x: canvasPos.x, y: canvasPos.y });
+                              setCtxMenu(null);
+                            }}
+                          />
+                        ))}
+                        {unplacedEmployees.map((emp) => (
+                          <MenuBtn
+                            key={emp.id}
+                            icon={<UserPlus className="size-3.5 text-ink-2" />}
+                            label={`${emp.name} (@${emp.handle})`}
+                            onClick={() => {
+                              onCreateNode({ kind: "employee", title: emp.name, refId: emp.id, x: canvasPos.x, y: canvasPos.y });
+                              setCtxMenu(null);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </MenuSection>
+
+                {/* Level-2 Category: Multi-Platform Account Pool & Browser Components */}
+                <MenuSection
+                  icon={<Globe className="size-3.5 text-emerald-600" />}
+                  label={t("Kho tài khoản & Trình duyệt")}
+                  badge={externalAccounts.length > 0 ? String(externalAccounts.length) : undefined}
+                  open={openMenuSection === "canvas_browsers"}
+                  onToggle={() => toggle("canvas_browsers")}
+                >
+                  {externalAccounts.length > 0 && (
+                    <>
+                      <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">
+                        {t("Tài khoản đã có trong Kho ({n})", { n: formatNumber(externalAccounts.length) })}
+                      </div>
+                      <div className="max-h-36 overflow-y-auto">
+                        {externalAccounts.map((extAcc) => (
+                          <MenuBtn
+                            key={extAcc.id}
+                            icon={<span className={cx("size-2 rounded-full", extAcc.state === "ready" ? "bg-emerald-500" : extAcc.state === "paused" ? "bg-slate-400" : "bg-amber-500")} />}
+                            label={`${extAcc.alias} · ${t(EXTERNAL_PLATFORM_META[extAcc.platform].shortLabel)}`}
+                            onClick={() => {
+                              setCtxMenu(null);
+                              onPlaceExistingExternalAccount?.(extAcc, canvasPos);
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <div className="my-0.5 border-t border-line/60" />
+                    </>
+                  )}
+                  <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Tạo mới & đồng bộ vào Kho tài khoản")}</div>
+                  <MenuBtn
+                    icon={<Globe className="size-3.5 text-emerald-600" />}
+                    label={t("ChatGPT (Cửa sổ đăng nhập)")}
+                    onClick={() => createBrowserPreset("chatgpt_web", "ChatGPT", "text")}
+                  />
+                  <MenuBtn
+                    icon={<Film className="size-3.5 text-cyan-600" />}
+                    label={t("Google Flow (Cửa sổ đăng nhập)")}
+                    onClick={() => createBrowserPreset("google_flow", "Google Flow", "video")}
+                  />
+                  <MenuBtn
+                    icon={<Film className="size-3.5 text-cyan-600" />}
+                    label={t("Hedra (Hoạt hình nhân vật)")}
+                    onClick={() => createBrowserPreset("hedra", "Hedra", "video")}
+                  />
+                  <MenuBtn
+                    icon={<Globe className="size-3.5 text-cyan-600" />}
+                    label={t("Facebook / Meta Đăng bài")}
+                    onClick={() => createBrowserPreset("facebook_studio", "Facebook Studio", "compose")}
+                  />
+                  <MenuBtn
+                    icon={<Globe className="size-3.5 text-cyan-600" />}
+                    label={t("YouTube Studio")}
+                    onClick={() => createBrowserPreset("youtube_studio", "YouTube Studio", "compose")}
+                  />
+                  <MenuBtn
+                    icon={<Globe className="size-3.5 text-cyan-600" />}
+                    label={t("Trình duyệt web tuỳ chọn (mọi URL)")}
+                    onClick={() => createBrowserPreset("web_browser", t("Thành phần trình duyệt web"), "text")}
+                  />
+                </MenuSection>
+
+                {/* Level-2 Category: Input / Output & Router */}
+                <MenuSection
+                  icon={<GitBranch className="size-3.5 text-indigo-600" />}
+                  label={t("Đầu vào · Đầu ra · Phân nhánh")}
+                  open={openMenuSection === "canvas_io"}
+                  onToggle={() => toggle("canvas_io")}
+                >
+                  <MenuBtn
+                    icon={<LogIn className="size-3.5 text-emerald-600" />}
+                    label={t("Cổng đầu vào (Web / API / Thủ công)")}
+                    onClick={() => {
+                      onCreateNode({ kind: "input", x: canvasPos.x, y: canvasPos.y, config: { sourceType: "manual" } });
                       setCtxMenu(null);
                     }}
                   />
-                </>
-              )}
-            </div>
-          )}
+                  <MenuBtn
+                    icon={<LogOut className="size-3.5 text-amber-600" />}
+                    label={t("Cổng đầu ra (Duyệt / Lưu / Trả nguồn)")}
+                    onClick={() => {
+                      onCreateNode({ kind: "output", x: canvasPos.x, y: canvasPos.y, config: { targetType: "review_gate" } });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<GitBranch className="size-3.5 text-indigo-600" />}
+                    label={t("Nút phân nhánh điều kiện")}
+                    onClick={() => {
+                      onCreateNode({ kind: "router", x: canvasPos.x, y: canvasPos.y });
+                      setCtxMenu(null);
+                    }}
+                  />
+                </MenuSection>
+
+                {/* Level-2 Category: Model APIs & FFmpeg */}
+                <MenuSection
+                  icon={<Cpu className="size-3.5 text-cyan-600" />}
+                  label={t("Phụ kiện API & Ghép video")}
+                  open={openMenuSection === "canvas_api"}
+                  onToggle={() => toggle("canvas_api")}
+                >
+                  <MenuBtn
+                    icon={<Cpu className="size-3.5 text-cyan-600" />}
+                    label={t("Arena AI (Đa mô hình sinh ảnh)")}
+                    onClick={() => {
+                      onCreateNode({ kind: "tool", title: "Arena AI", x: canvasPos.x, y: canvasPos.y, config: { provider: "arena_ai", toolMode: "image" } });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<Cpu className="size-3.5 text-cyan-600" />}
+                    label={t("ChatGPT / OpenAI API")}
+                    onClick={() => {
+                      onCreateNode({ kind: "tool", title: "ChatGPT API", x: canvasPos.x, y: canvasPos.y, config: { provider: "openai_compat", toolMode: "image" } });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<Film className="size-3.5 text-cyan-600" />}
+                    label={t("Google Colab / Flow Tạo hoạt hình")}
+                    onClick={() => {
+                      onCreateNode({ kind: "tool", title: "Colab / Flow Video", x: canvasPos.x, y: canvasPos.y, config: { provider: "colab_bridge", toolMode: "video" } });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<ExternalLink className="size-3.5 text-cyan-600" />}
+                    label={t("Ghép thành phẩm FFmpeg")}
+                    onClick={() => {
+                      onCreateNode({ kind: "tool", title: "FFmpeg Compose", x: canvasPos.x, y: canvasPos.y, config: { provider: "ffmpeg_compose", toolMode: "compose" } });
+                      setCtxMenu(null);
+                    }}
+                  />
+                </MenuSection>
+
+                {/* Level-2 Category: Team Assets & Knowledge */}
+                <MenuSection
+                  icon={<Sparkles className="size-3.5 text-violet-600" />}
+                  label={t("Tài sản & Kiến thức đội nhóm")}
+                  open={openMenuSection === "canvas_assets"}
+                  onToggle={() => toggle("canvas_assets")}
+                >
+                  <MenuBtn
+                    icon={<Sparkles className="size-3.5 text-violet-600" />}
+                    label={t("Kho Skill (SKILL.md)")}
+                    onClick={() => {
+                      onCreateNode({ kind: "asset", title: t("Kho Skill"), x: canvasPos.x, y: canvasPos.y, config: { assetKind: "skill" } });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<FileText className="size-3.5 text-violet-600" />}
+                    label={t("Tài liệu văn bản nhóm")}
+                    onClick={() => {
+                      onCreateNode({ kind: "asset", title: t("Tài liệu nhóm"), x: canvasPos.x, y: canvasPos.y, config: { assetKind: "doc" } });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<Wand2 className="size-3.5 text-violet-600" />}
+                    label={t("Thẻ mẫu lệnh (Prompt)")}
+                    onClick={() => {
+                      onCreateNode({ kind: "asset", title: t("Thẻ mẫu lệnh"), x: canvasPos.x, y: canvasPos.y, config: { assetKind: "prompt_template" } });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<FolderOpen className="size-3.5 text-violet-600" />}
+                    label={t("Thư mục tham khảo cục bộ")}
+                    onClick={() => {
+                      onCreateNode({ kind: "asset", title: t("Thư mục tham khảo"), x: canvasPos.x, y: canvasPos.y, config: { assetKind: "local_dir" } });
+                      setCtxMenu(null);
+                    }}
+                  />
+                </MenuSection>
+
+                {onOpenLibrary && (
+                  <>
+                    <div className="my-1 border-t border-line/70" />
+                    <MenuBtn
+                      icon={<Library className="size-3.5 text-accent-ink" />}
+                      label={t("Mở Tổng kho (Tất cả nhân viên & mẫu)")}
+                      onClick={() => {
+                        onOpenLibrary();
+                        setCtxMenu(null);
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
           {ctxMenu.kind === "node" && (() => {
             const node = nodeMap.get(ctxMenu.nodeId);
             if (!node) return null;
             const boundGroup = node.kind === "group" && node.refId ? grpMap.get(node.refId) ?? null : null;
             const boundEmp = node.kind === "employee" && node.refId ? empMap.get(node.refId) ?? null : null;
+            const currentMuseAcc = boundEmp?.accountId ? accounts.find((a) => a.id === boundEmp.accountId) ?? null : null;
+            const musePool = boundEmp ? classifyMuseAccountsForBind(accounts, employees, Date.now(), boundEmp.id) : null;
+            const toggle = (key: string) => setOpenMenuSection((cur) => (cur === key ? null : key));
+
             return (
               <div className="flex flex-col gap-0.5 text-xs">
-                <div className="truncate px-2 py-1 text-[11px] font-semibold text-ink">{boundGroup?.name ?? boundEmp?.name ?? node.title}</div>
+                <div className="flex items-center justify-between gap-2 px-2 py-1">
+                  <span className="truncate text-[11px] font-semibold text-ink">{boundGroup?.name ?? boundEmp?.name ?? node.title}</span>
+                  {boundEmp && (
+                    <span className={cx("shrink-0 rounded-full px-1.5 py-0.5 text-[10px]", currentMuseAcc ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/15 text-amber-700 dark:text-amber-300")}>
+                      {currentMuseAcc ? currentMuseAcc.alias : t("Chưa gắn")}
+                    </span>
+                  )}
+                </div>
+
                 {node.kind === "group" && boundGroup && (
                   <>
                     <MenuBtn
@@ -2013,24 +2052,32 @@ export function WorkflowCanvas({
                         }}
                       />
                     )}
-                    {boundGroup.memberIds.length > 0 && (
-                      <div className="my-0.5 max-h-36 overflow-y-auto border-t border-line/60 pt-0.5">
-                        {boundGroup.memberIds.map((mid) => {
-                          const m = empMap.get(mid);
-                          if (!m || m.id === boundGroup.leaderId) return null;
-                          return (
-                            <MenuBtn
-                              key={mid}
-                              icon={<Crown className="size-3.5 text-amber-600" />}
-                              label={t("Chọn {name} làm trưởng nhóm", { name: m.name })}
-                              onClick={() => {
-                                onSetGroupLeader(boundGroup, m.id);
-                                setCtxMenu(null);
-                              }}
-                            />
-                          );
-                        })}
-                      </div>
+                    {boundGroup.memberIds.length > 1 && (
+                      <MenuSection
+                        icon={<Crown className="size-3.5 text-amber-600" />}
+                        label={t("Đổi trưởng nhóm")}
+                        badge={String(boundGroup.memberIds.length)}
+                        open={openMenuSection === "grp_leader"}
+                        onToggle={() => toggle("grp_leader")}
+                      >
+                        <div className="max-h-36 overflow-y-auto">
+                          {boundGroup.memberIds.map((mid) => {
+                            const m = empMap.get(mid);
+                            if (!m || m.id === boundGroup.leaderId) return null;
+                            return (
+                              <MenuBtn
+                                key={mid}
+                                icon={<Crown className="size-3.5 text-amber-600" />}
+                                label={t("Chọn {name} làm trưởng nhóm", { name: m.name })}
+                                onClick={() => {
+                                  onSetGroupLeader(boundGroup, m.id);
+                                  setCtxMenu(null);
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                      </MenuSection>
                     )}
                   </>
                 )}
@@ -2039,31 +2086,6 @@ export function WorkflowCanvas({
                   <>
                     {boundEmp && (
                       <>
-                        {!boundEmp.accountId && onLoginNewAccountForEmployee && (
-                          <MenuBtn
-                            icon={<KeyRound className="size-3.5 text-emerald-600" />}
-                            label={t("Đăng nhập tài khoản Muse mới & gắn")}
-                            onClick={() => {
-                              onLoginNewAccountForEmployee(boundEmp);
-                              setCtxMenu(null);
-                            }}
-                          />
-                        )}
-                        {!boundEmp.accountId && onBindExistingAccountToEmployee && looseAccounts.length > 0 && (
-                          <div className="my-0.5 max-h-28 overflow-y-auto border-y border-line/60 py-0.5">
-                            {looseAccounts.slice(0, 4).map((acc) => (
-                              <MenuBtn
-                                key={acc.id}
-                                icon={<UserPlus className="size-3.5 text-emerald-600" />}
-                                label={t("Gắn tài khoản sẵn sàng: {alias}", { alias: acc.alias })}
-                                onClick={() => {
-                                  onBindExistingAccountToEmployee(boundEmp, acc.id);
-                                  setCtxMenu(null);
-                                }}
-                              />
-                            ))}
-                          </div>
-                        )}
                         <MenuBtn
                           icon={<MessageSquare className="size-3.5 text-sky-600" />}
                           label={t("Chat riêng ngay trên sơ đồ")}
@@ -2072,98 +2094,189 @@ export function WorkflowCanvas({
                             setCtxMenu(null);
                           }}
                         />
-                        {boundEmp.accountId && onControlAccount && (
-                          <MenuBtn
-                            icon={<MonitorPlay className="size-3.5 text-emerald-600" />}
-                            label={t("Điều khiển cửa sổ Muse")}
-                            onClick={() => {
-                              onControlAccount(boundEmp.accountId!);
-                              setCtxMenu(null);
-                            }}
-                          />
-                        )}
-                        {boundEmp.accountId && onReloginAccount && (
-                          <MenuBtn
-                            icon={<KeyRound className="size-3.5 text-amber-600" />}
-                            label={t("Đăng nhập lại tài khoản Muse")}
-                            onClick={() => {
-                              onReloginAccount(boundEmp.accountId!);
-                              setCtxMenu(null);
-                            }}
-                          />
-                        )}
-                        {boundEmp.accountId && onLoginNewAccountForEmployee && (
-                          <MenuBtn
-                            icon={<KeyRound className="size-3.5 text-emerald-600" />}
-                            label={t("Đăng nhập tài khoản Muse mới (đổi)")}
-                            onClick={() => {
-                              onLoginNewAccountForEmployee(boundEmp);
-                              setCtxMenu(null);
-                            }}
-                          />
-                        )}
-                        {onMountBrowserForEmployee && (
-                          <>
-                            <div className="my-1 border-t border-line/60" />
-                            <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Gắn trình duyệt làm việc cho nhân viên")}</div>
+
+                        {/* Level-2 Category: Muse Account Binding & Control (Full Pool, NO truncation!) */}
+                        <MenuSection
+                          icon={<KeyRound className="size-3.5 text-emerald-600" />}
+                          label={boundEmp.accountId ? t("Tài khoản Muse (Đổi / Điều khiển)") : t("Gắn / Đăng nhập tài khoản Muse")}
+                          badge={musePool ? String(musePool.ready.length + musePool.needsLogin.length) : undefined}
+                          open={openMenuSection === "emp_muse"}
+                          onToggle={() => toggle("emp_muse")}
+                        >
+                          {onLoginNewAccountForEmployee && (
                             <MenuBtn
-                              icon={<Globe className="size-3.5 text-emerald-600" />}
-                              label={t("Gắn & Mở trình duyệt ChatGPT")}
+                              icon={<Plus className="size-3.5 text-emerald-600" />}
+                              label={boundEmp.accountId ? t("Đăng nhập tài khoản Muse mới (đổi)") : t("Đăng nhập tài khoản Muse mới & gắn")}
                               onClick={() => {
-                                onMountBrowserForEmployee(node, "chatgpt_web");
+                                onLoginNewAccountForEmployee(boundEmp);
                                 setCtxMenu(null);
                               }}
                             />
+                          )}
+                          {boundEmp.accountId && onControlAccount && (
                             <MenuBtn
-                              icon={<Film className="size-3.5 text-cyan-600" />}
-                              label={t("Gắn & Mở trình duyệt Google Flow")}
+                              icon={<MonitorPlay className="size-3.5 text-emerald-600" />}
+                              label={t("Điều khiển cửa sổ Muse")}
                               onClick={() => {
-                                onMountBrowserForEmployee(node, "google_flow");
+                                onControlAccount(boundEmp.accountId!);
                                 setCtxMenu(null);
                               }}
                             />
+                          )}
+                          {boundEmp.accountId && onReloginAccount && (
                             <MenuBtn
-                              icon={<Globe className="size-3.5 text-cyan-600" />}
-                              label={t("Gắn & Mở trình duyệt web tuỳ chọn")}
+                              icon={<KeyRound className="size-3.5 text-amber-600" />}
+                              label={t("Đăng nhập lại tài khoản Muse")}
                               onClick={() => {
-                                onMountBrowserForEmployee(node, "web_browser");
+                                onReloginAccount(boundEmp.accountId!);
                                 setCtxMenu(null);
                               }}
                             />
-                            <div className="my-1 border-t border-line/60" />
-                          </>
-                        )}
-                        <MenuBtn
-                          icon={<Users className="size-3.5 text-ink-2" />}
-                          label={t("Mở trang hồ sơ nhân viên")}
-                          onClick={() => {
-                            onOpenEmployeeProfile(boundEmp.id);
-                            setCtxMenu(null);
-                          }}
-                        />
-                        {boundEmp.accountId && onForceDetachEmployee && (
-                          <MenuBtn
-                            icon={<Unlink className="size-3.5 text-amber-600" />}
-                            label={t("Ngắt tài khoản hỏng")}
-                            onClick={() => {
-                              onForceDetachEmployee(boundEmp);
-                              setCtxMenu(null);
-                            }}
-                          />
-                        )}
-                        {onForceRemoveEmployee && (
-                          <MenuBtn
-                            danger
-                            icon={<Trash2 className="size-3.5" />}
-                            label={t("Xoá cưỡng chế nhân viên lỗi")}
-                            onClick={() => {
-                              onForceRemoveEmployee(boundEmp);
-                              setCtxMenu(null);
-                            }}
-                          />
+                          )}
+                          {boundEmp.accountId && onForceDetachEmployee && (
+                            <MenuBtn
+                              icon={<Unlink className="size-3.5 text-amber-600" />}
+                              label={t("Ngắt tài khoản khỏi nhân viên")}
+                              onClick={() => {
+                                onForceDetachEmployee(boundEmp);
+                                setCtxMenu(null);
+                              }}
+                            />
+                          )}
+
+                          {musePool && musePool.ready.length > 0 && onBindAccountToEmployee && (
+                            <>
+                              <div className="my-0.5 border-t border-line/60" />
+                              <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">
+                                {t("Tài khoản rảnh sẵn sàng ({n})", { n: formatNumber(musePool.ready.length) })}
+                              </div>
+                              <div className="max-h-44 overflow-y-auto">
+                                {musePool.ready.map((item) => (
+                                  <MenuBtn
+                                    key={item.account.id}
+                                    icon={<span className={cx("size-2 rounded-full", item.quotaExhausted ? "bg-amber-500" : "bg-emerald-500")} />}
+                                    label={
+                                      item.quotaExhausted
+                                        ? `${item.account.alias} (${t("Hết hạn mức tuần")})`
+                                        : item.account.alias
+                                    }
+                                    onClick={() => {
+                                      onBindAccountToEmployee(boundEmp, item.account);
+                                      setCtxMenu(null);
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                            </>
+                          )}
+
+                          {musePool && musePool.needsLogin.length > 0 && onBindAccountToEmployee && (
+                            <>
+                              <div className="my-0.5 border-t border-line/60" />
+                              <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">
+                                {t("Cần đăng nhập rồi tự gắn ({n})", { n: formatNumber(musePool.needsLogin.length) })}
+                              </div>
+                              <div className="max-h-32 overflow-y-auto">
+                                {musePool.needsLogin.map((item) => (
+                                  <MenuBtn
+                                    key={item.account.id}
+                                    icon={<span className="size-2 rounded-full bg-amber-500" />}
+                                    label={`${item.account.alias} · ${t("Đăng nhập & gắn")}`}
+                                    onClick={() => {
+                                      onBindAccountToEmployee(boundEmp, item.account);
+                                      setCtxMenu(null);
+                                    }}
+                                  />
+                                ))}
+                              </div>
+                            </>
+                          )}
+
+                          {musePool && (musePool.boundOther.length > 0 || musePool.unavailable.length > 0) && (
+                            <>
+                              <div className="my-0.5 border-t border-line/60" />
+                              <div className="px-2 py-0.5 text-[10px] text-ink-3">
+                                {t("Khác trong kho: {bound} đã gắn nhân viên khác · {busy} chưa sẵn sàng", {
+                                  bound: formatNumber(musePool.boundOther.length),
+                                  busy: formatNumber(musePool.unavailable.length),
+                                })}
+                              </div>
+                            </>
+                          )}
+                        </MenuSection>
+
+                        {/* Level-2 Category: Mount External Browser / Multi-Platform Account Pool */}
+                        {(onMountBrowserForEmployee || onMountExistingExternalAccount) && (
+                          <MenuSection
+                            icon={<Globe className="size-3.5 text-cyan-600" />}
+                            label={t("Gắn trình duyệt / Kho đa nền tảng")}
+                            badge={externalAccounts.length > 0 ? String(externalAccounts.length) : undefined}
+                            open={openMenuSection === "emp_browser"}
+                            onToggle={() => toggle("emp_browser")}
+                          >
+                            {externalAccounts.length > 0 && onMountExistingExternalAccount && (
+                              <>
+                                <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">
+                                  {t("Chọn từ Kho tài khoản ({n})", { n: formatNumber(externalAccounts.length) })}
+                                </div>
+                                <div className="max-h-36 overflow-y-auto">
+                                  {externalAccounts.map((extAcc) => (
+                                    <MenuBtn
+                                      key={extAcc.id}
+                                      icon={<span className={cx("size-2 rounded-full", extAcc.state === "ready" ? "bg-emerald-500" : extAcc.state === "paused" ? "bg-slate-400" : "bg-amber-500")} />}
+                                      label={`${extAcc.alias} · ${t(EXTERNAL_PLATFORM_META[extAcc.platform].shortLabel)}`}
+                                      onClick={() => {
+                                        onMountExistingExternalAccount(node, extAcc);
+                                        setCtxMenu(null);
+                                      }}
+                                    />
+                                  ))}
+                                </div>
+                                <div className="my-0.5 border-t border-line/60" />
+                              </>
+                            )}
+                            {onMountBrowserForEmployee && (
+                              <>
+                                <div className="px-2 py-0.5 text-[10px] font-semibold text-ink-3">{t("Tạo mới & đồng bộ vào Kho tài khoản")}</div>
+                                <MenuBtn
+                                  icon={<Globe className="size-3.5 text-emerald-600" />}
+                                  label={t("Gắn & Mở trình duyệt ChatGPT")}
+                                  onClick={() => {
+                                    onMountBrowserForEmployee(node, "chatgpt_web");
+                                    setCtxMenu(null);
+                                  }}
+                                />
+                                <MenuBtn
+                                  icon={<Film className="size-3.5 text-cyan-600" />}
+                                  label={t("Gắn & Mở trình duyệt Google Flow")}
+                                  onClick={() => {
+                                    onMountBrowserForEmployee(node, "google_flow");
+                                    setCtxMenu(null);
+                                  }}
+                                />
+                                <MenuBtn
+                                  icon={<Film className="size-3.5 text-cyan-600" />}
+                                  label={t("Gắn & Mở trình duyệt Hedra")}
+                                  onClick={() => {
+                                    onMountBrowserForEmployee(node, "hedra");
+                                    setCtxMenu(null);
+                                  }}
+                                />
+                                <MenuBtn
+                                  icon={<Globe className="size-3.5 text-cyan-600" />}
+                                  label={t("Gắn & Mở trình duyệt web tuỳ chọn")}
+                                  onClick={() => {
+                                    onMountBrowserForEmployee(node, "web_browser");
+                                    setCtxMenu(null);
+                                  }}
+                                />
+                              </>
+                            )}
+                          </MenuSection>
                         )}
                       </>
                     )}
+
                     <MenuBtn
                       icon={<Boxes className="size-3.5 text-[#b4232c]" />}
                       label={
@@ -2274,25 +2387,85 @@ export function WorkflowCanvas({
                   />
                 )}
 
-                <MenuBtn
-                  icon={<Settings2 className="size-3.5 text-ink-2" />}
-                  label={t("Cấu hình thuộc tính nút")}
-                  onClick={() => {
-                    onInspectNode(node.id);
-                    setCtxMenu(null);
-                  }}
-                />
-                <div className="my-1 border-t border-line/70" />
-                <MenuBtn
-                  danger
-                  icon={<Trash2 className="size-3.5" />}
-                  label={selectedNodeIds.length > 1 ? t("Gỡ {n} nút khỏi sơ đồ", { n: formatNumber(selectedNodeIds.length) }) : t("Gỡ nút khỏi sơ đồ")}
-                  onClick={() => {
-                    const ids = selectedSet.has(node.id) ? selectedNodeIds : [node.id];
-                    onDeleteNodes(ids);
-                    setCtxMenu(null);
-                  }}
-                />
+                {/* Level-2 Category: Profile / Inspector & Remove */}
+                {node.kind === "employee" && boundEmp ? (
+                  <>
+                    <MenuSection
+                      icon={<Settings2 className="size-3.5 text-ink-2" />}
+                      label={t("Thuộc tính & Hồ sơ nhân viên")}
+                      open={openMenuSection === "emp_meta"}
+                      onToggle={() => toggle("emp_meta")}
+                    >
+                      <MenuBtn
+                        icon={<Settings2 className="size-3.5 text-ink-2" />}
+                        label={t("Cấu hình thuộc tính nút")}
+                        onClick={() => {
+                          onInspectNode(node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                      <MenuBtn
+                        icon={<Users className="size-3.5 text-ink-2" />}
+                        label={t("Mở trang hồ sơ nhân viên")}
+                        onClick={() => {
+                          onOpenEmployeeProfile(boundEmp.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    </MenuSection>
+                    <MenuSection
+                      icon={<Trash2 className="size-3.5 text-danger-ink" />}
+                      label={t("Gỡ nút / Xoá nhân viên")}
+                      danger
+                      open={openMenuSection === "emp_danger"}
+                      onToggle={() => toggle("emp_danger")}
+                    >
+                      <MenuBtn
+                        danger
+                        icon={<Trash2 className="size-3.5" />}
+                        label={selectedNodeIds.length > 1 ? t("Gỡ {n} nút khỏi sơ đồ", { n: formatNumber(selectedNodeIds.length) }) : t("Gỡ nút khỏi sơ đồ")}
+                        onClick={() => {
+                          const ids = selectedSet.has(node.id) ? selectedNodeIds : [node.id];
+                          onDeleteNodes(ids);
+                          setCtxMenu(null);
+                        }}
+                      />
+                      {onForceRemoveEmployee && (
+                        <MenuBtn
+                          danger
+                          icon={<Trash2 className="size-3.5" />}
+                          label={t("Xoá cưỡng chế nhân viên lỗi")}
+                          onClick={() => {
+                            onForceRemoveEmployee(boundEmp);
+                            setCtxMenu(null);
+                          }}
+                        />
+                      )}
+                    </MenuSection>
+                  </>
+                ) : (
+                  <>
+                    <MenuBtn
+                      icon={<Settings2 className="size-3.5 text-ink-2" />}
+                      label={t("Cấu hình thuộc tính nút")}
+                      onClick={() => {
+                        onInspectNode(node.id);
+                        setCtxMenu(null);
+                      }}
+                    />
+                    <div className="my-1 border-t border-line/70" />
+                    <MenuBtn
+                      danger
+                      icon={<Trash2 className="size-3.5" />}
+                      label={selectedNodeIds.length > 1 ? t("Gỡ {n} nút khỏi sơ đồ", { n: formatNumber(selectedNodeIds.length) }) : t("Gỡ nút khỏi sơ đồ")}
+                      onClick={() => {
+                        const ids = selectedSet.has(node.id) ? selectedNodeIds : [node.id];
+                        onDeleteNodes(ids);
+                        setCtxMenu(null);
+                      }}
+                    />
+                  </>
+                )}
               </div>
             );
           })()}
@@ -2318,6 +2491,57 @@ export function WorkflowCanvas({
               />
             </div>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MenuSection({
+  icon,
+  label,
+  badge,
+  danger,
+  open,
+  onToggle,
+  children,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  badge?: string;
+  danger?: boolean;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={cx(
+          "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left font-medium transition-colors",
+          open ? "bg-ink/8" : "",
+          danger ? "text-danger-ink hover:bg-danger-soft/70" : "text-ink hover:bg-ink/8",
+        )}
+      >
+        <span className="shrink-0">{icon}</span>
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {badge && (
+          <span className="shrink-0 rounded-full bg-ink/8 px-1.5 py-0.5 font-mono text-[10px] text-ink-2">
+            {badge}
+          </span>
+        )}
+        {open ? (
+          <ChevronDown className="size-3.5 shrink-0 text-ink-3" />
+        ) : (
+          <ChevronRight className="size-3.5 shrink-0 text-ink-3" />
+        )}
+      </button>
+      {open && (
+        <div className="my-0.5 ml-2.5 flex flex-col gap-0.5 border-l-2 border-line/80 pl-1.5">
+          {children}
         </div>
       )}
     </div>

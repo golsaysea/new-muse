@@ -937,6 +937,60 @@ const workflow: Catalog = {
   "Lưu thay đổi": "保存修改",
   "Trong hàng": "排队中",
   "Hoàn tất": "已完成",
+
+  // v1.0.13 — 可滚动二级右键菜单、全局租约安全自动绑定与账号池全量双向互通
+  "Tài khoản {alias} vừa giải phóng phiên — đang tự động gắn cho {name}":
+    "账号「{alias}」正在释放登录会话，稍后将自动绑定给 {name}",
+  "Nhân viên & Nhóm AI": "AI 员工与群组",
+  "Kho tài khoản & Trình duyệt": "外部账号池与浏览器组件",
+  "Tài khoản đã có trong Kho ({n})": "账号池已有账号（{n}）",
+  "Tạo mới & đồng bộ vào Kho tài khoản": "新建并自动同步到账号池",
+  "Đầu vào · Đầu ra · Phân nhánh": "输入 · 输出 · 条件分流",
+  "Phụ kiện API & Ghép video": "模型 API 与视频合成",
+  "Đổi trưởng nhóm": "切换群组组长",
+  "Tài khoản Muse (Đổi / Điều khiển)": "Muse 账号（换绑 / 接管控制）",
+  "Gắn / Đăng nhập tài khoản Muse": "绑定 / 登录 Muse 账号",
+  "Ngắt tài khoản khỏi nhân viên": "解绑当前账号",
+  "Tài khoản rảnh sẵn sàng ({n})": "空闲就绪账号（{n}，全量）",
+  "Hết hạn mức tuần": "周配额满",
+  "Cần đăng nhập rồi tự gắn ({n})": "待登录（点选先登录再自动绑，{n}）",
+  "Đăng nhập & gắn": "登录并自动绑",
+  "Khác trong kho: {bound} đã gắn nhân viên khác · {busy} chưa sẵn sàng":
+    "池内其余：{bound} 个已绑其他员工 · {busy} 个暂未就绪",
+  "Gắn trình duyệt / Kho đa nền tảng": "挂载外部浏览器 / 多平台账号池",
+  "Chọn từ Kho tài khoản ({n})": "从多平台账号池一键选用（{n}）",
+  "Gắn & Mở trình duyệt Hedra": "挂载并打开 Hedra 浏览器",
+  "Thuộc tính & Hồ sơ nhân viên": "节点属性与员工完整档案",
+  "Gỡ nút / Xoá nhân viên": "移除画布节点 / 强制删除",
+  "Chọn từ toàn bộ Kho tài khoản Muse để gắn cho nhân viên này":
+    "打开右侧绑定面板，从全部 Muse 账号池选择或登录新账号绑定",
+  "Gắn tài khoản Muse": "Muse 账号绑定",
+  "Đang chờ đăng nhập “{alias}” để tự gắn…": "正在等待登录「{alias}」后自动绑定…",
+  "Chọn tài khoản Muse từ kho": "从全量 Muse 账号池选择",
+  "— Chọn từ toàn bộ Kho Muse ({ready} rảnh · {login} chờ đăng nhập) —":
+    "— 从全部 Muse 账号池选择（{ready} 空闲就绪 · {login} 待登录）—",
+  "Đang gắn nhân viên khác / Chưa sẵn sàng": "已绑定其他员工 / 暂不可用",
+  "Đang gắn cho {name}": "已绑定给 {name}",
+  "Đổi sang tài khoản đã chọn": "换绑为所选账号",
+  "Gắn tài khoản đã chọn": "绑定所选账号",
+  "Đăng nhập tài khoản Muse mới": "登录新 Muse 账号",
+  "Ngắt tài khoản": "解绑账号",
+  "Chọn tài khoản từ Kho đa nền tảng để gắn": "从多平台账号池选择账号挂载",
+  "— Chọn ChatGPT / Flow / Hedra từ Kho —": "— 从账号池选用 ChatGPT / Flow / Hedra —",
+  "Gắn": "挂载",
+  "Chưa có proxy khoẻ và chưa bật Mạng hệ thống / VPN.":
+    "暂无通过检测的健康代理，且未开启「系统网络 / 本机 VPN」。",
+  "Chưa kiểm / Lỗi": "未检测 / 异常",
+  "Gắn tài khoản Muse cho {name}": "为「{name}」绑定 Muse 账号",
+  "Đổi": "换绑",
+  "Đã ngắt tài khoản khỏi {name}": "已从「{name}」解绑账号",
+  "Gỡ gắn": "解绑",
+  "Gắn tài khoản {alias} cho nhân viên": "将账号「{alias}」绑定给员工",
+  "Gắn cho nhân viên": "绑定给员工",
+  "Đã đặt tài khoản {alias} từ Kho lên sơ đồ": "已将账号池账号「{alias}」放置到思维导图",
+  "Đã gắn tài khoản {alias} từ Kho cho {name}": "已将账号池账号「{alias}」挂载给 {name}",
+  "Đã tạo {alias} trên sơ đồ và đồng bộ vào Kho tài khoản":
+    "已在导图创建「{alias}」并自动同步至多平台账号池",
 };
 
 export default workflow;

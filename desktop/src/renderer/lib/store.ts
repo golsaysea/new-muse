@@ -45,7 +45,17 @@ export interface UiState {
   chainId: string | null;
   /** S07c2 — two-step login progress per account (main-process `login` events). */
   logins: Record<string, LoginProgressView>;
+  /** v1.0.13 — Global pending Muse account -> employee auto-bind queue (persists across route navigation). */
+  pendingBinds: Record<string, PendingAccountBind>;
   live: string; // polite screen-reader announcement
+}
+
+export interface PendingAccountBind {
+  accountId: string;
+  alias: string;
+  employeeId: string;
+  employeeName: string;
+  createdAt: number;
 }
 
 export interface LoginProgressView {
@@ -72,6 +82,7 @@ let state: UiState = {
   extendSeed: null,
   chainId: null,
   logins: {},
+  pendingBinds: {},
   live: "",
 };
 
@@ -90,6 +101,19 @@ export function subscribe(cb: () => void): () => void {
 }
 export function useUi<T>(sel: (s: UiState) => T): T {
   return useSyncExternalStore(subscribe, () => sel(state));
+}
+
+export function setPendingBind(entry: PendingAccountBind): void {
+  setState((s) => ({ pendingBinds: { ...s.pendingBinds, [entry.accountId]: entry } }));
+}
+
+export function clearPendingBind(accountId: string): void {
+  if (!state.pendingBinds[accountId]) return;
+  setState((s) => {
+    const next = { ...s.pendingBinds };
+    delete next[accountId];
+    return { pendingBinds: next };
+  });
 }
 
 // ---------------------------------------------------------------- entity event bus (job/asset lists live in screens)

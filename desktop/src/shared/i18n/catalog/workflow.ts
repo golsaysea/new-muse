@@ -937,6 +937,60 @@ const workflow: Catalog = {
   "Lưu thay đổi": "Save Changes",
   "Trong hàng": "Queued",
   "Hoàn tất": "Completed",
+
+  // v1.0.13 — Scrollable 2-Level Context Menus, Global Lease-Safe Auto-Bind & Full Account Pool Interoperability
+  "Tài khoản {alias} vừa giải phóng phiên — đang tự động gắn cho {name}":
+    "Account {alias} is finishing its session — automatically binding to {name} shortly",
+  "Nhân viên & Nhóm AI": "Employees & AI Groups",
+  "Kho tài khoản & Trình duyệt": "Account Pool & Browsers",
+  "Tài khoản đã có trong Kho ({n})": "Existing Pool Accounts ({n})",
+  "Tạo mới & đồng bộ vào Kho tài khoản": "Create New & Sync to Account Pool",
+  "Đầu vào · Đầu ra · Phân nhánh": "Input · Output · Router",
+  "Phụ kiện API & Ghép video": "API Tools & Video Compose",
+  "Đổi trưởng nhóm": "Switch Group Leader",
+  "Tài khoản Muse (Đổi / Điều khiển)": "Muse Account (Swap / Control)",
+  "Gắn / Đăng nhập tài khoản Muse": "Bind / Sign in Muse Account",
+  "Ngắt tài khoản khỏi nhân viên": "Detach Account from Employee",
+  "Tài khoản rảnh sẵn sàng ({n})": "Ready Unbound Accounts ({n})",
+  "Hết hạn mức tuần": "Weekly Quota Full",
+  "Cần đăng nhập rồi tự gắn ({n})": "Needs Login — Auto-Bind ({n})",
+  "Đăng nhập & gắn": "Sign In & Bind",
+  "Khác trong kho: {bound} đã gắn nhân viên khác · {busy} chưa sẵn sàng":
+    "Other in pool: {bound} bound elsewhere · {busy} not ready",
+  "Gắn trình duyệt / Kho đa nền tảng": "Mount Browser / Account Pool",
+  "Chọn từ Kho tài khoản ({n})": "Pick from Account Pool ({n})",
+  "Gắn & Mở trình duyệt Hedra": "Mount & Open Hedra Browser",
+  "Thuộc tính & Hồ sơ nhân viên": "Properties & Employee Profile",
+  "Gỡ nút / Xoá nhân viên": "Remove Node / Delete Employee",
+  "Chọn từ toàn bộ Kho tài khoản Muse để gắn cho nhân viên này":
+    "Pick from the full Muse account pool or sign in a new account to bind",
+  "Gắn tài khoản Muse": "Muse Account Binding",
+  "Đang chờ đăng nhập “{alias}” để tự gắn…": "Waiting for “{alias}” sign-in to auto-bind…",
+  "Chọn tài khoản Muse từ kho": "Select Muse account from pool",
+  "— Chọn từ toàn bộ Kho Muse ({ready} rảnh · {login} chờ đăng nhập) —":
+    "— Pick from full Muse pool ({ready} ready · {login} needs sign-in) —",
+  "Đang gắn nhân viên khác / Chưa sẵn sàng": "Bound to Another Employee / Unavailable",
+  "Đang gắn cho {name}": "Bound to {name}",
+  "Đổi sang tài khoản đã chọn": "Switch to Selected Account",
+  "Gắn tài khoản đã chọn": "Bind Selected Account",
+  "Đăng nhập tài khoản Muse mới": "Sign in New Muse Account",
+  "Ngắt tài khoản": "Detach Account",
+  "Chọn tài khoản từ Kho đa nền tảng để gắn": "Select an account from the multi-platform pool to mount",
+  "— Chọn ChatGPT / Flow / Hedra từ Kho —": "— Pick ChatGPT / Flow / Hedra from Pool —",
+  "Gắn": "Mount",
+  "Chưa có proxy khoẻ và chưa bật Mạng hệ thống / VPN.":
+    "No healthy proxy found and System Network / VPN is off.",
+  "Chưa kiểm / Lỗi": "Untested / Failed",
+  "Gắn tài khoản Muse cho {name}": "Bind Muse account to {name}",
+  "Đổi": "Swap",
+  "Đã ngắt tài khoản khỏi {name}": "Detached account from {name}",
+  "Gỡ gắn": "Detach",
+  "Gắn tài khoản {alias} cho nhân viên": "Bind {alias} to an employee",
+  "Gắn cho nhân viên": "Bind to Employee",
+  "Đã đặt tài khoản {alias} từ Kho lên sơ đồ": "Placed pool account {alias} onto the mind map",
+  "Đã gắn tài khoản {alias} từ Kho cho {name}": "Mounted pool account {alias} to {name}",
+  "Đã tạo {alias} trên sơ đồ và đồng bộ vào Kho tài khoản":
+    "Created {alias} on the mind map and synced it to the Account Pool",
 };
 
 export default workflow;

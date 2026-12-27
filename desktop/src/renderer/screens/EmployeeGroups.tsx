@@ -19,6 +19,8 @@ import {
 } from "@shared/employee/groups";
 import type { EmployeeView } from "@shared/employee/types";
 import type { StatusTone } from "@shared/accountMachine";
+import { platformToToolProvider, type ExternalAccount, type ExternalPlatform } from "@shared/externalAccounts";
+import type { Account } from "@shared/types";
 import { formatNumber } from "@shared/format";
 import { t } from "@shared/i18n";
 import {
@@ -55,7 +57,8 @@ import { WorkflowRunPanel } from "../components/WorkflowRunPanel";
 import { Confirm, Dialog } from "../components/Overlay";
 import { Button, Empty, Field, IconButton, Pill, Segmented, Spinner, Stepper, TextInput } from "../components/ui";
 import { call } from "../lib/api";
-import { formatAgo, useEmployees, useGroups, useGroupSessionDetail, useGroupSessions, useLooseAccounts } from "../lib/employees";
+import { bindOrLoginMuseAccountForEmployee, cancelAccountAutoBind } from "../lib/autoBind";
+import { formatAgo, useEmployees, useGroups, useGroupSessionDetail, useGroupSessions } from "../lib/employees";
 import { useNow } from "../lib/hooks";
 import { usePortalConfig, usePortalOrders } from "../lib/portal";
 import { useWorkflowProjects, useWorkflowRuns } from "../lib/workflow";
@@ -98,8 +101,9 @@ export function EmployeeGroups({
   const employees = useEmployees();
   const groups = useGroups();
   const sessions = useGroupSessions();
-  const looseAccounts = useLooseAccounts();
   const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
+  const pendingBinds = useUi((s) => s.pendingBinds);
   const portalCfg = usePortalConfig();
   const portalOrders = usePortalOrders();
   const wfProjects = useWorkflowProjects();
@@ -133,60 +137,7 @@ export function EmployeeGroups({
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [forceRemoveEmpTarget, setForceRemoveEmpTarget] = useState<EmployeeView | null>(null);
   const [loginBindEmp, setLoginBindEmp] = useState<EmployeeView | null>(null);
-  const [pendingAutoBinds, setPendingAutoBinds] = useState<Record<string, { employeeId: string; employeeName: string; alias: string }>>({});
-  const autoBindingRef = useRef<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
-
-  // Auto-bind newly logged-in Muse account back to the employee once its state becomes `ready`.
-  useEffect(() => {
-    const entries = Object.entries(pendingAutoBinds);
-    if (entries.length === 0) return;
-    for (const [accountId, info] of entries) {
-      if (autoBindingRef.current.has(accountId)) continue;
-      const acc = accounts.find((a) => a.id === accountId);
-      if (!acc) {
-        setPendingAutoBinds((prev) => {
-          const next = { ...prev };
-          delete next[accountId];
-          return next;
-        });
-        continue;
-      }
-      if (acc.state === "ready") {
-        autoBindingRef.current.add(accountId);
-        void call(
-          "employee.swap",
-          { id: info.employeeId, toAccountId: accountId, mode: "merge" },
-          { quiet: true },
-        )
-          .then(() => {
-            pushToast(
-              {
-                tone: "ok",
-                title: t("Đã đăng nhập và tự động gắn tài khoản {alias} cho {name}", {
-                  alias: info.alias,
-                  name: info.employeeName,
-                }),
-              },
-              4500,
-            );
-            void wfProjects.reloadActive();
-          })
-          .catch((err) => {
-            pushToast({ tone: "danger", title: errText(err) }, 5000);
-          })
-          .finally(() => {
-            autoBindingRef.current.delete(accountId);
-            setPendingAutoBinds((prev) => {
-              const next = { ...prev };
-              delete next[accountId];
-              return next;
-            });
-          });
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts, pendingAutoBinds]);
 
   const brokenEmpCount = useMemo(() => {
     const accMap = new Map(accounts.map((a) => [a.id, a]));
@@ -651,18 +602,192 @@ export function EmployeeGroups({
     }
   };
 
-  const bindExistingAccountToEmployee = async (emp: EmployeeView, accountId: string) => {
-    const acc = looseAccounts.find((a) => a.id === accountId);
+  const bindAccountToEmployee = async (emp: EmployeeView, acc: Account) => {
+    const res = await bindOrLoginMuseAccountForEmployee(emp, acc);
+    if (res === "bound") void wfProjects.reloadActive();
+  };
+
+  const toolConfigFromExternalAccount = (extAcc: ExternalAccount): Record<string, unknown> => {
+    const provider = platformToToolProvider(extAcc.platform, extAcc.transport);
+    const toolMode =
+      extAcc.platform === "google_flow" || extAcc.platform === "hedra"
+        ? "video"
+        : extAcc.platform === "social"
+          ? "compose"
+          : extAcc.transport === "api"
+            ? "image"
+            : "text";
+    return {
+      provider,
+      toolMode,
+      browserMode: extAcc.transport === "api" ? "api" : extAcc.transport === "cdp" ? "local_browser_cdp" : "builtin_session",
+      baseUrl: extAcc.apiBaseUrl,
+      model: extAcc.model,
+      cdpPort: extAcc.cdpPort,
+      toolWebUrl: extAcc.webUrl,
+      accountLabel: extAcc.alias,
+      sessionSlot: extAcc.sessionSlot,
+      proxyId: extAcc.proxyId,
+      watchDir: extAcc.watchDir,
+      note: extAcc.note,
+      externalAccountId: extAcc.id,
+    };
+  };
+
+  const createPooledExternalAccount = async (
+    preset: "chatgpt_web" | "google_flow" | "hedra" | "facebook_studio" | "youtube_studio" | "web_browser",
+    aliasHint: string,
+  ): Promise<ExternalAccount | null> => {
+    const platformMap: Record<typeof preset, ExternalPlatform> = {
+      chatgpt_web: "chatgpt",
+      google_flow: "google_flow",
+      hedra: "hedra",
+      facebook_studio: "social",
+      youtube_studio: "social",
+      web_browser: "social",
+    };
+    const webUrl =
+      preset === "web_browser"
+        ? "https://www.google.com"
+        : DEFAULT_TOOL_WEB_URL[preset] || "https://www.google.com";
     try {
-      await call("employee.swap", { id: emp.id, toAccountId: accountId, mode: "merge" }, { quiet: true });
+      return await call<ExternalAccount>(
+        "extAccount.create",
+        {
+          platform: platformMap[preset],
+          alias: aliasHint,
+          transport: "browser",
+          webUrl,
+        },
+        { quiet: true },
+      );
+    } catch {
+      return null;
+    }
+  };
+
+  const placeExternalAccountOnCanvas = async (extAcc: ExternalAccount, pos: WorkflowPoint) => {
+    try {
+      const created = await call<{ node: WorkflowNode }>(
+        "workflow.createNode",
+        {
+          graphId: wfGraphId,
+          kind: "tool",
+          title: extAcc.alias,
+          x: pos.x,
+          y: pos.y,
+          config: toolConfigFromExternalAccount(extAcc),
+        },
+        { quiet: true },
+      );
+      setSelectedNodeIds([created.node.id]);
+      setSelectedEdgeId(null);
+      pushToast({ tone: "ok", title: t("Đã đặt tài khoản {alias} từ Kho lên sơ đồ", { alias: extAcc.alias }) }, 2600);
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const mountExistingExternalAccount = async (empNode: WorkflowNode, extAcc: ExternalAccount) => {
+    try {
+      const created = await call<{ node: WorkflowNode }>(
+        "workflow.createNode",
+        {
+          graphId: wfGraphId,
+          kind: "tool",
+          title: extAcc.alias,
+          x: Math.max(24, empNode.x),
+          y: Math.max(24, empNode.y - 168),
+          config: toolConfigFromExternalAccount(extAcc),
+        },
+        { quiet: true },
+      );
+      await call(
+        "workflow.createEdge",
+        {
+          graphId: wfGraphId,
+          fromNodeId: created.node.id,
+          fromPort: "asset_out",
+          toNodeId: empNode.id,
+          toPort: "asset",
+        },
+        { quiet: true },
+      );
+      setSelectedNodeIds([created.node.id]);
+      setSelectedEdgeId(null);
+      if (extAcc.transport !== "api") {
+        await wfOpenToolBrowser(created.node);
+      }
       pushToast(
         {
           tone: "ok",
-          title: t("Đã gắn tài khoản {alias} cho {name}", { alias: acc?.alias ?? accountId, name: emp.name }),
+          title: t("Đã gắn tài khoản {alias} từ Kho cho {name}", { alias: extAcc.alias, name: empNode.title }),
         },
         3500,
       );
-      void wfProjects.reloadActive();
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const createAndPlaceBrowserOnCanvas = async (
+    preset: "chatgpt_web" | "google_flow" | "hedra" | "facebook_studio" | "youtube_studio" | "web_browser",
+    pos: WorkflowPoint,
+  ) => {
+    const labelMap: Record<typeof preset, string> = {
+      chatgpt_web: "ChatGPT",
+      google_flow: "Google Flow",
+      hedra: "Hedra",
+      facebook_studio: "Facebook Studio",
+      youtube_studio: "YouTube Studio",
+      web_browser: t("Thành phần trình duyệt web"),
+    };
+    const modeMap: Record<typeof preset, "text" | "video" | "compose"> = {
+      chatgpt_web: "text",
+      google_flow: "video",
+      hedra: "video",
+      facebook_studio: "compose",
+      youtube_studio: "compose",
+      web_browser: "text",
+    };
+    const count = externalAccounts.length + 1;
+    const extAcc = await createPooledExternalAccount(preset, `${labelMap[preset]} #${count}`);
+    try {
+      const cfg = extAcc
+        ? {
+            ...toolConfigFromExternalAccount(extAcc),
+            provider: preset,
+            toolMode: modeMap[preset],
+            toolWebUrl: preset === "web_browser" ? "https://" : extAcc.webUrl,
+          }
+        : {
+            provider: preset,
+            browserMode: "builtin_session",
+            toolMode: modeMap[preset],
+            toolWebUrl: preset === "web_browser" ? "https://" : DEFAULT_TOOL_WEB_URL[preset],
+          };
+      const created = await call<{ node: WorkflowNode }>(
+        "workflow.createNode",
+        {
+          graphId: wfGraphId,
+          kind: "tool",
+          title: extAcc ? extAcc.alias : labelMap[preset],
+          x: pos.x,
+          y: pos.y,
+          config: cfg,
+        },
+        { quiet: true },
+      );
+      setSelectedNodeIds([created.node.id]);
+      setSelectedEdgeId(null);
+      if (viewLayout === "fusion_full") setViewLayout("fusion");
+      setViewPane("inspector");
+      if (extAcc) {
+        pushToast(
+          { tone: "ok", title: t("Đã tạo {alias} trên sơ đồ và đồng bộ vào Kho tài khoản", { alias: extAcc.alias }) },
+          3200,
+        );
+      }
     } catch (err) {
       pushToast({ tone: "danger", title: errText(err) }, 4500);
     }
@@ -684,22 +809,33 @@ export function EmployeeGroups({
       hedra: "video",
       web_browser: "text",
     };
+    const alias = `${labelMap[preset]} · ${empNode.title}`;
+    // Two-way sync: also register this browser account inside the Multi-Platform Accounts Pool.
+    const extAcc = await createPooledExternalAccount(preset, alias);
     try {
+      const cfg = extAcc
+        ? {
+            ...toolConfigFromExternalAccount(extAcc),
+            provider: preset,
+            toolMode: modeMap[preset],
+            toolWebUrl: preset === "web_browser" ? "https://" : extAcc.webUrl,
+          }
+        : {
+            provider: preset,
+            browserMode: "builtin_session",
+            toolMode: modeMap[preset],
+            toolWebUrl: DEFAULT_TOOL_WEB_URL[preset],
+            accountLabel: alias,
+          };
       const created = await call<{ node: WorkflowNode }>(
         "workflow.createNode",
         {
           graphId: wfGraphId,
           kind: "tool",
-          title: labelMap[preset],
+          title: extAcc ? extAcc.alias : labelMap[preset],
           x: Math.max(24, empNode.x),
           y: Math.max(24, empNode.y - 168),
-          config: {
-            provider: preset,
-            browserMode: "builtin_session",
-            toolMode: modeMap[preset],
-            toolWebUrl: DEFAULT_TOOL_WEB_URL[preset],
-            accountLabel: `${labelMap[preset]} · ${empNode.title}`,
-          },
+          config: cfg,
         },
         { quiet: true },
       );
@@ -953,10 +1089,10 @@ export function EmployeeGroups({
         </div>
       </div>
 
-      {Object.entries(pendingAutoBinds).length > 0 && (
+      {Object.values(pendingBinds).length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/40 bg-accent-soft/45 px-3 py-2 text-xs">
-          {Object.entries(pendingAutoBinds).map(([accId, info]) => (
-            <div key={accId} className="flex flex-wrap items-center gap-2">
+          {Object.values(pendingBinds).map((info) => (
+            <div key={info.accountId} className="flex flex-wrap items-center gap-2">
               <Spinner />
               <span className="font-medium text-ink">
                 {t("Đang chờ bạn đăng nhập tài khoản Muse “{alias}” — xong sẽ tự gắn cho {name}", {
@@ -968,7 +1104,7 @@ export function EmployeeGroups({
                 size="sm"
                 variant="ghost"
                 className="h-6 px-2 text-[11px]"
-                onClick={() => navigate(`/accounts/${accId}/takeover?login=1`)}
+                onClick={() => navigate(`/accounts/${info.accountId}/takeover?login=1`)}
               >
                 {t("Mở trang hướng dẫn đăng nhập")}
               </Button>
@@ -976,13 +1112,7 @@ export function EmployeeGroups({
                 size="sm"
                 variant="ghost"
                 className="h-6 px-2 text-[11px]"
-                onClick={() =>
-                  setPendingAutoBinds((prev) => {
-                    const next = { ...prev };
-                    delete next[accId];
-                    return next;
-                  })
-                }
+                onClick={() => cancelAccountAutoBind(info.accountId)}
               >
                 {t("Đóng")}
               </Button>
@@ -1051,10 +1181,14 @@ export function EmployeeGroups({
                 onOpenLibrary={openLibraryPane}
                 onControlAccount={(accId) => void controlMuseAccount(accId)}
                 onReloginAccount={(accId) => void reloginMuseAccount(accId)}
-                looseAccounts={looseAccounts}
+                accounts={accounts}
+                externalAccounts={externalAccounts}
                 onLoginNewAccountForEmployee={(emp) => setLoginBindEmp(emp)}
-                onBindExistingAccountToEmployee={(emp, accId) => void bindExistingAccountToEmployee(emp, accId)}
+                onBindAccountToEmployee={(emp, acc) => void bindAccountToEmployee(emp, acc)}
                 onMountBrowserForEmployee={(empNode, preset) => void mountBrowserForEmployee(empNode, preset)}
+                onMountExistingExternalAccount={(empNode, extAcc) => void mountExistingExternalAccount(empNode, extAcc)}
+                onPlaceExistingExternalAccount={(extAcc, pos) => void placeExternalAccountOnCanvas(extAcc, pos)}
+                onCreateAndPlaceBrowser={(preset, pos) => void createAndPlaceBrowserOnCanvas(preset, pos)}
                 onForceDetachEmployee={(emp) => void forceDetachEmpNow(emp)}
                 onForceRemoveEmployee={(emp) => setForceRemoveEmpTarget(emp)}
                 onApproveGroupNode={(gid, nid) => void approveGroupAll(gid, nid)}
@@ -1377,6 +1511,12 @@ export function EmployeeGroups({
             onSpawnIdeaChild={(nid) => void wfSpawnIdea(nid, "child")}
             onSendIdeaToDirectChat={sendIdeaToDirectChat}
             onSendIdeaToGroupChat={sendIdeaToGroupChat}
+            onLoginNewAccountForEmployee={(emp) => setLoginBindEmp(emp)}
+            onControlAccount={(accId) => void controlMuseAccount(accId)}
+            onReloginAccount={(accId) => void reloginMuseAccount(accId)}
+            onForceDetachEmployee={(emp) => void forceDetachEmpNow(emp)}
+            onMountExistingExternalAccount={(empNode, extAcc) => void mountExistingExternalAccount(empNode, extAcc)}
+            onOpenToolBrowser={(node) => void wfOpenToolBrowser(node)}
           />
         ) : viewPane === "library" && workflowGraph ? (
           <WorkflowLibraryPane
@@ -1399,6 +1539,7 @@ export function EmployeeGroups({
             onOpenEmployeeChat={openDirectChatForEmp}
             onOpenGroupChat={(gid) => openChatForGroups([gid], "chat")}
             onControlAccount={(accId) => void controlMuseAccount(accId)}
+            onLoginNewAccountForEmployee={(emp) => setLoginBindEmp(emp)}
             onApproveGroup={(gid) => approveGroupAll(gid)}
             onCleaned={() => {
               void wfProjects.reloadActive();
@@ -1601,22 +1742,6 @@ export function EmployeeGroups({
       <QuickLoginBindAccountDialog
         open={loginBindEmp !== null}
         employee={loginBindEmp}
-        onStarted={(info) => {
-          setPendingAutoBinds((prev) => ({
-            ...prev,
-            [info.accountId]: { employeeId: info.employeeId, employeeName: info.employeeName, alias: info.alias },
-          }));
-          pushToast(
-            {
-              tone: "info",
-              title: t("Đã mở cửa sổ đăng nhập Muse “{alias}” — đăng nhập xong sẽ tự gắn cho {name}", {
-                alias: info.alias,
-                name: info.employeeName,
-              }),
-            },
-            4500,
-          );
-        }}
         onClose={() => setLoginBindEmp(null)}
       />
 

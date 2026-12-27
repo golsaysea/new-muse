@@ -128,3 +128,93 @@ export function turnBlockReason(a: Pick<Account, "state" | "quota"> | null | und
       return "Tài khoản chưa sẵn sàng";
   }
 }
+
+// ------------------------------------------------------------------ Full Muse Pool Classification for Manual Binding (v1.0.13)
+
+export type MuseBindCategory = "ready" | "needs_login" | "bound_other" | "unavailable";
+
+export interface ClassifiedMuseAccount<T extends AccountLike = Account> {
+  account: T;
+  category: MuseBindCategory;
+  /** True when weekly quota is exhausted with no extra tokens (still manually bindable if ready, just flagged). */
+  quotaExhausted: boolean;
+  /** Employee name currently bound to this account, when category === "bound_other". */
+  ownerName: string | null;
+  /** Short Vietnamese reason key when category === "unavailable". */
+  reason: string | null;
+}
+
+export interface ClassifiedMusePool<T extends AccountLike = Account> {
+  /** Ready & unbound — bindable with 1 click right now (quota-available sorted first, NEVER truncated). */
+  ready: ClassifiedMuseAccount<T>[];
+  /** `new` or `needs_login` & unbound — 1 click opens login and auto-binds when ready. */
+  needsLogin: ClassifiedMuseAccount<T>[];
+  /** Already attached to another employee (shown for full visibility across the account pool). */
+  boundOther: ClassifiedMuseAccount<T>[];
+  /** Temporarily busy / paused / proxy_error / checkpoint / limit_reached / logging_in / takeover. */
+  unavailable: ClassifiedMuseAccount<T>[];
+  /** Combined ordered list (ready -> needsLogin -> boundOther -> unavailable). */
+  all: ClassifiedMuseAccount<T>[];
+}
+
+/**
+ * Classifies EVERY Muse account in the user's pool for manual binding to an employee (`forEmployeeId`),
+ * never silently dropping accounts past #4 or hiding accounts that need sign-in / are bound elsewhere.
+ */
+export function classifyMuseAccountsForBind<T extends AccountLike>(
+  accounts: readonly T[],
+  employees: readonly { id: string; name: string; accountId: string | null }[],
+  now: number,
+  forEmployeeId?: string | null,
+): ClassifiedMusePool<T> {
+  const ownerByAcc = new Map<string, { id: string; name: string }>();
+  for (const e of employees) {
+    if (e.accountId) ownerByAcc.set(e.accountId, { id: e.id, name: e.name });
+  }
+
+  const ready: ClassifiedMuseAccount<T>[] = [];
+  const needsLogin: ClassifiedMuseAccount<T>[] = [];
+  const boundOther: ClassifiedMuseAccount<T>[] = [];
+  const unavailable: ClassifiedMuseAccount<T>[] = [];
+
+  for (const acc of accounts) {
+    const owner = ownerByAcc.get(acc.id) ?? null;
+    if (owner && forEmployeeId && owner.id === forEmployeeId) {
+      continue;
+    }
+    const quotaExhausted = quotaBlock(acc.quota, now) !== null;
+    if (owner) {
+      boundOther.push({ account: acc, category: "bound_other", quotaExhausted, ownerName: owner.name, reason: null });
+      continue;
+    }
+    if (acc.state === "ready") {
+      ready.push({ account: acc, category: "ready", quotaExhausted, ownerName: null, reason: null });
+    } else if (acc.state === "new" || acc.state === "needs_login") {
+      needsLogin.push({ account: acc, category: "needs_login", quotaExhausted, ownerName: null, reason: null });
+    } else {
+      unavailable.push({
+        account: acc,
+        category: "unavailable",
+        quotaExhausted,
+        ownerName: null,
+        reason: turnBlockReason(acc, now),
+      });
+    }
+  }
+
+  const byAlias = (a: ClassifiedMuseAccount<T>, b: ClassifiedMuseAccount<T>) =>
+    a.account.alias.localeCompare(b.account.alias, "zh-CN") || a.account.id.localeCompare(b.account.id);
+
+  ready.sort((a, b) => Number(a.quotaExhausted) - Number(b.quotaExhausted) || byAlias(a, b));
+  needsLogin.sort(byAlias);
+  boundOther.sort(byAlias);
+  unavailable.sort(byAlias);
+
+  return {
+    ready,
+    needsLogin,
+    boundOther,
+    unavailable,
+    all: [...ready, ...needsLogin, ...boundOther, ...unavailable],
+  };
+}

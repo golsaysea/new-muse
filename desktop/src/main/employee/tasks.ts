@@ -1,3 +1,4 @@
+import { CHAT_ATTACH_MAX } from "../../shared/chat";
 import { ERROR_LABEL } from "../../shared/jobMachine";
 import {
   autonomousFollowup,
@@ -43,7 +44,7 @@ export interface TaskHost {
   /** Files of a job's answer. */
   assets(jobId: string): Asset[];
   /** One “Hỏi đáp” turn on exactly this account, continuing `conversationId` when given. Throws CommandError. */
-  createChatJob(input: { prompt: string; accountId: string; conversationId: string | null; clientRequestId: string }): string;
+  createChatJob(input: { prompt: string; accountId: string; conversationId: string | null; clientRequestId: string; referenceIds?: readonly string[] }): string;
   /** Stops the wait for a job; `stopRemote` also tells Muse to stop a turn it already has (AC-TSK-09). */
   cancelJob(jobId: string, opts: { stopRemote: boolean }): void;
   emit(type: string, payload: unknown): void;
@@ -99,6 +100,8 @@ export class TaskService {
   private awaitingSync = new Map<string, Set<number>>();
   /** Jobs cancelled while their send was in the air: stopped as soon as their state allows it. */
   private cancelLater = new Set<string>();
+  /** Per-turn reference attachment ids (`${taskSeq}:${turnNo}`) queued for the next `createChatJob` dispatch. */
+  private turnRefs = new Map<string, string[]>();
   private kicked = false;
   private pumping = false;
   private again = false;
@@ -286,22 +289,38 @@ export class TaskService {
 
   // ------------------------------------------------------------------ giving work (AC-TSK-01, 07, 08)
 
+  private cleanRefs(raw: readonly string[] | undefined): string[] {
+    if (!Array.isArray(raw) || raw.length === 0) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      if (typeof item !== "string") continue;
+      const trimmed = item.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      out.push(trimmed);
+      if (out.length >= CHAT_ATTACH_MAX) break;
+    }
+    return out;
+  }
+
   /**
    * AC-TSK-01 — a new task at the end of the employee's queue. With an idempotency key the same request made again
    * returns the task it made the first time; the same key with another request is refused (AC-TSK-07).
    */
-  assign(input: { employee: unknown; prompt: unknown; title?: unknown; autonomous?: unknown; by?: Giver | null; idempotencyKey?: string | null }): Task {
+  assign(input: { employee: unknown; prompt: unknown; title?: unknown; autonomous?: unknown; referenceIds?: readonly string[]; by?: Giver | null; idempotencyKey?: string | null }): Task {
     return this.assignOnce(input).task;
   }
 
   /** `assign`, also saying whether the task already existed (the same request made again — AC-TSK-07). */
-  assignOnce(input: { employee: unknown; prompt: unknown; title?: unknown; autonomous?: unknown; by?: Giver | null; idempotencyKey?: string | null }): { task: Task; replayed: boolean } {
+  assignOnce(input: { employee: unknown; prompt: unknown; title?: unknown; autonomous?: unknown; referenceIds?: readonly string[]; by?: Giver | null; idempotencyKey?: string | null }): { task: Task; replayed: boolean } {
     const e = this.employees.resolve(input.employee);
     if (!e) throw new CommandError(NO_EMPLOYEE, "not_found");
     const v = validateTaskInput({ prompt: input.prompt, title: input.title });
     if (!v.ok) throw new CommandError(v.reason, "validation");
     if (input.autonomous !== undefined && typeof input.autonomous !== "boolean") throw new CommandError("Tự quyết không hợp lệ", "validation");
     const autonomous = input.autonomous === true;
+    const refs = this.cleanRefs(input.referenceIds);
     const by = input.by ?? null;
     let clientRequestId: string | null = null;
     let fingerprint: string | null = null;
@@ -316,12 +335,13 @@ export class TaskService {
       }
     }
     const now = this.now();
-    const task = this.store.tx(() => {
+    const { task, turnNo } = this.store.tx(() => {
       const t = this.store.insertTask({ employeeId: e.id, employeeName: e.name, employeeHandle: e.handle, title: v.value.title, prompt: v.value.prompt, autonomous, ownerId: by?.id ?? null, ownerLabel: by?.label ?? null, clientRequestId, fingerprint }, now);
-      this.store.insertTurn(t.seq, v.value.prompt, now);
+      const turn = this.store.insertTurn(t.seq, v.value.prompt, now);
       this.store.addEvent(t.seq, "assigned", { by: by?.label ?? null }, now);
-      return this.store.getTask(t.seq)!;
+      return { task: this.store.getTask(t.seq)!, turnNo: turn.no };
     });
+    if (refs.length > 0) this.turnRefs.set(`${task.seq}:${turnNo}`, refs);
     this.logged(task.seq);
     this.changed(task);
     this.kick();
@@ -329,12 +349,12 @@ export class TaskService {
   }
 
   /** AC-TSK-08 — a further message for a finished task: it goes back in line and continues its conversation if it can. */
-  reply(code: unknown, message: unknown, o: { by?: Giver | null; viewer?: Viewer } = {}): Task {
+  reply(code: unknown, message: unknown, o: { by?: Giver | null; viewer?: Viewer; referenceIds?: readonly string[] } = {}): Task {
     const t = this.mustSee(code, o.viewer);
     if (!taskActions(t.state).includes("reply")) throw new CommandError("Chỉ nhắn tiếp được cho việc đã xong", "conflict");
     const v = validateTaskInput({ prompt: message });
     if (!v.ok) throw new CommandError(v.reason, "validation");
-    return this.requeue(t, v.value.prompt, "replied", o.by ?? null);
+    return this.requeue(t, v.value.prompt, "replied", o.by ?? null, this.cleanRefs(o.referenceIds));
   }
 
   /** AC-TSK-06 — “Chạy lại”: the last message is sent once more because someone asked for it. */
@@ -344,14 +364,15 @@ export class TaskService {
     return this.requeue(t, this.store.lastTurn(t.seq)?.message ?? t.prompt, "rerun", o.by ?? null);
   }
 
-  private requeue(t: Task, message: string, kind: "replied" | "rerun", by: Giver | null): Task {
+  private requeue(t: Task, message: string, kind: "replied" | "rerun", by: Giver | null, refs: string[] = []): Task {
     if (!this.store.getEmployee(t.employeeId)) throw new CommandError(EMPLOYEE_GONE, "conflict");
     const now = this.now();
-    const task = this.store.tx(() => {
-      this.store.insertTurn(t.seq, message, now);
+    const { task, turnNo } = this.store.tx(() => {
+      const turn = this.store.insertTurn(t.seq, message, now);
       this.store.addEvent(t.seq, kind, { by: by?.label ?? null }, now);
-      return this.store.updateTask(t.seq, { state: "queued", error: null, note: null, endedAt: null }, now)!;
+      return { task: this.store.updateTask(t.seq, { state: "queued", error: null, note: null, endedAt: null }, now)!, turnNo: turn.no };
     });
+    if (refs.length > 0) this.turnRefs.set(`${task.seq}:${turnNo}`, refs);
     this.logged(task.seq);
     this.changed(task);
     this.kick();
@@ -610,7 +631,16 @@ export class TaskService {
       prompt = c.prompt;
       carried = c.carried;
     }
-    const create = (conv: string | null, text: string) => this.host.createChatJob({ prompt: text, accountId: account.id, conversationId: conv, clientRequestId: taskTurnRequestId(task.seq, turn!.no, `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`) });
+    const turnRefKey = `${task.seq}:${turn.no}`;
+    const turnReferenceIds = this.turnRefs.get(turnRefKey) ?? [];
+    const create = (conv: string | null, text: string) =>
+      this.host.createChatJob({
+        prompt: text,
+        accountId: account.id,
+        conversationId: conv,
+        clientRequestId: taskTurnRequestId(task.seq, turn!.no, `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`),
+        referenceIds: turnReferenceIds,
+      });
     const out: { moved: Task | null; waits: boolean } = { moved: null, waits: false };
     try {
       // The job and the turn that owns it are one write. Were they two, an app that stopped between them would find
@@ -650,6 +680,7 @@ export class TaskService {
       return false;
     }
     if (out.waits || !out.moved) return false;
+    this.turnRefs.delete(turnRefKey);
     this.logged(task.seq);
     this.told(task, out.moved);
     return true;

@@ -8,6 +8,7 @@ import {
   FolderOpen,
   GitBranch,
   Globe,
+  Image as ImageIcon,
   KeyRound,
   Lightbulb,
   MessageSquare,
@@ -22,6 +23,7 @@ import {
   Settings2,
   Trash2,
   Unlink,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { classifyMuseAccountsForBind } from "@shared/employee/accounts";
@@ -54,6 +56,7 @@ import {
   type WorkflowIdeaStage,
   type WorkflowInputSource,
   type WorkflowNode,
+  type WorkflowNodeAttachment,
   type WorkflowOutputTarget,
   type WorkflowToolMode,
   type WorkflowToolProvider,
@@ -99,6 +102,7 @@ export function WorkflowInspectorPane({
   onForceDetachEmployee,
   onMountExistingExternalAccount,
   onOpenToolBrowser,
+  onSendMindMapToMuse,
 }: {
   graph: WorkflowGraph;
   node: WorkflowNode | null;
@@ -122,6 +126,7 @@ export function WorkflowInspectorPane({
   onForceDetachEmployee?: (emp: EmployeeView) => void;
   onMountExistingExternalAccount?: (empNode: WorkflowNode, extAcc: ExternalAccount) => void;
   onOpenToolBrowser?: (node: WorkflowNode) => void;
+  onSendMindMapToMuse?: (mode: "node" | "branch" | "full", nodeId?: string | null) => void;
 }) {
   if (edge) {
     return (
@@ -157,6 +162,7 @@ export function WorkflowInspectorPane({
         onForceDetachEmployee={onForceDetachEmployee}
         onMountExistingExternalAccount={onMountExistingExternalAccount}
         onOpenToolBrowser={onOpenToolBrowser}
+        onSendMindMapToMuse={onSendMindMapToMuse}
       />
     );
   }
@@ -189,6 +195,7 @@ function NodeInspector({
   onForceDetachEmployee,
   onMountExistingExternalAccount,
   onOpenToolBrowser,
+  onSendMindMapToMuse,
 }: {
   graph: WorkflowGraph;
   node: WorkflowNode;
@@ -209,12 +216,16 @@ function NodeInspector({
   onForceDetachEmployee?: (emp: EmployeeView) => void;
   onMountExistingExternalAccount?: (empNode: WorkflowNode, extAcc: ExternalAccount) => void;
   onOpenToolBrowser?: (node: WorkflowNode) => void;
+  onSendMindMapToMuse?: (mode: "node" | "branch" | "full", nodeId?: string | null) => void;
 }) {
   const [title, setTitle] = useState(node.title);
   const [refId, setRefId] = useState(node.refId ?? "");
   const [note, setNote] = useState(node.config.note ?? "");
   const [ideaColor, setIdeaColor] = useState<WorkflowIdeaColor>(node.config.ideaColor ?? "amber");
   const [ideaStage, setIdeaStage] = useState<WorkflowIdeaStage>(node.config.ideaStage ?? "spark");
+  const [sourceUrl, setSourceUrl] = useState(node.config.sourceUrl ?? "");
+  const [attachments, setAttachments] = useState<WorkflowNodeAttachment[]>(node.config.attachments ?? []);
+  const [pickingImages, setPickingImages] = useState(false);
   const [sourceType, setSourceType] = useState<WorkflowInputSource>(node.config.sourceType ?? "manual");
   const [endpoint, setEndpoint] = useState(node.config.endpoint ?? "");
   const [scheduleCron, setScheduleCron] = useState(node.config.scheduleCron ?? "");
@@ -426,6 +437,8 @@ function NodeInspector({
         config.ideaColor = ideaColor;
         config.ideaStage = ideaStage;
         config.collapsed = !!node.config.collapsed;
+        if (sourceUrl.trim()) config.sourceUrl = sourceUrl.trim();
+        config.attachments = attachments;
       } else if (node.kind === "tool") {
         config.provider = provider;
         config.toolMode = toolMode;
@@ -1342,19 +1355,140 @@ function NodeInspector({
               </Select>
             </Field>
           </div>
+
+          {/* Reference Image Pack on Idea Card */}
+          <div className="flex flex-col gap-2 rounded-lg border border-line/80 bg-surface/80 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink">
+                <ImageIcon className="size-3.5 text-emerald-600" />
+                <span>{t("Ảnh tham khảo / Bộ ảnh Pinterest ({n})", { n: attachments.length })}</span>
+              </span>
+              <div className="flex items-center gap-1">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-[11px]"
+                  loading={pickingImages}
+                  onClick={async () => {
+                    setPickingImages(true);
+                    try {
+                      const res = await call<{ label: string; attachments: WorkflowNodeAttachment[] } | null>(
+                        "workflow.pickImagePack",
+                        { mode: "files" },
+                        { quiet: true },
+                      );
+                      if (res?.attachments.length) {
+                        const merged = [...attachments];
+                        const seen = new Set(merged.map((x) => x.refId));
+                        for (const item of res.attachments) {
+                          if (!seen.has(item.refId)) {
+                            seen.add(item.refId);
+                            merged.push(item);
+                          }
+                        }
+                        setAttachments(merged.slice(0, 24));
+                        await onSave({ title, config: { ...node.config, note, ideaColor, ideaStage, sourceUrl: sourceUrl.trim() || undefined, attachments: merged.slice(0, 24) } });
+                      }
+                    } catch (err) {
+                      pushToast({ tone: "danger", title: errText(err) }, 4000);
+                    } finally {
+                      setPickingImages(false);
+                    }
+                  }}
+                >
+                  {t("+ Chọn ảnh")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-[11px]"
+                  loading={pickingImages}
+                  onClick={async () => {
+                    setPickingImages(true);
+                    try {
+                      const res = await call<{ label: string; attachments: WorkflowNodeAttachment[] } | null>(
+                        "workflow.pickImagePack",
+                        { mode: "folder" },
+                        { quiet: true },
+                      );
+                      if (res?.attachments.length) {
+                        const merged = [...attachments];
+                        const seen = new Set(merged.map((x) => x.refId));
+                        for (const item of res.attachments) {
+                          if (!seen.has(item.refId)) {
+                            seen.add(item.refId);
+                            merged.push(item);
+                          }
+                        }
+                        setAttachments(merged.slice(0, 24));
+                        await onSave({ title, config: { ...node.config, note, ideaColor, ideaStage, sourceUrl: sourceUrl.trim() || undefined, attachments: merged.slice(0, 24) } });
+                      }
+                    } catch (err) {
+                      pushToast({ tone: "danger", title: errText(err) }, 4000);
+                    } finally {
+                      setPickingImages(false);
+                    }
+                  }}
+                >
+                  {t("+ Thư mục ảnh")}
+                </Button>
+              </div>
+            </div>
+
+            {attachments.length > 0 ? (
+              <div className="grid grid-cols-3 gap-1.5">
+                {attachments.map((att) => (
+                  <div key={att.refId} className="group relative overflow-hidden rounded-lg border border-line bg-black/5">
+                    <img src={`muse-media://ref/${att.refId}`} alt={att.name} className="h-16 w-full object-cover" />
+                    <button
+                      type="button"
+                      title={t("Gỡ ảnh này")}
+                      onClick={async () => {
+                        const next = attachments.filter((x) => x.refId !== att.refId);
+                        setAttachments(next);
+                        await onSave({ title, config: { ...node.config, note, ideaColor, ideaStage, sourceUrl: sourceUrl.trim() || undefined, attachments: next } });
+                      }}
+                      className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-black/65 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                    >
+                      <X className="size-2.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-ink-3">
+                {t("Chọn thẻ này rồi bấm Ctrl+V để dán nhanh ảnh chụp màn hình, ảnh từ Google Sheets hoặc kéo thả bộ ảnh Pinterest vào bảng.")}
+              </p>
+            )}
+          </div>
+
+          <Field label={t("Liên kết nguồn tham khảo (Pinterest / Web / Sheet)")} htmlFor="wf-idea-url">
+            <TextInput
+              id="wf-idea-url"
+              value={sourceUrl}
+              placeholder="https://www.pinterest.com/pin/..."
+              onChange={(e) => setSourceUrl(e.target.value)}
+            />
+          </Field>
+
           <div className="flex flex-wrap gap-1.5">
+            {onSendMindMapToMuse && (
+              <Button size="sm" variant="primary" icon={<Send className="size-3.5" />} onClick={() => onSendMindMapToMuse("branch", node.id)}>
+                {t("Nhập dữ liệu (Chữ & Ảnh) vào Muse")}
+              </Button>
+            )}
             {onSpawnIdeaChild && (
               <Button size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={onSpawnIdeaChild}>
                 {t("+ Nhánh con (Tab)")}
               </Button>
             )}
             {onSendIdeaToDirectChat && (
-              <Button size="sm" variant="primary" icon={<MessageSquare className="size-3.5" />} onClick={onSendIdeaToDirectChat}>
+              <Button size="sm" variant="ghost" icon={<MessageSquare className="size-3.5" />} onClick={onSendIdeaToDirectChat}>
                 {t("Chat AI riêng phát tán tiếp")}
               </Button>
             )}
             {onSendIdeaToGroupChat && (
-              <Button size="sm" icon={<MessagesSquare className="size-3.5" />} onClick={onSendIdeaToGroupChat}>
+              <Button size="sm" variant="ghost" icon={<MessagesSquare className="size-3.5" />} onClick={onSendIdeaToGroupChat}>
                 {t("Gửi nhóm AI thảo luận")}
               </Button>
             )}
@@ -1793,6 +1927,7 @@ export function EmployeeDirectChatPane({
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [newMode, setNewMode] = useState(false);
   const [text, setText] = useState("");
+  const [attachedRefs, setAttachedRefs] = useState<WorkflowNodeAttachment[]>([]);
   const [autonomous, setAutonomous] = useState(false);
   const [includeBrowserCtx, setIncludeBrowserCtx] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -1846,10 +1981,11 @@ export function EmployeeDirectChatPane({
         const ctx = buildMountedBrowserContextPrompt(mountedTools, snapshots);
         if (ctx) msg = `${ctx}\n\n${msg}`;
       }
+      const refIds = attachedRefs.map((r) => r.refId);
       if (activeCode && detail?.task && (detail.task.state === "done" || detail.task.state === "failed" || detail.task.state === "cancelled")) {
-        await call("task.reply", { code: activeCode, message: msg }, { quiet: true });
+        await call("task.reply", { code: activeCode, message: msg, ...(refIds.length ? { referenceIds: refIds } : {}) }, { quiet: true });
       } else if (activeCode && detail?.task) {
-        await call("task.reply", { code: activeCode, message: msg }, { quiet: true });
+        await call("task.reply", { code: activeCode, message: msg, ...(refIds.length ? { referenceIds: refIds } : {}) }, { quiet: true });
       } else {
         const created = await call<Task>(
           "task.assign",
@@ -1857,6 +1993,7 @@ export function EmployeeDirectChatPane({
             employee: employee.id,
             prompt: msg,
             autonomous,
+            ...(refIds.length ? { referenceIds: refIds } : {}),
             clientRequestId: `wf_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
           },
           { quiet: true },
@@ -1865,6 +2002,7 @@ export function EmployeeDirectChatPane({
         setSelectedCode(created.code);
       }
       setText("");
+      setAttachedRefs([]);
     } catch (err) {
       pushToast({ tone: "danger", title: errText(err) }, 4500);
     } finally {
@@ -2070,16 +2208,68 @@ export function EmployeeDirectChatPane({
             <span>{t("Tự quyết trong phạm vi việc này (tối đa 6 lượt)")}</span>
           </label>
         )}
+        {attachedRefs.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {attachedRefs.map((att) => (
+              <div key={att.refId} className="relative overflow-hidden rounded-lg border border-line bg-surface">
+                <img src={`muse-media://ref/${att.refId}`} alt={att.name} className="size-12 object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setAttachedRefs((prev) => prev.filter((x) => x.refId !== att.refId))}
+                  className="absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-black/65 text-white"
+                  title={t("Gỡ ảnh này")}
+                >
+                  <X className="size-2.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="flex items-end gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-9 shrink-0 px-2"
+            icon={<ImageIcon className="size-4" />}
+            title={t("Đính kèm ảnh gửi trực tiếp cho nhân viên Muse (hoặc dán ảnh Ctrl+V vào ô nhập)")}
+            onClick={async () => {
+              try {
+                const ref = await call<{ id: string; name: string; mime: string } | null>("reference.pick", {}, { quiet: true });
+                if (ref && !attachedRefs.some((x) => x.refId === ref.id)) {
+                  setAttachedRefs((prev) => [...prev, { refId: ref.id, name: ref.name, mime: ref.mime }].slice(0, 10));
+                }
+              } catch (err) {
+                pushToast({ tone: "danger", title: errText(err) }, 4000);
+              }
+            }}
+          />
           <TextArea
             rows={2}
             value={text}
             placeholder={
               activeCode
-                ? t("Nhắn tiếp trong luồng {code}… (Ctrl+Enter để gửi)", { code: activeCode })
-                : t("Giao yêu cầu hoặc trò chuyện với {name}… (Ctrl+Enter để gửi)", { name: employee.name })
+                ? t("Nhắn tiếp trong luồng {code}… (Ctrl+Enter để gửi · Ctrl+V dán ảnh)", { code: activeCode })
+                : t("Giao yêu cầu hoặc trò chuyện với {name}… (Ctrl+Enter để gửi · Ctrl+V dán ảnh)", { name: employee.name })
             }
             onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              const items = Array.from(e.clipboardData?.items ?? []);
+              const img = items.find((it) => it.kind === "file" && it.type.startsWith("image/"))?.getAsFile();
+              if (!img) return;
+              e.preventDefault();
+              const reader = new FileReader();
+              reader.onload = () => {
+                if (typeof reader.result !== "string") return;
+                void call<{ id: string; name: string; mime: string }>("reference.addBytes", { data: reader.result, name: img.name || "pasted.png" }, { quiet: true })
+                  .then((ref) => {
+                    if (ref && !attachedRefs.some((x) => x.refId === ref.id)) {
+                      setAttachedRefs((prev) => [...prev, { refId: ref.id, name: ref.name, mime: ref.mime }].slice(0, 10));
+                    }
+                  })
+                  .catch((err) => pushToast({ tone: "danger", title: errText(err) }, 4000));
+              };
+              reader.readAsDataURL(img);
+            }}
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
                 e.preventDefault();

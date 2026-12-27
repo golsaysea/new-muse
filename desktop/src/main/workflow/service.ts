@@ -32,6 +32,7 @@ import {
   type WorkflowGraph,
   type WorkflowGraphSummary,
   type WorkflowIdeaColor,
+  type LayoutNodePlan,
   type WorkflowIdeaStage,
   type WorkflowNode,
   type WorkflowNodeConfig,
@@ -1804,5 +1805,85 @@ export class WorkflowService {
     const next = this.store.getGraph(graph.id)!;
     this.emitGraph(next);
     return next;
+  }
+
+  /**
+   * Imports a laid-out Mind-Map tree (from XMind / FreeMind / OPML / Markdown / JSON) into `graphId`
+   * as editable, wireable `idea` cards in one atomic transaction.
+   */
+  importMindMapTree(input: {
+    graphId?: string;
+    plans: readonly LayoutNodePlan[];
+  }): { createdNodes: WorkflowNode[]; createdEdges: WorkflowEdge[]; graph: WorkflowGraph } {
+    const graphId = input.graphId || DEFAULT_WORKFLOW_GRAPH_ID;
+    const existing = this.getGraph(graphId);
+    if (!input.plans || input.plans.length === 0) {
+      throw new CommandError("Tệp sơ đồ tư duy không có nhánh nào để nhập", "validation");
+    }
+    const capped = input.plans.slice(0, 200);
+    let maxExistingY = 0;
+    for (const n of existing.nodes) {
+      if (n.y + n.h > maxExistingY) maxExistingY = n.y + n.h;
+    }
+    const minPlanY = Math.min(...capped.map((p) => p.y));
+    const offsetY = existing.nodes.length > 0 && minPlanY < maxExistingY + 48 ? snapCoord(maxExistingY + 72 - minPlanY) : 0;
+
+    const now = this.now();
+    const createdNodes: WorkflowNode[] = [];
+    const createdEdges: WorkflowEdge[] = [];
+    const idMap = new Map<string, string>();
+
+    this.store.tx(() => {
+      for (const p of capped) {
+        const cfg = sanitizeNodeConfig("idea", {
+          note: p.note,
+          ideaColor: p.ideaColor,
+          ideaStage: "spark",
+          ...(p.sourceUrl ? { sourceUrl: p.sourceUrl } : {}),
+          ...(p.attachments && p.attachments.length > 0 ? { attachments: p.attachments } : {}),
+        });
+        const node = this.store.insertNode({
+          graphId,
+          kind: "idea",
+          title: sanitizeNodeTitle(p.title, "Ý tưởng mới"),
+          x: Math.max(24, snapCoord(p.x)),
+          y: Math.max(24, snapCoord(p.y + offsetY)),
+          w: p.w || DEFAULT_NODE_SIZE.idea.w,
+          h: p.h || DEFAULT_NODE_SIZE.idea.h,
+          config: cfg,
+          now,
+        });
+        idMap.set(p.tempId, node.id);
+        createdNodes.push(node);
+      }
+
+      for (const p of capped) {
+        if (!p.parentTempId) continue;
+        const fromId = idMap.get(p.parentTempId);
+        const toId = idMap.get(p.tempId);
+        if (!fromId || !toId) continue;
+        const edge = this.store.insertEdge({
+          graphId,
+          fromNodeId: fromId,
+          fromPort: "out",
+          toNodeId: toId,
+          toPort: "in",
+          kind: "flow",
+          label: "",
+          triggerMode: "manual",
+          conditionKeyword: "",
+          promptTemplate: "{{input}}",
+          maxLoops: WORKFLOW_DEFAULT_MAX_LOOPS,
+          cooldownSec: WORKFLOW_DEFAULT_COOLDOWN_SEC,
+          enabled: true,
+          now,
+        });
+        createdEdges.push(edge);
+      }
+    });
+
+    const graph = this.store.getGraph(graphId)!;
+    this.emitGraph(graph);
+    return { createdNodes, createdEdges, graph: this.decorateGraph(graph) };
   }
 }

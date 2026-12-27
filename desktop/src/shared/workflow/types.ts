@@ -28,6 +28,15 @@ export type WorkflowIdeaColor = "amber" | "sky" | "violet" | "emerald" | "rose" 
 export type WorkflowIdeaStage = "spark" | "hook" | "script" | "review" | "ready";
 export type WorkflowPreset = "sync_team" | "video_loop" | "studio_pipeline" | "christian_studio" | "brainstorm_starter";
 
+export interface WorkflowNodeAttachment {
+  /** Local reference id in SQLite `refs` table (`muse-media://ref/<refId>`). */
+  refId: string;
+  name: string;
+  mime: string;
+  /** Optional public origin URL (e.g. Pinterest pin or web reference page). */
+  sourceUrl?: string;
+}
+
 export type WorkflowInputSource = "manual" | "portal" | "webhook" | "schedule" | "local_watch";
 export type WorkflowOutputTarget = "upstream" | "local_dir" | "portal" | "webhook" | "review_gate";
 export type WorkflowAssetKind = "skill" | "doc" | "prompt_template" | "local_dir";
@@ -104,6 +113,10 @@ export interface WorkflowNodeConfig {
   ideaColor?: WorkflowIdeaColor;
   /** Local brainstorm Idea card workflow stage */
   ideaStage?: WorkflowIdeaStage;
+  /** Local reference images / screenshot pack attached to an Idea or Asset card (`muse-media://ref/<refId>`). */
+  attachments?: WorkflowNodeAttachment[];
+  /** Optional web source link (e.g. Pinterest pin, Google Sheet, inspiration URL). */
+  sourceUrl?: string;
   /** Tone override for visual grouping */
   tone?: "crimson" | "pine" | "amber" | "sky" | "violet" | "teal";
   /** Optional subtitle / note displayed on node card */

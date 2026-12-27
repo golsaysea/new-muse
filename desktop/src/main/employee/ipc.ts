@@ -202,9 +202,19 @@ export class StaffIpc {
         return t.detail(a.code);
       case "task.assign":
         // The window's request id makes a double click (or a retry after a lost answer) one task, not two (AC-TSK-07).
-        return t.assignOnce({ employee: a.employee, prompt: a.prompt, title: a.title, autonomous: a.autonomous, by: null, idempotencyKey: String(a.clientRequestId) }).task;
+        return t.assignOnce({
+          employee: a.employee,
+          prompt: a.prompt,
+          title: a.title,
+          autonomous: a.autonomous,
+          referenceIds: Array.isArray(a.referenceIds) ? (a.referenceIds as string[]) : undefined,
+          by: null,
+          idempotencyKey: String(a.clientRequestId),
+        }).task;
       case "task.reply":
-        return t.reply(a.code, a.message);
+        return t.reply(a.code, a.message, {
+          referenceIds: Array.isArray(a.referenceIds) ? (a.referenceIds as string[]) : undefined,
+        });
       case "task.rerun":
         return t.rerun(a.code);
       case "task.cancel":
@@ -254,6 +264,7 @@ export class StaffIpc {
           maxRounds: a.maxRounds,
           startNow: typeof a.startNow === "boolean" ? a.startNow : undefined,
           initialAction: a.initialAction === "all" ? "all" : undefined,
+          referenceIds: Array.isArray(a.referenceIds) ? (a.referenceIds as string[]) : undefined,
         });
       case "group.sessionStart":
         return this.mustGroups().startSession(a.id, {
@@ -268,6 +279,7 @@ export class StaffIpc {
           targetEmployeeId: a.targetEmployeeId as string | null | undefined,
           relayRounds: typeof a.relayRounds === "number" ? a.relayRounds : undefined,
           autonomous: typeof a.autonomous === "boolean" ? a.autonomous : undefined,
+          referenceIds: Array.isArray(a.referenceIds) ? (a.referenceIds as string[]) : undefined,
         });
       case "group.approvePending":
         return this.mustGroups().approvePendingForGroup(

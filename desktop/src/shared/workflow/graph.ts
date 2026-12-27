@@ -10,6 +10,7 @@ import type {
   WorkflowIdeaStage,
   WorkflowInputSource,
   WorkflowNode,
+  WorkflowNodeAttachment,
   WorkflowNodeConfig,
   WorkflowNodeKind,
   WorkflowOutputTarget,
@@ -380,6 +381,27 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
     out.ideaColor = VALID_IDEA_COLORS.has(src.ideaColor as WorkflowIdeaColor) ? (src.ideaColor as WorkflowIdeaColor) : "amber";
     out.ideaStage = VALID_IDEA_STAGES.has(src.ideaStage as WorkflowIdeaStage) ? (src.ideaStage as WorkflowIdeaStage) : "spark";
     if (typeof src.collapsed === "boolean") out.collapsed = src.collapsed;
+    if (typeof src.sourceUrl === "string") {
+      const safe = safeExternalHttpUrl(src.sourceUrl);
+      if (safe) out.sourceUrl = safe;
+    }
+    if (Array.isArray(src.attachments)) {
+      const cleanAtts: WorkflowNodeAttachment[] = [];
+      const seen = new Set<string>();
+      for (const rawAtt of src.attachments) {
+        if (!rawAtt || typeof rawAtt !== "object") continue;
+        const a = rawAtt as Record<string, unknown>;
+        const refId = cleanSingleLine(a.refId, 80);
+        if (!refId || seen.has(refId)) continue;
+        seen.add(refId);
+        const name = cleanSingleLine(a.name, 120) || "image.png";
+        const mime = cleanSingleLine(a.mime, 80) || "image/png";
+        const sourceUrl = typeof a.sourceUrl === "string" ? (safeExternalHttpUrl(a.sourceUrl) ?? undefined) : undefined;
+        cleanAtts.push({ refId, name, mime, ...(sourceUrl ? { sourceUrl } : {}) });
+        if (cleanAtts.length >= 24) break;
+      }
+      if (cleanAtts.length > 0) out.attachments = cleanAtts;
+    }
   }
   return out;
 }

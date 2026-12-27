@@ -30,11 +30,13 @@ import {
   DEFAULT_WORKFLOW_GRAPH_ID,
   extractIdeasFromReply,
   getMountedBrowserTools,
+  parseClipboardContent,
   type BrowserSessionSnapshot,
   type OpenToolBrowserResult,
   type WorkflowAssetSyncResult,
   type WorkflowGraph,
   type WorkflowNode,
+  type WorkflowNodeAttachment,
   type WorkflowNodeKind,
   type WorkflowPoint,
   type WorkflowPortSide,
@@ -43,6 +45,7 @@ import {
 } from "@shared/workflow";
 import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBits";
 import { GroupMindMap } from "../components/GroupMindMap";
+import { ImportMindMapDialog, SendMindMapToMuseDialog } from "../components/MindMapMuseBridgeDialogs";
 import { WorkflowCanvas } from "../components/WorkflowCanvas";
 import { WorkflowLibraryPane } from "../components/WorkflowLibraryPane";
 import {
@@ -137,6 +140,8 @@ export function EmployeeGroups({
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [forceRemoveEmpTarget, setForceRemoveEmpTarget] = useState<EmployeeView | null>(null);
   const [loginBindEmp, setLoginBindEmp] = useState<EmployeeView | null>(null);
+  const [importMindMapOpen, setImportMindMapOpen] = useState(false);
+  const [sendMuseDialog, setSendMuseDialog] = useState<{ mode: "node" | "branch" | "full"; nodeId: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const brokenEmpCount = useMemo(() => {
@@ -475,6 +480,248 @@ export function EmployeeGroups({
       await call("workflow.updateNode", { id: node.id, config: { ...node.config, collapsed: !node.config.collapsed } }, { quiet: true });
     } catch (err) {
       pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  const readFileAsDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Read failed")));
+      reader.onerror = () => reject(new Error("Read failed"));
+      reader.readAsDataURL(file);
+    });
+
+  const appendAttachmentsToIdea = async (
+    targetNodeId: string | null,
+    atts: WorkflowNodeAttachment[],
+    fallbackTitle: string,
+    fallbackNote: string,
+    pos: WorkflowPoint,
+    sourceUrl?: string,
+  ) => {
+    if (targetNodeId && workflowGraph) {
+      const existing = workflowGraph.nodes.find((n) => n.id === targetNodeId);
+      if (existing && existing.kind === "idea") {
+        const merged = [...(existing.config.attachments ?? [])];
+        const seen = new Set(merged.map((x) => x.refId));
+        for (const a of atts) {
+          if (!seen.has(a.refId)) {
+            seen.add(a.refId);
+            merged.push(a);
+          }
+        }
+        const nextNote = fallbackNote
+          ? existing.config.note
+            ? `${existing.config.note}\n\n${fallbackNote}`.slice(0, 2000)
+            : fallbackNote
+          : existing.config.note;
+        await call(
+          "workflow.updateNode",
+          {
+            id: existing.id,
+            config: {
+              ...existing.config,
+              ...(nextNote !== undefined ? { note: nextNote } : {}),
+              ...(sourceUrl && !existing.config.sourceUrl ? { sourceUrl } : {}),
+              attachments: merged.slice(0, 24),
+            },
+          },
+          { quiet: true },
+        );
+        setSelectedNodeIds([existing.id]);
+        return;
+      }
+    }
+    const res = await call<{ node: WorkflowNode }>(
+      "workflow.createNode",
+      {
+        graphId: wfGraphId,
+        kind: "idea",
+        title: fallbackTitle,
+        x: pos.x,
+        y: pos.y,
+        h: atts.length > 0 ? 188 : undefined,
+        config: {
+          ideaColor: atts.length > 0 ? "emerald" : "amber",
+          ideaStage: "spark",
+          note: fallbackNote,
+          ...(sourceUrl ? { sourceUrl } : {}),
+          ...(atts.length > 0 ? { attachments: atts.slice(0, 24) } : {}),
+        },
+      },
+      { quiet: true },
+    );
+    setSelectedNodeIds([res.node.id]);
+    setSelectedEdgeId(null);
+  };
+
+  const handlePickImagePackAt = async (mode: "files" | "folder", targetNodeId: string | null, pos?: WorkflowPoint) => {
+    try {
+      const res = await call<{ label: string; attachments: WorkflowNodeAttachment[] } | null>(
+        "workflow.pickImagePack",
+        { mode },
+        { quiet: true },
+      );
+      if (!res || res.attachments.length === 0) {
+        if (res) pushToast({ tone: "attention", title: t("Không tìm thấy ảnh hợp lệ (PNG / JPG / WebP) để nhập") }, 3000);
+        return;
+      }
+      await appendAttachmentsToIdea(
+        targetNodeId,
+        res.attachments,
+        res.label || t("Bộ ảnh tham khảo ({n})", { n: formatNumber(res.attachments.length) }),
+        "",
+        pos ?? nextLibraryPlacePos(),
+      );
+      pushToast(
+        {
+          tone: "ok",
+          title: t("Đã thêm {n} ảnh vào sơ đồ tư duy", { n: formatNumber(res.attachments.length) }),
+        },
+        3000,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const handlePasteImageFiles = async (files: File[], targetNodeId: string | null, pos: WorkflowPoint) => {
+    const capped = files.slice(0, 16);
+    const atts: WorkflowNodeAttachment[] = [];
+    for (const f of capped) {
+      try {
+        const dataUrl = await readFileAsDataUrl(f);
+        const ref = await call<{ id: string; name: string; mime: string }>(
+          "reference.addBytes",
+          { data: dataUrl, name: f.name || "screenshot.png" },
+          { quiet: true },
+        );
+        atts.push({ refId: ref.id, name: ref.name, mime: ref.mime });
+      } catch {
+        /* skip unsupported image */
+      }
+    }
+    if (atts.length === 0) {
+      pushToast({ tone: "attention", title: t("Không đọc được ảnh dán / kéo thả") }, 3000);
+      return;
+    }
+    const title =
+      atts.length === 1
+        ? (capped[0]?.name.replace(/\.[^.]+$/, "") || t("Ảnh tham khảo"))
+        : t("Bộ ảnh tham khảo ({n})", { n: formatNumber(atts.length) });
+    try {
+      await appendAttachmentsToIdea(targetNodeId, atts, title, "", pos);
+      pushToast(
+        {
+          tone: "ok",
+          title: t("Đã dán {n} ảnh lên sơ đồ — có thể bấm Nhập Muse để gửi thẳng cho AI", { n: formatNumber(atts.length) }),
+        },
+        3400,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const handlePasteRichClipboard = async (html: string, text: string, targetNodeId: string | null, pos: WorkflowPoint) => {
+    const parsed = parseClipboardContent(html, text);
+    try {
+      if (parsed.kind === "outline" && !targetNodeId) {
+        const res = await call<{ nodeCount: number; title: string }>(
+          "workflow.importMindMap",
+          { graphId: wfGraphId, mode: "text", text, startX: pos.x, startY: pos.y },
+          { quiet: true },
+        );
+        pushToast(
+          { tone: "ok", title: t("Đã dán dàn ý thành {n} nút trên sơ đồ", { n: formatNumber(res.nodeCount) }) },
+          3200,
+        );
+        return;
+      }
+
+      const atts: WorkflowNodeAttachment[] = [];
+      for (const di of parsed.dataImages.slice(0, 8)) {
+        try {
+          const ref = await call<{ id: string; name: string; mime: string }>(
+            "reference.addBytes",
+            { data: di.dataUrl, name: di.name },
+            { quiet: true },
+          );
+          atts.push({ refId: ref.id, name: ref.name, mime: ref.mime });
+        } catch {
+          /* skip invalid inline image */
+        }
+      }
+
+      let resolvedTitle = parsed.title;
+      const urlsToFetch = parsed.kind === "web_url" && parsed.sourceUrl ? [parsed.sourceUrl] : parsed.imageUrls.slice(0, 6);
+      for (const u of urlsToFetch) {
+        try {
+          const imgRes = await call<{ refId: string | null; name: string | null; mime: string | null; sourceUrl: string; pageTitle: string | null }>(
+            "workflow.ingestUrlImage",
+            { url: u },
+            { quiet: true },
+          );
+          if (imgRes?.pageTitle && parsed.kind === "web_url") {
+            resolvedTitle = imgRes.pageTitle;
+          }
+          if (imgRes?.refId) {
+            atts.push({
+              refId: imgRes.refId,
+              name: imgRes.name || "web-image.jpg",
+              mime: imgRes.mime || "image/jpeg",
+              sourceUrl: imgRes.sourceUrl,
+            });
+          }
+        } catch {
+          /* keep text/sourceUrl even if preview image cannot be fetched */
+        }
+      }
+
+      await appendAttachmentsToIdea(
+        targetNodeId,
+        atts,
+        resolvedTitle,
+        parsed.note,
+        pos,
+        parsed.sourceUrl,
+      );
+      pushToast(
+        {
+          tone: "ok",
+          title:
+            atts.length > 0
+              ? t("Đã dán nội dung & {n} ảnh lên sơ đồ", { n: formatNumber(atts.length) })
+              : parsed.kind === "sheet_table"
+                ? t("Đã dán bảng dữ liệu ({n} dòng) lên sơ đồ", { n: formatNumber(parsed.rows.length) })
+                : t("Đã dán thẻ ý tưởng mới lên sơ đồ"),
+        },
+        3000,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const handleDropMindMapFile = async (file: File, pos: WorkflowPoint) => {
+    if (file.name.toLowerCase().endsWith(".xmind")) {
+      setImportMindMapOpen(true);
+      pushToast({ tone: "info", title: t("Hãy bấm Chọn tệp sơ đồ để nhập tệp XMind kèm toàn bộ ảnh bên trong") }, 3800);
+      return;
+    }
+    try {
+      const text = await file.text();
+      const res = await call<{ title: string; nodeCount: number; imageCount: number }>(
+        "workflow.importMindMap",
+        { graphId: wfGraphId, mode: "text", text, startX: pos.x, startY: pos.y },
+        { quiet: true },
+      );
+      pushToast(
+        { tone: "ok", title: t("Đã nhập sơ đồ “{title}” ({n} nút)", { title: res.title, n: formatNumber(res.nodeCount) }) },
+        3500,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
     }
   };
 
@@ -1197,6 +1444,12 @@ export function EmployeeGroups({
                 onToggleIdeaCollapse={(node) => void wfToggleIdeaCollapse(node)}
                 onSendIdeaToDirectChat={sendIdeaToDirectChat}
                 onSendIdeaToGroupChat={sendIdeaToGroupChat}
+                onSendMindMapToMuse={(mode, nid) => setSendMuseDialog({ mode, nodeId: nid ?? null })}
+                onOpenImportMindMap={() => setImportMindMapOpen(true)}
+                onPickImagePackAt={(mode, tid, pos) => void handlePickImagePackAt(mode, tid, pos)}
+                onPasteImageFiles={(files, tid, pos) => void handlePasteImageFiles(files, tid, pos)}
+                onPasteRichClipboard={(html, text, tid, pos) => void handlePasteRichClipboard(html, text, tid, pos)}
+                onDropMindMapFile={(file, pos) => void handleDropMindMapFile(file, pos)}
                 onApplyPreset={(preset) => void wfApplyPreset(preset)}
                 onSyncAsset={(nid) => void wfSyncAsset(nid)}
                 onOpenToolBrowser={(node) => void wfOpenToolBrowser(node)}
@@ -1517,6 +1770,7 @@ export function EmployeeGroups({
             onForceDetachEmployee={(emp) => void forceDetachEmpNow(emp)}
             onMountExistingExternalAccount={(empNode, extAcc) => void mountExistingExternalAccount(empNode, extAcc)}
             onOpenToolBrowser={(node) => void wfOpenToolBrowser(node)}
+            onSendMindMapToMuse={(mode, nid) => setSendMuseDialog({ mode, nodeId: nid ?? null })}
           />
         ) : viewPane === "library" && workflowGraph ? (
           <WorkflowLibraryPane
@@ -1743,6 +1997,53 @@ export function EmployeeGroups({
         open={loginBindEmp !== null}
         employee={loginBindEmp}
         onClose={() => setLoginBindEmp(null)}
+      />
+
+      <SendMindMapToMuseDialog
+        open={sendMuseDialog !== null}
+        graph={workflowGraph ?? null}
+        initialMode={sendMuseDialog?.mode ?? "full"}
+        nodeId={sendMuseDialog?.nodeId ?? null}
+        employees={employees}
+        groups={groups}
+        onDispatchedEmployee={(empId) => {
+          setSelectedDirectEmpId(empId);
+          if (viewLayout === "fusion_full") setViewLayout("fusion");
+          setViewPane("direct");
+        }}
+        onDispatchedGroupSession={(sessionId, gid) => {
+          setSelectedGroupId(gid);
+          setSelectedSessionId(sessionId);
+          if (viewLayout === "fusion_full") setViewLayout("fusion");
+          setViewPane("chat");
+        }}
+        onClose={() => setSendMuseDialog(null)}
+      />
+
+      <ImportMindMapDialog
+        open={importMindMapOpen}
+        graphId={wfGraphId}
+        onImported={(res) => {
+          pushToast(
+            {
+              tone: "ok",
+              title:
+                res.imageCount > 0
+                  ? t("Đã nhập sơ đồ “{title}” ({n} nút · {imgs} ảnh)", {
+                      title: res.title,
+                      n: formatNumber(res.nodeCount),
+                      imgs: formatNumber(res.imageCount),
+                    })
+                  : t("Đã nhập sơ đồ “{title}” ({n} nút)", {
+                      title: res.title,
+                      n: formatNumber(res.nodeCount),
+                    }),
+            },
+            4000,
+          );
+          void wfProjects.reloadActive();
+        }}
+        onClose={() => setImportMindMapOpen(false)}
       />
 
       <Confirm

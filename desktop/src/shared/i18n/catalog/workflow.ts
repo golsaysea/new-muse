@@ -991,6 +991,114 @@ const workflow: Catalog = {
   "Đã gắn tài khoản {alias} từ Kho cho {name}": "Mounted pool account {alias} to {name}",
   "Đã tạo {alias} trên sơ đồ và đồng bộ vào Kho tài khoản":
     "Created {alias} on the mind map and synced it to the Account Pool",
+
+  // v1.0.14 — Visual Mind-Map (Paste Screenshots / Google Sheets / Pinterest Packs), External Mind-Map Import/Export & Multimodal Send to Muse
+  "Tệp sơ đồ tư duy không có nhánh nào để nhập": "Mind-map file has no nodes to import",
+  "Chỉ hỗ trợ tải ảnh xem trước từ liên kết HTTPS công khai":
+    "Only public HTTPS links are supported for preview image fetching",
+  "Ảnh tải từ mạng lớn hơn 12 MB": "Remote image exceeds the 12 MB limit",
+  "Dịch vụ lưu tệp chưa sẵn sàng": "Local media storage service is not ready yet",
+  "Nhập nội dung sơ đồ tư duy cần nhập": "Enter mind-map content to import",
+  "Tệp sơ đồ tư duy lớn hơn 25 MB": "Mind-map file exceeds the 25 MB limit",
+  "Không tìm thấy content.json bên trong tệp XMind (hãy lưu bằng XMind 2020+ hoặc xuất sang OPML / Markdown)":
+    "Could not find content.json inside the XMind archive (save with XMind 2020+ or export as OPML / Markdown)",
+  "Dưới đây là sơ đồ tư duy và các ảnh tham khảo tôi đã tổng hợp. Hãy phân tích kỹ hình ảnh lẫn ý tưởng, rồi đề xuất phương án triển khai hoặc bắt tay thực hiện giúp tôi:":
+    "Here is the mind map and reference images I collected. Please analyze both the visuals and ideas carefully, then propose an execution plan or start working on it:",
+  "Dưới đây là cấu trúc sơ đồ tư duy và ý tưởng tôi đã tổng hợp. Hãy phân tích, bổ sung chi tiết và giúp tôi triển khai thành hành động cụ thể:":
+    "Here is the mind-map outline and ideas I collected. Please analyze, expand the details, and turn this into concrete deliverables:",
+  "Mỗi lượt gửi Muse đính kèm tối đa {max} ảnh": "Each Muse message supports up to {max} attached images",
+  "Đã nhập {nodes} nút và {imgs} ảnh vào Muse cho {name}":
+    "Imported {nodes} nodes and {imgs} images to Muse for {name}",
+  "Đã nhập {nodes} nút và {imgs} ảnh vào nhóm {name}":
+    "Imported {nodes} nodes and {imgs} images to group {name}",
+  "Nhập dữ liệu sơ đồ (Chữ & Ảnh) vào Muse": "Import Mind-Map Data (Text & Images) to Muse",
+  "Gửi {imgs} ảnh & sơ đồ cho Muse ngay": "Send {imgs} Images & Mind Map to Muse",
+  "Gửi sơ đồ cho Muse ngay": "Send Mind Map to Muse",
+  "Phạm vi dữ liệu gửi đi": "Data Scope to Send",
+  "Chỉ thẻ này": "This Card Only",
+  "Cả nhánh liên kết": "Connected Branch",
+  "Toàn bộ sơ đồ": "Entire Mind Map",
+  "{n} nút": "{n} nodes",
+  "{n}/{max} ảnh": "{n}/{max} images",
+  "Gửi tới AI xử lý": "Send to AI Target",
+  "Loại đích nhận": "Target Type",
+  "Chọn nhân viên Muse": "Select Muse Employee",
+  "Chọn nhóm AI điều phối": "Select AI Group",
+  "Nhân viên {name} chưa gắn tài khoản Muse — việc vẫn được xếp hàng và chạy ngay khi bạn gắn tài khoản.":
+    "Employee {name} has no Muse account linked yet — the task will queue and run automatically once linked.",
+  "Ảnh & ảnh chụp màn hình đi kèm ({sel}/{total})": "Attached Images & Screenshots ({sel}/{total})",
+  "Bấm ảnh để bật / bỏ chọn": "Click any image to include or exclude",
+  "Yêu cầu gửi kèm cho Muse": "Instruction for Muse",
+  "Nội dung cây sơ đồ sẽ gửi đi": "Packaged Mind-Map Outline Preview",
+  "(Sơ đồ đang trống)": "(Mind map is empty)",
+  "Đã xuất sơ đồ tư duy ra tệp {path}": "Exported mind map to {path}",
+  "Nhập / Xuất sơ đồ tư duy hoàn chỉnh": "Import / Export Complete Mind Map",
+  "Chuyển thành sơ đồ lên bảng": "Convert to Mind Map on Canvas",
+  "Cách nhập sơ đồ": "Import Method",
+  "Nhập tệp (.xmind / .mm / .opml / .md / .json)": "Import File (.xmind / .mm / .opml / .md / .json)",
+  "Dán dàn ý Markdown / OPML": "Paste Markdown / OPML Outline",
+  "Đổ nguyên bản sơ đồ từ các phần mềm miễn phí vào đây": "Import complete mind maps from free mind-map tools",
+  "Hỗ trợ XMind (.xmind, lấy luôn ảnh đính kèm bên trong), FreeMind / Freeplane (.mm), Mubu / GitMind (.opml), Markdown (.md) và bản sao lưu JSON của New-muse.":
+    "Supports XMind (.xmind, including embedded images), FreeMind / Freeplane (.mm), Mubu / GitMind (.opml), Markdown (.md), and New-muse JSON backups.",
+  "Chọn tệp sơ đồ trên máy…": "Choose Mind-Map File…",
+  "Dán dàn ý phân cấp (Markdown # / - hoặc mã XML OPML)": "Paste Hierarchical Outline (Markdown # / - or OPML XML)",
+  "Mẹo: Ngoài ra bạn có thể bấm Ctrl+V trực tiếp trên bảng để dán ảnh chụp màn hình, bảng Google Sheets hoặc link Pinterest.":
+    "Tip: You can also press Ctrl+V directly on the canvas to paste screenshots, Google Sheets tables, or Pinterest links.",
+  "Xuất sơ đồ hiện tại:": "Export current map:",
+  "Thêm ảnh chụp màn hình hoặc bộ ảnh Pinterest vào sơ đồ (hỗ trợ Ctrl+V hoặc kéo thả thẳng vào bảng)":
+    "Add screenshots or a Pinterest image pack to the mind map (also supports Ctrl+V or drag-and-drop)",
+  "+ Bộ ảnh": "+ Images",
+  "Nhập sơ đồ từ XMind / FreeMind / OPML / Markdown / JSON hoặc xuất sơ đồ hiện tại":
+    "Import mind map from XMind / FreeMind / OPML / Markdown / JSON or export current map",
+  "Nhập / Xuất": "Import / Export",
+  "Gói toàn bộ ý tưởng và ảnh tham khảo trên sơ đồ gửi thẳng cho nhân viên hoặc nhóm Muse xử lý":
+    "Package mind-map ideas and reference images and send them directly to a Muse employee or group",
+  "Nhập dữ liệu vào Muse": "Send to Muse",
+  "Thả ảnh (bộ ảnh Pinterest / ảnh chụp) hoặc tệp sơ đồ (.mm / .opml / .md / .json) vào đây":
+    "Drop images (screenshots / Pinterest pack) or mind-map files (.mm / .opml / .md / .json) here",
+  "Nhấp đúp ghi chú · Ctrl+V dán ảnh / bảng · Tab thêm nhánh con":
+    "Double-click to edit · Ctrl+V paste images/sheets · Tab for child branch",
+  "Gói ý tưởng và tất cả ảnh trong nhánh này gửi thẳng vào Muse cho nhân viên/nhóm làm việc":
+    "Package ideas and all images in this branch to send straight to Muse",
+  "Nhập Muse": "To Muse",
+  "Chọn nhiều ảnh / Bộ ảnh Pinterest…": "Pick Images / Pinterest Pack…",
+  "Nhập cả thư mục ảnh tham khảo…": "Import Reference Image Folder…",
+  "Nhập sơ đồ (.xmind / .mm / .opml / .md)": "Import Mind Map (.xmind / .mm / .opml / .md)",
+  "Nhập dữ liệu nhánh (Chữ & Ảnh) vào Muse": "Send Branch Data (Text & Images) to Muse",
+  "Thêm ảnh / ảnh chụp vào thẻ này…": "Add Images / Screenshots to Card…",
+  "Thêm cả thư mục ảnh Pinterest vào thẻ này…": "Add Image Pack Folder to Card…",
+  "Ảnh tham khảo / Bộ ảnh Pinterest ({n})": "Reference Images / Pinterest Pack ({n})",
+  "+ Chọn ảnh": "+ Pick Images",
+  "+ Thư mục ảnh": "+ Image Folder",
+  "Gỡ ảnh này": "Remove image",
+  "Chọn thẻ này rồi bấm Ctrl+V để dán nhanh ảnh chụp màn hình, ảnh từ Google Sheets hoặc kéo thả bộ ảnh Pinterest vào bảng.":
+    "Select this card and press Ctrl+V to paste screenshots or Google Sheets images, or drag-and-drop a Pinterest image pack onto the canvas.",
+  "Liên kết nguồn tham khảo (Pinterest / Web / Sheet)": "Source Reference URL (Pinterest / Web / Sheet)",
+  "Nhập dữ liệu (Chữ & Ảnh) vào Muse": "Send Data (Text & Images) to Muse",
+  "Đính kèm ảnh gửi trực tiếp cho nhân viên Muse (hoặc dán ảnh Ctrl+V vào ô nhập)":
+    "Attach images to send directly to this Muse employee (or press Ctrl+V in the input)",
+  "Nhắn tiếp trong luồng {code}… (Ctrl+Enter để gửi · Ctrl+V dán ảnh)":
+    "Reply in {code}… (Ctrl+Enter to send · Ctrl+V paste image)",
+  "Giao yêu cầu hoặc trò chuyện với {name}… (Ctrl+Enter để gửi · Ctrl+V dán ảnh)":
+    "Brief or chat with {name}… (Ctrl+Enter to send · Ctrl+V paste image)",
+  "Không tìm thấy ảnh hợp lệ (PNG / JPG / WebP) để nhập": "No valid images (PNG / JPG / WebP) found to import",
+  "Bộ ảnh tham khảo ({n})": "Reference Pack ({n})",
+  "Đã thêm {n} ảnh vào sơ đồ tư duy": "Added {n} images to the mind map",
+  "Không đọc được ảnh dán / kéo thả": "Could not read pasted or dropped image",
+  "Đã dán {n} ảnh lên sơ đồ — có thể bấm Nhập Muse để gửi thẳng cho AI":
+    "Pasted {n} images onto the mind map — click Send to Muse to hand off to AI",
+  "Đã dán dàn ý thành {n} nút trên sơ đồ": "Pasted outline as {n} mind-map nodes",
+  "Đã dán nội dung & {n} ảnh lên sơ đồ": "Pasted content & {n} images onto the mind map",
+  "Đã dán bảng dữ liệu ({n} dòng) lên sơ đồ": "Pasted table data ({n} rows) onto the mind map",
+  "Đã dán thẻ ý tưởng mới lên sơ đồ": "Pasted new idea card onto the mind map",
+  "Hãy bấm Chọn tệp sơ đồ để nhập tệp XMind kèm toàn bộ ảnh bên trong":
+    "Click Choose Mind-Map File to import your XMind archive with all embedded images",
+  "Đã nhập sơ đồ “{title}” ({n} nút)": "Imported mind map “{title}” ({n} nodes)",
+  "Đã nhập sơ đồ “{title}” ({n} nút · {imgs} ảnh)": "Imported mind map “{title}” ({n} nodes · {imgs} images)",
+  "Nhân viên Muse": "Muse Employee",
+  "Ảnh tham khảo": "Reference Image",
+  "# Chủ đề video tuần này\n- Nhánh 1: Móc nối nỗi đau\n  - Lo âu đêm khuya\n  - Áp lực gia đình\n- Nhánh 2: Hình ảnh tham khảo Pinterest":
+    "# Weekly Video Topic\n- Branch 1: Pain-Point Hook\n  - Late-night anxiety\n  - Family pressure\n- Branch 2: Pinterest Visual References",
 };
 
 export default workflow;

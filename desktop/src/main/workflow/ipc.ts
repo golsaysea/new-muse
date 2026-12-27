@@ -1,10 +1,24 @@
+import fs from "node:fs";
+import path from "node:path";
 import {
   DEFAULT_WORKFLOW_GRAPH_ID,
+  exportMindMapToJson,
+  exportMindMapToMarkdown,
+  exportMindMapToOpml,
   isBrowserComponentNode,
+  layoutMindMapTree,
+  parseFreeMindXml,
+  parseMarkdownMindMap,
+  parseNewMuseMindMapJson,
+  parseOpmlXml,
+  parseXMindContentJson,
   resolveBrowserSlotId,
+  safeExternalHttpUrl,
+  type ParsedMindMapImport,
   type WorkflowEdgeKind,
   type WorkflowIdeaColor,
   type WorkflowIdeaStage,
+  type WorkflowNodeAttachment,
   type WorkflowNodeKind,
   type WorkflowPortSide,
   type WorkflowPreset,
@@ -12,13 +26,65 @@ import {
   type WorkflowViewport,
 } from "../../shared/workflow";
 import { CommandError } from "../commandError";
+import type { Services } from "../services";
+import { readZip } from "../zip";
 import type { BrowserBridge } from "./browserBridge";
 import type { WorkflowEngine } from "./engine";
 import type { WorkflowService } from "./service";
 
+const IMAGE_PACK_EXT = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const MAX_URL_IMAGE_BYTES = 12 * 1024 * 1024;
+const MAX_MINDMAP_FILE_BYTES = 25 * 1024 * 1024;
+
+function isPrivateOrLocalHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h === "::1" || h.endsWith(".local") || h.endsWith(".internal")) return true;
+  if (/^127\./.test(h) || /^10\./.test(h) || /^169\.254\./.test(h) || /^192\.168\./.test(h)) return true;
+  const m172 = /^172\.(\d+)\./.exec(h);
+  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true;
+  return false;
+}
+
+function safePublicHttpsUrl(raw: string): string | null {
+  const safe = safeExternalHttpUrl(raw);
+  if (!safe) return null;
+  try {
+    const u = new URL(safe);
+    if (u.protocol !== "https:") return null;
+    if (isPrivateOrLocalHost(u.hostname)) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+function extractMetaImageAndTitle(html: string, baseUrl: string): { imageUrl: string | null; pageTitle: string | null } {
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  const pageTitle = titleMatch ? titleMatch[1]!.replace(/\s+/g, " ").trim().slice(0, 140) || null : null;
+  const patterns = [
+    /<meta[^>]+(?:property|name)\s*=\s*["'](?:og:image|og:image:secure_url|twitter:image)["'][^>]+content\s*=\s*["']([^"']+)["']/i,
+    /<meta[^>]+content\s*=\s*["']([^"']+)["'][^>]+(?:property|name)\s*=\s*["'](?:og:image|og:image:secure_url|twitter:image)["']/i,
+  ];
+  for (const re of patterns) {
+    const m = re.exec(html);
+    if (m?.[1]) {
+      try {
+        const resolved = new URL(m[1].replace(/&amp;/g, "&"), baseUrl).toString();
+        const checked = safePublicHttpsUrl(resolved);
+        if (checked) return { imageUrl: checked, pageTitle };
+      } catch {
+        /* ignore invalid og:image */
+      }
+    }
+  }
+  return { imageUrl: null, pageTitle };
+}
+
 export interface WorkflowShell {
   pickDirectory(): Promise<string | null>;
   openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee"): Promise<string | null>;
+  pickFilesDialog?(kind: "mindmap" | "images"): Promise<string[]>;
+  saveFileDialog?(defaultName: string, ext: "csv" | "zip" | "md" | "opml" | "json"): Promise<string | null>;
   pickExecutable?(): Promise<string | null>;
 }
 
@@ -28,6 +94,8 @@ export class WorkflowIpc {
     private readonly engine: WorkflowEngine | null | undefined,
     private readonly sh: WorkflowShell,
     private readonly browsers?: BrowserBridge | null,
+    private readonly services?: Services | null,
+    private readonly fetchImpl?: typeof fetch,
   ) {}
 
   static handles(name: string): boolean {
@@ -286,6 +354,210 @@ export class WorkflowIpc {
       }
       case "workflow.pickBrowserExe":
         return { path: this.sh.pickExecutable ? await this.sh.pickExecutable() : null };
+
+      // Build 6.9 (v1.0.14) — Visual Mind-Map Media Ingestion & External Mind-Map Import/Export
+      case "workflow.ingestUrlImage": {
+        const rawUrl = String(a.url ?? "").trim();
+        const safeUrl = safePublicHttpsUrl(rawUrl);
+        if (!safeUrl) {
+          throw new CommandError("Chỉ hỗ trợ tải ảnh xem trước từ liên kết HTTPS công khai", "validation");
+        }
+        if (!this.services) {
+          return { refId: null, name: null, mime: null, url: null, sourceUrl: safeUrl, pageTitle: null };
+        }
+        const fetcher = this.fetchImpl ?? globalThis.fetch;
+        const fetchWithTimeout = async (target: string): Promise<Response> => {
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), 10_000);
+          try {
+            return await fetcher(target, {
+              signal: ac.signal,
+              headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36" },
+            });
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+        const readCappedBytes = async (res: Response): Promise<Uint8Array> => {
+          const ab = await res.arrayBuffer();
+          if (ab.byteLength > MAX_URL_IMAGE_BYTES) throw new CommandError("Ảnh tải từ mạng lớn hơn 12 MB", "limit");
+          return new Uint8Array(ab);
+        };
+        try {
+          const res = await fetchWithTimeout(safeUrl);
+          if (!res.ok) return { refId: null, name: null, mime: null, url: null, sourceUrl: safeUrl, pageTitle: null };
+          const ctype = (res.headers.get("content-type") || "").toLowerCase();
+          if (ctype.startsWith("image/")) {
+            const bytes = await readCappedBytes(res);
+            const baseName = path.basename(new URL(safeUrl).pathname) || "web-image.png";
+            const ref = await this.services.addReferenceBytes(bytes, baseName);
+            return { refId: ref.id, name: ref.name, mime: ref.mime, url: ref.url, sourceUrl: safeUrl, pageTitle: null };
+          }
+          if (ctype.includes("text/html")) {
+            const html = (await res.text()).slice(0, 260_000);
+            const { imageUrl, pageTitle } = extractMetaImageAndTitle(html, safeUrl);
+            if (!imageUrl) {
+              return { refId: null, name: null, mime: null, url: null, sourceUrl: safeUrl, pageTitle };
+            }
+            const imgRes = await fetchWithTimeout(imageUrl);
+            if (!imgRes.ok) {
+              return { refId: null, name: null, mime: null, url: null, sourceUrl: safeUrl, pageTitle };
+            }
+            const bytes = await readCappedBytes(imgRes);
+            const baseName = path.basename(new URL(imageUrl).pathname) || "preview.jpg";
+            const ref = await this.services.addReferenceBytes(bytes, baseName);
+            return { refId: ref.id, name: ref.name, mime: ref.mime, url: ref.url, sourceUrl: safeUrl, pageTitle };
+          }
+          return { refId: null, name: null, mime: null, url: null, sourceUrl: safeUrl, pageTitle: null };
+        } catch {
+          return { refId: null, name: null, mime: null, url: null, sourceUrl: safeUrl, pageTitle: null };
+        }
+      }
+
+      case "workflow.pickImagePack": {
+        if (!this.services) throw new CommandError("Dịch vụ lưu tệp chưa sẵn sàng", "unavailable");
+        const mode = a.mode === "folder" ? "folder" : "files";
+        const filePaths: string[] = [];
+        let label = "";
+        if (mode === "folder") {
+          const dir = await this.sh.pickDirectory();
+          if (!dir) return null;
+          label = path.basename(dir) || dir;
+          const entries = fs.readdirSync(dir, { withFileTypes: true });
+          for (const ent of entries) {
+            if (!ent.isFile()) continue;
+            if (!IMAGE_PACK_EXT.has(path.extname(ent.name).toLowerCase())) continue;
+            filePaths.push(path.join(dir, ent.name));
+            if (filePaths.length >= 20) break;
+          }
+        } else {
+          const picked = this.sh.pickFilesDialog
+            ? await this.sh.pickFilesDialog("images")
+            : (() => {
+                return this.sh.openFileDialog("image").then((p) => (p ? [p] : []));
+              })();
+          const resolved = await picked;
+          if (!resolved.length) return null;
+          filePaths.push(...resolved.slice(0, 20));
+          label = resolved.length === 1 ? path.basename(resolved[0]!, path.extname(resolved[0]!)) : `${path.basename(path.dirname(resolved[0]!))} (${resolved.length})`;
+        }
+        const attachments: WorkflowNodeAttachment[] = [];
+        for (const fp of filePaths) {
+          try {
+            const ref = await this.services.addReferencePath(fp);
+            attachments.push({ refId: ref.id, name: ref.name, mime: ref.mime });
+          } catch {
+            /* skip unreadable or oversized file */
+          }
+        }
+        return { label, attachments };
+      }
+
+      case "workflow.importMindMap": {
+        const mode = a.mode === "text" ? "text" : "file";
+        let parsed: ParsedMindMapImport;
+        let zipResourceMap = new Map<string, Uint8Array>();
+
+        if (mode === "text") {
+          const text = String(a.text ?? "").trim();
+          if (!text) throw new CommandError("Nhập nội dung sơ đồ tư duy cần nhập", "validation");
+          if (text.startsWith("{") || text.startsWith("[")) {
+            parsed = parseNewMuseMindMapJson(text);
+          } else if (/<opml\b/i.test(text)) {
+            parsed = parseOpmlXml(text);
+          } else if (/<map\b/i.test(text) && /<node\b/i.test(text)) {
+            parsed = parseFreeMindXml(text);
+          } else {
+            parsed = parseMarkdownMindMap(text);
+          }
+        } else {
+          const picked = this.sh.pickFilesDialog ? await this.sh.pickFilesDialog("mindmap") : [];
+          const filePath = picked[0];
+          if (!filePath) return null;
+          const st = fs.statSync(filePath);
+          if (st.size > MAX_MINDMAP_FILE_BYTES) {
+            throw new CommandError("Tệp sơ đồ tư duy lớn hơn 25 MB", "limit");
+          }
+          const ext = path.extname(filePath).toLowerCase();
+          if (ext === ".xmind") {
+            const zipBytes = fs.readFileSync(filePath);
+            const entries = readZip(zipBytes, {
+              maxEntries: 500,
+              maxFileBytes: 15 * 1024 * 1024,
+              maxTotalBytes: 60 * 1024 * 1024,
+            });
+            const contentJson = entries.find((e) => !e.dir && e.name.toLowerCase() === "content.json");
+            if (!contentJson) {
+              throw new CommandError("Không tìm thấy content.json bên trong tệp XMind (hãy lưu bằng XMind 2020+ hoặc xuất sang OPML / Markdown)", "invalid");
+            }
+            parsed = parseXMindContentJson(Buffer.from(contentJson.data).toString("utf8"));
+            for (const ent of entries) {
+              if (!ent.dir && IMAGE_PACK_EXT.has(path.extname(ent.name).toLowerCase())) {
+                zipResourceMap.set(ent.name.replace(/^\/+/, "").toLowerCase(), ent.data);
+              }
+            }
+          } else {
+            const rawText = fs.readFileSync(filePath, "utf8");
+            if (ext === ".mm") parsed = parseFreeMindXml(rawText);
+            else if (ext === ".opml") parsed = parseOpmlXml(rawText);
+            else if (ext === ".json") parsed = parseNewMuseMindMapJson(rawText);
+            else parsed = parseMarkdownMindMap(rawText);
+          }
+        }
+
+        const plans = layoutMindMapTree(
+          parsed.roots,
+          typeof a.startX === "number" ? a.startX : 96,
+          typeof a.startY === "number" ? a.startY : 96,
+        );
+        let imageCount = 0;
+        if (this.services && zipResourceMap.size > 0) {
+          for (const plan of plans) {
+            if (!plan.archiveImagePaths?.length) continue;
+            const atts: WorkflowNodeAttachment[] = [...(plan.attachments ?? [])];
+            for (const rel of plan.archiveImagePaths) {
+              const bytes = zipResourceMap.get(rel.toLowerCase());
+              if (!bytes) continue;
+              try {
+                const ref = await this.services.addReferenceBytes(bytes, path.basename(rel));
+                atts.push({ refId: ref.id, name: ref.name, mime: ref.mime });
+                imageCount++;
+              } catch {
+                /* skip invalid embedded image */
+              }
+            }
+            plan.attachments = atts;
+          }
+        }
+        const res = w.importMindMapTree({ graphId, plans });
+        return {
+          format: parsed.format,
+          title: parsed.title,
+          nodeCount: res.createdNodes.length,
+          edgeCount: res.createdEdges.length,
+          imageCount,
+          rootNodeIds: res.createdNodes.filter((_n, idx) => plans[idx]?.parentTempId === null).map((n) => n.id),
+        };
+      }
+
+      case "workflow.exportMindMap": {
+        const format = a.format === "opml" ? "opml" : a.format === "json" ? "json" : "md";
+        const graph = w.getGraph(graphId);
+        const content =
+          format === "opml"
+            ? exportMindMapToOpml(graph)
+            : format === "json"
+              ? exportMindMapToJson(graph)
+              : exportMindMapToMarkdown(graph);
+        const base = graph.name.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "-").trim() || "mindmap";
+        if (!this.sh.saveFileDialog) {
+          return { saved: false, path: null, content };
+        }
+        const dest = await this.sh.saveFileDialog(`${base}.${format}`, format);
+        if (!dest) return { saved: false, path: null };
+        fs.writeFileSync(dest, content, "utf8");
+        return { saved: true, path: dest };
+      }
     }
     throw new CommandError("Lệnh không hợp lệ", "unknown_command");
   }

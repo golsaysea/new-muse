@@ -44,6 +44,7 @@ export interface GroupHost {
 export class GroupService {
   private readonly handlingTasks = new Set<number>();
   private readonly autonomousSessions = new Set<string>();
+  private readonly pendingSessionRefs = new Map<string, string[]>();
   private readonly sessionListeners = new Set<(session: GroupSession) => void>();
 
   constructor(
@@ -252,6 +253,7 @@ export class GroupService {
     maxRounds?: unknown;
     startNow?: boolean;
     initialAction?: "leader" | "all";
+    referenceIds?: readonly string[];
   }): GroupSessionDetail {
     const validGroupIds = [...new Set(input.groupIds.filter((gid) => !!this.store.getGroup(gid)))];
     if (validGroupIds.length === 0) throw new CommandError("Chọn ít nhất một nhóm hợp lệ", "validation");
@@ -302,6 +304,9 @@ export class GroupService {
       this.host.emit("group.message", msg);
     }
 
+    if (input.referenceIds && input.referenceIds.length > 0) {
+      this.pendingSessionRefs.set(session.id, [...input.referenceIds]);
+    }
     if (input.startNow !== false && vg.value) this.startSession(session.id);
     return this.sessionDetail(session.id);
   }
@@ -342,7 +347,7 @@ export class GroupService {
   postMessage(
     id: string,
     content: unknown,
-    opts: { action?: GroupPostAction; targetEmployeeId?: string | null; relayRounds?: number; autonomous?: boolean } = {},
+    opts: { action?: GroupPostAction; targetEmployeeId?: string | null; relayRounds?: number; autonomous?: boolean; referenceIds?: readonly string[] } = {},
   ): GroupSessionDetail {
     const s = this.mustSession(id);
     const action: GroupPostAction = opts.action ?? "leader";
@@ -381,6 +386,9 @@ export class GroupService {
       this.now(),
     );
     this.host.emit("group.message", msg);
+    if (opts.referenceIds && opts.referenceIds.length > 0) {
+      this.pendingSessionRefs.set(id, [...opts.referenceIds]);
+    }
     if (action === "note") return this.sessionDetail(id);
     const participants = this.participantsFor(s);
     const userDir = parseControlDirectives(vg.value, participants);
@@ -519,11 +527,14 @@ export class GroupService {
     try {
       const now = this.now();
       const nextRound = s.round + 1;
+      const refs = this.pendingSessionRefs.get(sessionId);
+      if (refs) this.pendingSessionRefs.delete(sessionId);
       const task = this.tasks.assign({
         employee: participant.employeeId,
         prompt,
         title: `[${s.title}] ${participant.name}`,
         autonomous: this.autonomousSessions.has(sessionId),
+        referenceIds: refs,
         idempotencyKey: `grp:${s.id}:r${nextRound}:${now}`,
       });
       const updated = this.store.updateGroupSession(

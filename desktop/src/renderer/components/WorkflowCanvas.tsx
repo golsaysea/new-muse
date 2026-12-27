@@ -8,10 +8,12 @@ import {
   Crown,
   ExternalLink,
   FileText,
+  FileUp,
   Film,
   FolderOpen,
   GitBranch,
   Globe,
+  Image as ImageIcon,
   KeyRound,
   Library,
   Lightbulb,
@@ -54,6 +56,7 @@ import {
   hiddenByCollapse,
   isBrowserComponentNode,
   normalizeSelectionRect,
+  parseClipboardContent,
   portAnchor,
   rectIntersects,
   sanitizeUrlForAiContext,
@@ -67,6 +70,7 @@ import {
   type WorkflowIdeaStage,
   type WorkflowInputSource,
   type WorkflowNode,
+  type WorkflowNodeAttachment,
   type WorkflowNodeKind,
   type WorkflowOutputTarget,
   type WorkflowPoint,
@@ -210,6 +214,12 @@ export interface WorkflowCanvasProps {
   onToggleIdeaCollapse?: (node: WorkflowNode) => void;
   onSendIdeaToDirectChat?: (nodeId: string) => void;
   onSendIdeaToGroupChat?: (nodeId: string) => void;
+  onSendMindMapToMuse?: (mode: "node" | "branch" | "full", nodeId?: string | null) => void;
+  onOpenImportMindMap?: () => void;
+  onPickImagePackAt?: (mode: "files" | "folder", targetNodeId: string | null, pos?: WorkflowPoint) => void;
+  onPasteImageFiles?: (files: File[], targetNodeId: string | null, pos: WorkflowPoint) => void;
+  onPasteRichClipboard?: (html: string, text: string, targetNodeId: string | null, pos: WorkflowPoint) => void;
+  onDropMindMapFile?: (file: File, pos: WorkflowPoint) => void;
   onApplyPreset: (preset: WorkflowPreset) => void;
   onSyncAsset?: (nodeId: string) => void;
   onOpenToolBrowser?: (node: WorkflowNode) => void;
@@ -267,6 +277,12 @@ export function WorkflowCanvas({
   onToggleIdeaCollapse,
   onSendIdeaToDirectChat,
   onSendIdeaToGroupChat,
+  onSendMindMapToMuse,
+  onOpenImportMindMap,
+  onPickImagePackAt,
+  onPasteImageFiles,
+  onPasteRichClipboard,
+  onDropMindMapFile,
   onApplyPreset,
   onSyncAsset,
   onOpenToolBrowser,
@@ -292,6 +308,7 @@ export function WorkflowCanvas({
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
   const [openMenuSection, setOpenMenuSection] = useState<string | null>(null);
   const [spaceHeld, setSpaceHeld] = useState(false);
+  const [dragOverCanvas, setDragOverCanvas] = useState(false);
 
   const interactionRef = useRef<
     | { mode: "none" }
@@ -411,6 +428,49 @@ export function WorkflowCanvas({
     window.addEventListener("mousedown", close);
     return () => window.removeEventListener("mousedown", close);
   }, [ctxMenu]);
+
+  // Universal Ctrl+V Paste onto the Mind Map (screenshots, Google Sheets tables+images, Pinterest images/links, outlines).
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+      if (typing) return;
+      const cd = e.clipboardData;
+      if (!cd) return;
+      const selectedIdeaId =
+        selectedNodeIds.length === 1 && nodeMap.get(selectedNodeIds[0]!)?.kind === "idea" ? selectedNodeIds[0]! : null;
+      const vp = viewportRef.current;
+      const pos: WorkflowPoint = vp
+        ? { x: snapCoord((vp.scrollLeft + vp.clientWidth * 0.32) / zoom), y: snapCoord((vp.scrollTop + vp.clientHeight * 0.32) / zoom) }
+        : { x: 160, y: 160 };
+
+      const imgFiles: File[] = [];
+      for (const item of Array.from(cd.items)) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          const f = item.getAsFile();
+          if (f) imgFiles.push(f);
+        }
+      }
+      if (imgFiles.length > 0 && onPasteImageFiles) {
+        e.preventDefault();
+        onPasteImageFiles(imgFiles, selectedIdeaId, pos);
+        return;
+      }
+
+      const html = cd.getData("text/html") || "";
+      const text = cd.getData("text/plain") || "";
+      if ((html.trim() || text.trim()) && onPasteRichClipboard) {
+        // Only intercept structured content (tables, URLs, outlines, HTML with images, or multi-char pasted notes)
+        const parsed = parseClipboardContent(html, text);
+        if (parsed.dataImages.length > 0 || parsed.imageUrls.length > 0 || parsed.kind !== "text" || text.trim().length > 0) {
+          e.preventDefault();
+          onPasteRichClipboard(html, text, selectedIdeaId, pos);
+        }
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [selectedNodeIds, nodeMap, zoom, onPasteImageFiles, onPasteRichClipboard]);
 
   const toCanvasPoint = (clientX: number, clientY: number): WorkflowPoint => {
     const vp = viewportRef.current;
@@ -690,6 +750,42 @@ export function WorkflowCanvas({
           >
             {t("+ Ý tưởng")}
           </Button>
+          {onPickImagePackAt && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+              icon={<ImageIcon className="size-3.5" />}
+              onClick={() => onPickImagePackAt("files", selectedNodeIds.length === 1 && nodeMap.get(selectedNodeIds[0]!)?.kind === "idea" ? selectedNodeIds[0]! : null, centerNewPos())}
+              title={t("Thêm ảnh chụp màn hình hoặc bộ ảnh Pinterest vào sơ đồ (hỗ trợ Ctrl+V hoặc kéo thả thẳng vào bảng)")}
+            >
+              {t("+ Bộ ảnh")}
+            </Button>
+          )}
+          {onOpenImportMindMap && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              icon={<FileUp className="size-3.5" />}
+              onClick={onOpenImportMindMap}
+              title={t("Nhập sơ đồ từ XMind / FreeMind / OPML / Markdown / JSON hoặc xuất sơ đồ hiện tại")}
+            >
+              {t("Nhập / Xuất")}
+            </Button>
+          )}
+          {onSendMindMapToMuse && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 border border-sky-500/35 bg-sky-500/10 px-2 text-xs font-semibold text-sky-800 hover:bg-sky-500/20 dark:text-sky-200"
+              icon={<Send className="size-3.5" />}
+              onClick={() => onSendMindMapToMuse(selectedNodeIds.length === 1 && nodeMap.get(selectedNodeIds[0]!)?.kind === "idea" ? "branch" : "full", selectedNodeIds.length === 1 ? selectedNodeIds[0]! : null)}
+              title={t("Gói toàn bộ ý tưởng và ảnh tham khảo trên sơ đồ gửi thẳng cho nhân viên hoặc nhóm Muse xử lý")}
+            >
+              {t("Nhập dữ liệu vào Muse")}
+            </Button>
+          )}
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" icon={<UserPlus className="size-3.5" />} onClick={() => onCreateEmployeeAt(centerNewPos())}>
             {t("+ Nhân viên")}
           </Button>
@@ -852,11 +948,47 @@ export function WorkflowCanvas({
         }}
         onWheel={handleWheel}
         onContextMenu={openCanvasMenu}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            if (!dragOverCanvas) setDragOverCanvas(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget === e.target) setDragOverCanvas(false);
+        }}
+        onDrop={(e) => {
+          setDragOverCanvas(false);
+          const files = Array.from(e.dataTransfer.files ?? []);
+          if (files.length === 0) return;
+          e.preventDefault();
+          const pt = toCanvasPoint(e.clientX, e.clientY);
+          const pos = { x: snapCoord(Math.max(24, pt.x - 100)), y: snapCoord(Math.max(24, pt.y - 60)) };
+          const mindMapExts = [".xmind", ".mm", ".opml", ".md", ".markdown", ".json"];
+          const mapFile = files.find((f) => mindMapExts.some((ext) => f.name.toLowerCase().endsWith(ext)));
+          if (mapFile && onDropMindMapFile) {
+            onDropMindMapFile(mapFile, pos);
+            return;
+          }
+          const imgFiles = files.filter((f) => f.type.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(f.name));
+          if (imgFiles.length > 0 && onPasteImageFiles) {
+            const targetIdea =
+              selectedNodeIds.length === 1 && nodeMap.get(selectedNodeIds[0]!)?.kind === "idea" ? selectedNodeIds[0]! : null;
+            onPasteImageFiles(imgFiles, targetIdea, pos);
+          }
+        }}
         className={cx(
           "scroll-area relative min-h-0 flex-1 overflow-auto select-none bg-[radial-gradient(circle_at_1px_1px,rgba(120,125,135,0.22)_1px,transparent_0)] [background-size:20px_20px]",
           spaceHeld ? "cursor-grab active:cursor-grabbing" : "cursor-default",
+          dragOverCanvas && "ring-2 ring-inset ring-accent",
         )}
       >
+        {dragOverCanvas && (
+          <div className="pointer-events-none sticky left-0 top-0 z-40 flex h-12 items-center justify-center bg-accent/15 text-xs font-semibold text-accent-ink backdrop-blur-xs">
+            {t("Thả ảnh (bộ ảnh Pinterest / ảnh chụp) hoặc tệp sơ đồ (.mm / .opml / .md / .json) vào đây")}
+          </div>
+        )}
         <div style={{ width: Math.ceil(canvasSize.w * zoom), height: Math.ceil(canvasSize.h * zoom), position: "relative" }}>
           <div
             style={{
@@ -1564,11 +1696,20 @@ export function WorkflowCanvas({
                 const childTotal = ideaChildCount.get(node.id) ?? 0;
                 const hiddenCount = collapsedCounts.get(node.id) ?? 0;
                 const isCollapsed = !!node.config.collapsed && hiddenCount > 0;
+                const atts: WorkflowNodeAttachment[] = node.config.attachments ?? [];
+                const sourceHost = (() => {
+                  if (!node.config.sourceUrl) return "";
+                  try {
+                    return new URL(node.config.sourceUrl).hostname.replace(/^www\./, "");
+                  } catch {
+                    return "";
+                  }
+                })();
                 return (
                   <div
                     key={node.id}
                     data-wf-node
-                    style={{ left: node.x, top: node.y, width: node.w, minHeight: node.h }}
+                    style={{ left: node.x, top: node.y, width: node.w, minHeight: atts.length > 0 ? Math.max(node.h, 178) : node.h }}
                     onMouseDown={(e) => startNodeDrag(e, node)}
                     onDoubleClick={() => onInspectNode(node.id)}
                     onContextMenu={(e) => openNodeMenu(e, node)}
@@ -1583,13 +1724,26 @@ export function WorkflowCanvas({
                     {renderPort("out")}
                     <div className="flex items-start gap-2">
                       <span className={cx("flex size-7 shrink-0 items-center justify-center rounded-lg", sty.iconBg)}>
-                        <Lightbulb className="size-4" />
+                        {atts.length > 0 ? <ImageIcon className="size-4" /> : <Lightbulb className="size-4" />}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="line-clamp-2 text-xs font-bold leading-snug text-ink">{node.title}</div>
-                        <span className={cx("mt-0.5 inline-block rounded px-1.5 py-0.5 text-[9px] font-semibold", sty.badge)}>
-                          {t(IDEA_STAGE_LABEL[st])}
-                        </span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                          <span className={cx("inline-block rounded px-1.5 py-0.5 text-[9px] font-semibold", sty.badge)}>
+                            {t(IDEA_STAGE_LABEL[st])}
+                          </span>
+                          {atts.length > 0 && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-800 dark:text-emerald-200">
+                              <ImageIcon className="size-2.5" />
+                              {atts.length}
+                            </span>
+                          )}
+                          {sourceHost && (
+                            <span className="max-w-[96px] truncate rounded bg-ink/8 px-1 py-0.5 text-[9px] text-ink-2">
+                              {sourceHost}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       {childTotal > 0 && onToggleIdeaCollapse && (
                         <button
@@ -1606,9 +1760,42 @@ export function WorkflowCanvas({
                         </button>
                       )}
                     </div>
-                    <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap text-[10px] leading-relaxed text-ink-2">
-                      {node.config.note?.trim() || t("Nhấp đúp để ghi chú · Bấm Tab thêm nhánh con · Enter thêm nhánh ngang")}
-                    </p>
+
+                    {atts.length === 1 ? (
+                      <div className="mt-1.5 overflow-hidden rounded-lg border border-line/70 bg-black/5">
+                        <img
+                          src={`muse-media://ref/${atts[0]!.refId}`}
+                          alt={atts[0]!.name}
+                          draggable={false}
+                          className="h-24 w-full object-cover"
+                        />
+                      </div>
+                    ) : atts.length > 1 ? (
+                      <div className="mt-1.5 grid grid-cols-2 gap-1">
+                        {atts.slice(0, 4).map((att, idx) => (
+                          <div key={att.refId} className="relative overflow-hidden rounded-md border border-line/70 bg-black/5">
+                            <img
+                              src={`muse-media://ref/${att.refId}`}
+                              alt={att.name}
+                              draggable={false}
+                              className="h-12 w-full object-cover"
+                            />
+                            {idx === 3 && atts.length > 4 && (
+                              <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-[11px] font-bold text-white">
+                                +{atts.length - 4}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+
+                    {(node.config.note?.trim() || atts.length === 0) && (
+                      <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap text-[10px] leading-relaxed text-ink-2">
+                        {node.config.note?.trim() || t("Nhấp đúp ghi chú · Ctrl+V dán ảnh / bảng · Tab thêm nhánh con")}
+                      </p>
+                    )}
+
                     <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-line/60 pt-1">
                       {onSpawnIdeaChild && (
                         <button
@@ -1624,7 +1811,20 @@ export function WorkflowCanvas({
                           <span>{t("Nhánh (Tab)")}</span>
                         </button>
                       )}
-                      {onSendIdeaToDirectChat && (
+                      {onSendMindMapToMuse ? (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onSendMindMapToMuse("branch", node.id);
+                          }}
+                          className="inline-flex h-5 items-center gap-1 rounded bg-sky-500/18 px-1.5 text-[10px] font-semibold text-sky-800 hover:bg-sky-500/28 dark:text-sky-200"
+                          title={t("Gói ý tưởng và tất cả ảnh trong nhánh này gửi thẳng vào Muse cho nhân viên/nhóm làm việc")}
+                        >
+                          <Send className="size-2.5" />
+                          <span>{t("Nhập Muse")}</span>
+                        </button>
+                      ) : onSendIdeaToDirectChat ? (
                         <button
                           type="button"
                           onClick={(ev) => {
@@ -1637,7 +1837,7 @@ export function WorkflowCanvas({
                           <Send className="size-2.5" />
                           <span>{t("Hỏi AI")}</span>
                         </button>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 );
@@ -1969,6 +2169,37 @@ export function WorkflowCanvas({
                       setCtxMenu(null);
                     }}
                   />
+                  {onPickImagePackAt && (
+                    <>
+                      <div className="my-0.5 border-t border-line/60" />
+                      <MenuBtn
+                        icon={<ImageIcon className="size-3.5 text-emerald-600" />}
+                        label={t("Chọn nhiều ảnh / Bộ ảnh Pinterest…")}
+                        onClick={() => {
+                          setCtxMenu(null);
+                          onPickImagePackAt("files", null, canvasPos);
+                        }}
+                      />
+                      <MenuBtn
+                        icon={<FolderOpen className="size-3.5 text-emerald-600" />}
+                        label={t("Nhập cả thư mục ảnh tham khảo…")}
+                        onClick={() => {
+                          setCtxMenu(null);
+                          onPickImagePackAt("folder", null, canvasPos);
+                        }}
+                      />
+                    </>
+                  )}
+                  {onOpenImportMindMap && (
+                    <MenuBtn
+                      icon={<FileUp className="size-3.5 text-sky-600" />}
+                      label={t("Nhập sơ đồ (.xmind / .mm / .opml / .md)")}
+                      onClick={() => {
+                        setCtxMenu(null);
+                        onOpenImportMindMap();
+                      }}
+                    />
+                  )}
                 </MenuSection>
 
                 {onOpenLibrary && (
@@ -2295,6 +2526,36 @@ export function WorkflowCanvas({
 
                 {node.kind === "idea" && (
                   <>
+                    {onSendMindMapToMuse && (
+                      <MenuBtn
+                        icon={<Send className="size-3.5 text-sky-600" />}
+                        label={t("Nhập dữ liệu nhánh (Chữ & Ảnh) vào Muse")}
+                        onClick={() => {
+                          onSendMindMapToMuse("branch", node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    {onPickImagePackAt && (
+                      <>
+                        <MenuBtn
+                          icon={<ImageIcon className="size-3.5 text-emerald-600" />}
+                          label={t("Thêm ảnh / ảnh chụp vào thẻ này…")}
+                          onClick={() => {
+                            onPickImagePackAt("files", node.id);
+                            setCtxMenu(null);
+                          }}
+                        />
+                        <MenuBtn
+                          icon={<FolderOpen className="size-3.5 text-emerald-600" />}
+                          label={t("Thêm cả thư mục ảnh Pinterest vào thẻ này…")}
+                          onClick={() => {
+                            onPickImagePackAt("folder", node.id);
+                            setCtxMenu(null);
+                          }}
+                        />
+                      </>
+                    )}
                     {onSpawnIdeaChild && (
                       <MenuBtn
                         icon={<Plus className="size-3.5 text-amber-600" />}

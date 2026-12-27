@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.14 — 2026-12-27
+
+- Turn the built-in Mind Map into a free visual canvas + multimodal Muse bridge: Ctrl+V paste or drag-and-drop screenshots, Google Sheets tables (with inline images), Pinterest image packs/folders, and public inspiration URLs straight onto visual Idea cards with thumbnail collages; import & export complete mind maps (.xmind with embedded images, FreeMind .mm, OPML, Markdown, JSON); and wire real multi-image attachments (referenceIds) through Employee Tasks, Group Sessions, and the 1-click Send-to-Muse dialog so Muse AI employees receive both your mind-map thoughts and all reference images together.
+
 ## 1.0.13 — 2026-12-27
 
 - Overhaul Mind-Map right-click menus with viewport clamping, scroll wheel support, and compact 2-level submenus (eliminating clipping and duplicate items); fix right-click Muse login & auto-bind with a global lease-safe retry queue that persists across navigation and filters unhealthy proxies; show 100% of Muse pool accounts (removing the 4-item limit and adding 1-click login-and-bind for pending accounts); add account binding controls across Mind-Map Inspector, Master Library, and Accounts cards, plus two-way sync between Mind-Map browser mounting and the Multi-Platform External Account Pool.

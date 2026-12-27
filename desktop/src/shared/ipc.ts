@@ -246,8 +246,8 @@ export const COMMANDS = {
   "employee.undoSwap": z.object({ swapId: id }),
   "task.list": z.object({ employee: z.string().max(200).optional(), states: z.array(taskState).max(6).optional(), before: taskCode.optional(), code: z.string().max(20).optional(), limit: z.number().int().min(1).max(200).optional() }),
   "task.detail": z.object({ code: taskCode }),
-  "task.assign": z.object({ autonomous: z.boolean().optional(), employee: z.string().min(1).max(200), prompt: taskText, title: z.string().max(400).optional(), clientRequestId: z.string().min(8).max(100) }),
-  "task.reply": z.object({ code: taskCode, message: taskText }),
+  "task.assign": z.object({ autonomous: z.boolean().optional(), employee: z.string().min(1).max(200), prompt: taskText, title: z.string().max(400).optional(), referenceIds: z.array(id).max(10).optional(), clientRequestId: z.string().min(8).max(100) }),
+  "task.reply": z.object({ code: taskCode, message: taskText, referenceIds: z.array(id).max(10).optional() }),
   "task.rerun": z.object({ code: taskCode }),
   "task.cancel": z.object({ code: taskCode }),
   "task.remove": z.object({ code: taskCode }),
@@ -259,7 +259,7 @@ export const COMMANDS = {
   "group.syncSessionMemory": z.object({ sessionId: id, groupId: id.optional() }),
   "group.sessionList": z.object({ groupId: id.optional() }),
   "group.sessionDetail": z.object({ id }),
-  "group.sessionCreate": z.object({ title: z.string().max(240).optional(), scope: z.enum(["group", "cross"]), mode: z.enum(["study", "task", "chat"]), crossMode: z.enum(["leaders", "all"]).optional(), groupIds: z.array(id).min(1).max(30), primaryGroupId: id.nullable().optional(), goal: z.string().max(16_000), maxRounds: z.number().int().min(1).max(24).optional(), startNow: z.boolean().optional(), initialAction: z.enum(["leader", "all"]).optional() }),
+  "group.sessionCreate": z.object({ title: z.string().max(240).optional(), scope: z.enum(["group", "cross"]), mode: z.enum(["study", "task", "chat"]), crossMode: z.enum(["leaders", "all"]).optional(), groupIds: z.array(id).min(1).max(30), primaryGroupId: id.nullable().optional(), goal: z.string().max(16_000), maxRounds: z.number().int().min(1).max(24).optional(), startNow: z.boolean().optional(), initialAction: z.enum(["leader", "all"]).optional(), referenceIds: z.array(id).max(10).optional() }),
   "group.sessionStart": z.object({ id, maxRounds: z.number().int().min(1).max(24).optional(), targetEmployeeId: id.nullable().optional() }),
   "group.sessionPause": z.object({ id, cancelActive: z.boolean().optional() }),
   "group.sessionPost": z.object({
@@ -269,6 +269,7 @@ export const COMMANDS = {
     targetEmployeeId: id.nullable().optional(),
     relayRounds: z.number().int().min(2).max(8).optional(),
     autonomous: z.boolean().optional(),
+    referenceIds: z.array(id).max(10).optional(),
   }),
   "group.approvePending": z.object({ groupId: id, replyText: z.string().max(1_000).optional() }),
   "group.sessionRemove": z.object({ id }),
@@ -461,6 +462,20 @@ export const COMMANDS = {
     limit: z.number().int().min(1).max(24).optional(),
   }),
   "workflow.pickBrowserExe": z.object({}),
+  // Build 6.9 (v1.0.14) — Visual Mind-Map Media Ingest, External Mind-Map Import/Export & Multimodal Muse Bridge
+  "workflow.ingestUrlImage": z.object({ url: z.string().min(8).max(1_000) }),
+  "workflow.pickImagePack": z.object({ mode: z.enum(["files", "folder"]).optional() }),
+  "workflow.importMindMap": z.object({
+    graphId: id.optional(),
+    mode: z.enum(["file", "text"]).optional(),
+    text: z.string().max(500_000).optional(),
+    startX: z.number().optional(),
+    startY: z.number().optional(),
+  }),
+  "workflow.exportMindMap": z.object({
+    graphId: id.optional(),
+    format: z.enum(["md", "opml", "json"]).optional(),
+  }),
   // Build 6.8 (v1.0.12) — Multi-platform External Account Pool & Jobs (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web)
   "extAccount.list": z.object({ platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "social"]).optional() }),
   "extAccount.create": z.object({

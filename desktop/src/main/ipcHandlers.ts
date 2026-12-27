@@ -36,8 +36,9 @@ export interface ShellOps {
   quit(force: boolean): { needsConfirm: boolean; running: number };
   quitInfo(): { running: number };
   openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee"): Promise<string | null>;
+  pickFilesDialog?(kind: "mindmap" | "images"): Promise<string[]>;
   pickExecutable?(): Promise<string | null>;
-  saveFileDialog(defaultName: string, ext: "csv" | "zip"): Promise<string | null>;
+  saveFileDialog(defaultName: string, ext: "csv" | "zip" | "md" | "opml" | "json"): Promise<string | null>;
   pickDirectory(): Promise<string | null>;
   openPath(p: string): Promise<string>;
   showItemInFolder(p: string): void;
@@ -99,11 +100,13 @@ export class IpcDispatcher {
       browsers?: BrowserBridge | null;
       /** Build 6.8 — Multi-platform external account pool (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web). */
       externalAccounts?: ExternalAccountService | null;
+      /** Optional fetch implementation for safe public URL image previews on Mind-Map cards. */
+      fetchImpl?: typeof fetch;
     },
   ) {
     this.staffIpc = opts.staff ? new StaffIpc(opts.staff, sh) : null;
     this.portalIpc = new PortalIpc(opts.portal);
-    this.workflowIpc = new WorkflowIpc(opts.workflow, opts.workflowEngine, sh, opts.browsers);
+    this.workflowIpc = new WorkflowIpc(opts.workflow, opts.workflowEngine, sh, opts.browsers, svc, opts.fetchImpl);
   }
   private readonly staffIpc: StaffIpc | null;
   private readonly portalIpc: PortalIpc;

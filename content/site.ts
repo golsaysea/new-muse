@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.14",
+    date: "2026-12-27",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Turn the built-in Mind Map into a free visual canvas + multimodal Muse bridge: Ctrl+V paste or drag-and-drop screenshots, Google Sheets tables (with inline images), Pinterest image packs/folders, and public inspiration URLs straight onto visual Idea cards with thumbnail collages; import & export complete mind maps (.xmind with embedded images, FreeMind .mm, OPML, Markdown, JSON); and wire real multi-image attachments (referenceIds) through Employee Tasks, Group Sessions, and the 1-click Send-to-Muse dialog so Muse AI employees receive both your mind-map thoughts and all reference images together.",
+        vi: "Nâng cấp Sơ đồ tư duy thành bảng trắng hình ảnh & cầu nối đa phương thức tới Muse: dán Ctrl+V hoặc kéo thả ảnh chụp màn hình, bảng Google Sheets (kèm ảnh), bộ ảnh/thư mục Pinterest và liên kết web công khai thành thẻ ý tưởng có ảnh thu nhỏ; nhập/xuất trọn bộ sơ đồ từ XMind (.xmind kèm ảnh bên trong), FreeMind (.mm), OPML, Markdown, JSON; đồng thời thông tuyến đính kèm nhiều ảnh thật vào Nhân viên & Nhóm Muse để gửi cả ý tưởng lẫn toàn bộ ảnh tham khảo chỉ bằng 1 chạm.",
+        zh: "将内置思维导图升级为「免费图文白板导图 + 外部导图导入导出 + 图文直传 Muse 员工」：支持画布直接 Ctrl+V 粘贴或拖拽网页截图、Google 表格（自动解析表格文字与内嵌图片）、Pinterest 参考图包/文件夹及公开灵感链接，自动生成带缩略图拼图的视觉灵感卡；支持一键整张导入/导出主流免费导图（XMind .xmind 连同内置图片一并导入、FreeMind .mm、幕布/GitMind .opml、Markdown 与 JSON）；全面打通 Muse AI 员工单聊与群组的多图附件传输链路（referenceIds），实现一键打包整条分支或整张导图的文字与所有参考图直发 Muse 干活。",
+        ja: "内蔵マインドマップを画像対応ビジュアルボードへ強化し、スクリーンショット・Googleスプレッドシート・Pinterest画像パックの貼り付け/ドロップ、XMind/FreeMind/OPML/Markdownの入出力、およびMuseスタッフ/グループへの画像付き一括送信に対応しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.13",
     date: "2026-12-27",
     bytes: null,

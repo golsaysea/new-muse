@@ -14,7 +14,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 [Tiếng Việt](docs/README-vi.md)
 
 ![license MIT](https://img.shields.io/badge/license-MIT-1B6B4B?style=flat-square)
-![version 1.0.13 · Holiday Edition](https://img.shields.io/badge/version-1.0.13%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![version 1.0.14 · Holiday Edition](https://img.shields.io/badge/version-1.0.14%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![macOS arm64 + x64](https://img.shields.io/badge/macOS-arm64%20%2B%20x64-1B6B4B?style=flat-square)
 ![Linux x64 experimental](https://img.shields.io/badge/Linux%20x64-experimental-5F5A52?style=flat-square)
@@ -23,7 +23,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 
 > New-muse is an independent open-source derivative of [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), not affiliated with Meta or Muse. It runs locally on your own computer with zero telemetry and automatic GitHub Releases update checks verified by SHA-256. Following Muse's terms is your responsibility.
 
-**1.0.13 (Holiday Edition):** Scrollable 2-level Mind-Map context menus, global lease-safe Muse login & auto-bind queue, 100% full Muse & Multi-Platform Account Pool interoperability across Mind Map, Inspector, Master Library, and Accounts cards. Build from source in `desktop/`, or download installers under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.14 (Holiday Edition):** Visual Mind-Map Canvas & Multimodal Muse Bridge — paste/drop screenshots, Google Sheets tables, and Pinterest image packs onto visual cards, import/export `.xmind`/`.mm`/`.opml`/`.md`/`.json`, and send complete mind-map ideas + real reference images directly to Muse AI employees & groups in one click. Build from source in `desktop/`, or download installers under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## One task, start to finish
 

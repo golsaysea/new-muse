@@ -1224,6 +1224,15 @@ async function boot(): Promise<void> {
       const r = await dialog.showOpenDialog(mainWindow!, { properties: ["openFile"], filters });
       return r.canceled ? null : r.filePaths[0] ?? null;
     },
+    pickFilesDialog: async (kind) => {
+      const filters =
+        kind === "mindmap"
+          ? [{ name: "Mind Map (XMind / FreeMind / OPML / Markdown / JSON)", extensions: ["xmind", "mm", "opml", "md", "markdown", "txt", "json"] }]
+          : [{ name: "Images (PNG / JPG / WebP)", extensions: ["png", "jpg", "jpeg", "webp"] }];
+      const props: ("openFile" | "multiSelections")[] = kind === "images" ? ["openFile", "multiSelections"] : ["openFile"];
+      const r = await dialog.showOpenDialog(mainWindow!, { properties: props, filters });
+      return r.canceled ? [] : r.filePaths;
+    },
     saveFileDialog: async (defaultName, ext) => {
       const safe = defaultName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").trim() || `muse.${ext}`;
       // Test mode: E2E scripts cannot drive the native dialog, so they name the folder up front.
@@ -1365,6 +1374,7 @@ async function boot(): Promise<void> {
     workflowEngine,
     browsers: browserBridge,
     externalAccounts,
+    fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
   });
 
   // Windows without a working COM activator relaunches the exe with the toast's launch argument; the

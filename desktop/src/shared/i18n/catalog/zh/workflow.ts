@@ -991,6 +991,114 @@ const workflow: Catalog = {
   "Đã gắn tài khoản {alias} từ Kho cho {name}": "已将账号池账号「{alias}」挂载给 {name}",
   "Đã tạo {alias} trên sơ đồ và đồng bộ vào Kho tài khoản":
     "已在导图创建「{alias}」并自动同步至多平台账号池",
+
+  // v1.0.14 — 图文自由思维导图（截图/Google表格/Pinterest图包粘贴拖放）、外部免费导图导入导出、图文直传 Muse 员工与群组
+  "Tệp sơ đồ tư duy không có nhánh nào để nhập": "该思维导图文件中没有可导入的节点",
+  "Chỉ hỗ trợ tải ảnh xem trước từ liên kết HTTPS công khai":
+    "仅支持从公开 HTTPS 网址拉取预览图",
+  "Ảnh tải từ mạng lớn hơn 12 MB": "远程图片超过 12 MB 上限",
+  "Dịch vụ lưu tệp chưa sẵn sàng": "本地素材存储服务尚未就绪",
+  "Nhập nội dung sơ đồ tư duy cần nhập": "请输入要导入的思维导图内容",
+  "Tệp sơ đồ tư duy lớn hơn 25 MB": "思维导图文件超过 25 MB 限制",
+  "Không tìm thấy content.json bên trong tệp XMind (hãy lưu bằng XMind 2020+ hoặc xuất sang OPML / Markdown)":
+    "XMind 压缩包中未找到 content.json（请使用 XMind 2020+ 保存，或先导出为 OPML / Markdown）",
+  "Dưới đây là sơ đồ tư duy và các ảnh tham khảo tôi đã tổng hợp. Hãy phân tích kỹ hình ảnh lẫn ý tưởng, rồi đề xuất phương án triển khai hoặc bắt tay thực hiện giúp tôi:":
+    "以下是我整理的思维导图思路与全部参考图片。请仔细结合图片画面和文字想法进行分析，给出落地拆解方案或直接帮我执行：",
+  "Dưới đây là cấu trúc sơ đồ tư duy và ý tưởng tôi đã tổng hợp. Hãy phân tích, bổ sung chi tiết và giúp tôi triển khai thành hành động cụ thể:":
+    "以下是我整理的思维导图结构和思路。请帮我梳理完善细节，并转化为具体可执行的方案或成品：",
+  "Mỗi lượt gửi Muse đính kèm tối đa {max} ảnh": "单条发给 Muse 最多可同时附带 {max} 张图片",
+  "Đã nhập {nodes} nút và {imgs} ảnh vào Muse cho {name}":
+    "已将 {nodes} 个导图节点与 {imgs} 张图片导入 Muse，交给「{name}」处理",
+  "Đã nhập {nodes} nút và {imgs} ảnh vào nhóm {name}":
+    "已将 {nodes} 个导图节点与 {imgs} 张图片导入群组「{name}」开始协作",
+  "Nhập dữ liệu sơ đồ (Chữ & Ảnh) vào Muse": "导入思维导图数据（文字 + 图片）到 Muse",
+  "Gửi {imgs} ảnh & sơ đồ cho Muse ngay": "立即发送 {imgs} 张图片与导图给 Muse",
+  "Gửi sơ đồ cho Muse ngay": "立即发送导图给 Muse",
+  "Phạm vi dữ liệu gửi đi": "发送范围",
+  "Chỉ thẻ này": "仅当前卡片",
+  "Cả nhánh liên kết": "整条关联分支",
+  "Toàn bộ sơ đồ": "整张思维导图",
+  "{n} nút": "{n} 个节点",
+  "{n}/{max} ảnh": "{n}/{max} 张图片",
+  "Gửi tới AI xử lý": "选择接收的 AI",
+  "Loại đích nhận": "接收目标类型",
+  "Chọn nhân viên Muse": "选择 Muse 员工",
+  "Chọn nhóm AI điều phối": "选择 AI 群组",
+  "Nhân viên {name} chưa gắn tài khoản Muse — việc vẫn được xếp hàng và chạy ngay khi bạn gắn tài khoản.":
+    "员工「{name}」暂未绑定 Muse 账号 — 任务会先排队保存，绑定账号后自动执行。",
+  "Ảnh & ảnh chụp màn hình đi kèm ({sel}/{total})": "随导图附带的参考图片 / 截图（{sel}/{total}）",
+  "Bấm ảnh để bật / bỏ chọn": "点击图片可勾选或取消附带",
+  "Yêu cầu gửi kèm cho Muse": "给 Muse 的任务指令",
+  "Nội dung cây sơ đồ sẽ gửi đi": "将一并发送的导图结构预览",
+  "(Sơ đồ đang trống)": "（当前导图为空）",
+  "Đã xuất sơ đồ tư duy ra tệp {path}": "已导出思维导图到：{path}",
+  "Nhập / Xuất sơ đồ tư duy hoàn chỉnh": "导入 / 导出完整思维导图",
+  "Chuyển thành sơ đồ lên bảng": "一键生成节点树到画布",
+  "Cách nhập sơ đồ": "导入方式",
+  "Nhập tệp (.xmind / .mm / .opml / .md / .json)": "导入文件（.xmind / .mm / .opml / .md / .json）",
+  "Dán dàn ý Markdown / OPML": "粘贴 Markdown / OPML 大纲",
+  "Đổ nguyên bản sơ đồ từ các phần mềm miễn phí vào đây": "把其他免费思维导图软件画好的整张图原样倒进来",
+  "Hỗ trợ XMind (.xmind, lấy luôn ảnh đính kèm bên trong), FreeMind / Freeplane (.mm), Mubu / GitMind (.opml), Markdown (.md) và bản sao lưu JSON của New-muse.":
+    "支持 XMind（.xmind，连同内置图片一并导入）、FreeMind / Freeplane（.mm）、幕布 / GitMind（.opml）、Markdown（.md）及 New-muse JSON 备份。",
+  "Chọn tệp sơ đồ trên máy…": "选择本地导图文件…",
+  "Dán dàn ý phân cấp (Markdown # / - hoặc mã XML OPML)": "粘贴多级大纲（Markdown # / - 列表或 OPML XML）",
+  "Mẹo: Ngoài ra bạn có thể bấm Ctrl+V trực tiếp trên bảng để dán ảnh chụp màn hình, bảng Google Sheets hoặc link Pinterest.":
+    "提示：你也可以直接在画布空白处按 Ctrl+V，秒贴网页截图、Google 表格图文或 Pinterest 链接。",
+  "Xuất sơ đồ hiện tại:": "导出当前导图：",
+  "Thêm ảnh chụp màn hình hoặc bộ ảnh Pinterest vào sơ đồ (hỗ trợ Ctrl+V hoặc kéo thả thẳng vào bảng)":
+    "添加截图或 Pinterest 参考图包到导图（也支持直接 Ctrl+V 粘贴或拖拽文件进画布）",
+  "+ Bộ ảnh": "+ 图包",
+  "Nhập sơ đồ từ XMind / FreeMind / OPML / Markdown / JSON hoặc xuất sơ đồ hiện tại":
+    "导入 XMind / FreeMind / OPML / Markdown / JSON 导图，或导出当前导图",
+  "Nhập / Xuất": "导入 / 导出",
+  "Gói toàn bộ ý tưởng và ảnh tham khảo trên sơ đồ gửi thẳng cho nhân viên hoặc nhóm Muse xử lý":
+    "一键打包导图里的文字想法和全部参考图，直接导入发给 Muse 员工或群组干活",
+  "Nhập dữ liệu vào Muse": "导入数据到 Muse",
+  "Thả ảnh (bộ ảnh Pinterest / ảnh chụp) hoặc tệp sơ đồ (.mm / .opml / .md / .json) vào đây":
+    "松手即可放入参考图（截图 / Pinterest 图包）或导入导图文件（.mm / .opml / .md / .json）",
+  "Nhấp đúp ghi chú · Ctrl+V dán ảnh / bảng · Tab thêm nhánh con":
+    "双击写想法 · Ctrl+V 贴截图/谷歌表格 · Tab 长子分支",
+  "Gói ý tưởng và tất cả ảnh trong nhánh này gửi thẳng vào Muse cho nhân viên/nhóm làm việc":
+    "把这条分支的想法和所有附带参考图打包发给 Muse 员工或群组处理",
+  "Nhập Muse": "导入 Muse",
+  "Chọn nhiều ảnh / Bộ ảnh Pinterest…": "选择多张图片 / Pinterest 图包…",
+  "Nhập cả thư mục ảnh tham khảo…": "导入整个参考图文件夹…",
+  "Nhập sơ đồ (.xmind / .mm / .opml / .md)": "导入外部导图（.xmind / .mm / .opml / .md）",
+  "Nhập dữ liệu nhánh (Chữ & Ảnh) vào Muse": "打包本分支图文导入 Muse 干活",
+  "Thêm ảnh / ảnh chụp vào thẻ này…": "添加图片 / 截图到此卡片…",
+  "Thêm cả thư mục ảnh Pinterest vào thẻ này…": "导入整个 Pinterest 图包文件夹到此卡片…",
+  "Ảnh tham khảo / Bộ ảnh Pinterest ({n})": "参考图片 / Pinterest 图包（{n}）",
+  "+ Chọn ảnh": "+ 选图",
+  "+ Thư mục ảnh": "+ 图包文件夹",
+  "Gỡ ảnh này": "移除这张图",
+  "Chọn thẻ này rồi bấm Ctrl+V để dán nhanh ảnh chụp màn hình, ảnh từ Google Sheets hoặc kéo thả bộ ảnh Pinterest vào bảng.":
+    "选中此卡片后按 Ctrl+V 可直接粘贴网页截图或 Google 表格里的图片，也可直接把 Pinterest 图包拖进画布。",
+  "Liên kết nguồn tham khảo (Pinterest / Web / Sheet)": "灵感来源网址（Pinterest / 网页 / Google 表格）",
+  "Nhập dữ liệu (Chữ & Ảnh) vào Muse": "打包文字与图片导入 Muse",
+  "Đính kèm ảnh gửi trực tiếp cho nhân viên Muse (hoặc dán ảnh Ctrl+V vào ô nhập)":
+    "添加参考图直接发给这位 Muse 员工（也可在输入框按 Ctrl+V 贴截图）",
+  "Nhắn tiếp trong luồng {code}… (Ctrl+Enter để gửi · Ctrl+V dán ảnh)":
+    "在 {code} 中继续回复…（Ctrl+Enter 发送 · Ctrl+V 贴图）",
+  "Giao yêu cầu hoặc trò chuyện với {name}… (Ctrl+Enter để gửi · Ctrl+V dán ảnh)":
+    "直接给 {name} 发任务或聊想法…（Ctrl+Enter 发送 · Ctrl+V 贴图）",
+  "Không tìm thấy ảnh hợp lệ (PNG / JPG / WebP) để nhập": "未找到可导入的有效图片（PNG / JPG / WebP）",
+  "Bộ ảnh tham khảo ({n})": "参考图包（{n} 张）",
+  "Đã thêm {n} ảnh vào sơ đồ tư duy": "已添加 {n} 张图片到思维导图",
+  "Không đọc được ảnh dán / kéo thả": "未能读取粘贴或拖入的图片",
+  "Đã dán {n} ảnh lên sơ đồ — có thể bấm Nhập Muse để gửi thẳng cho AI":
+    "已将 {n} 张图片贴入导图 — 点击「导入 Muse」即可图文一起发给 AI 员工",
+  "Đã dán dàn ý thành {n} nút trên sơ đồ": "已将大纲自动展开为 {n} 个导图节点",
+  "Đã dán nội dung & {n} ảnh lên sơ đồ": "已将文字与 {n} 张图片贴入思维导图",
+  "Đã dán bảng dữ liệu ({n} dòng) lên sơ đồ": "已将表格数据（{n} 行）贴入思维导图",
+  "Đã dán thẻ ý tưởng mới lên sơ đồ": "已粘贴生成新的想法卡片",
+  "Hãy bấm Chọn tệp sơ đồ để nhập tệp XMind kèm toàn bộ ảnh bên trong":
+    "请点击「选择本地导图文件」来导入 XMind 压缩包及其中内置图片",
+  "Đã nhập sơ đồ “{title}” ({n} nút)": "已导入思维导图「{title}」（共 {n} 个节点）",
+  "Đã nhập sơ đồ “{title}” ({n} nút · {imgs} ảnh)": "已导入思维导图「{title}」（{n} 个节点 · {imgs} 张图片）",
+  "Nhân viên Muse": "Muse 员工",
+  "Ảnh tham khảo": "参考图片",
+  "# Chủ đề video tuần này\n- Nhánh 1: Móc nối nỗi đau\n  - Lo âu đêm khuya\n  - Áp lực gia đình\n- Nhánh 2: Hình ảnh tham khảo Pinterest":
+    "# 本周短视频选题\n- 分支 1：前 3 秒痛点钩子\n  - 深夜失眠焦虑\n  - 家庭经济压力\n- 分支 2：Pinterest 视觉参考图包",
 };
 
 export default workflow;

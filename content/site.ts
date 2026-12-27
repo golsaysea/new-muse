@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.15",
+    date: "2026-12-27",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Enable privacy-first voice chat in interactive Muse takeover and external AI browser windows with mandatory per-opening confirmation: microphone access is OFF by default, pops an explicit confirmation dialog (defaulting to Deny) on every window session, shows a live active-mic title badge, immediately revokes access and reloads active streams to release OS mic hardware on close/hide/navigation, keeps background automation windows and camera/location/screen/USB strictly blocked, preserves disable_non_proxied_udp on dedicated proxies, and adds macOS NSMicrophoneUsageDescription.",
+        vi: "Bật trò chuyện giọng nói an toàn trong cửa sổ điều khiển Muse và trình duyệt AI ngoài với cơ chế xác nhận bắt buộc mỗi lần mở: micro mặc định luôn tắt, luôn hiện hộp thoại xác nhận (mặc định Từ chối) cho từng phiên cửa sổ, hiện nhãn Micro đang bật trên thanh tiêu đề, tự thu hồi và ngắt micro ngay khi đóng/ẩn/chuyển trang, luôn chặn toàn bộ cửa sổ nền và camera/vị trí/quay màn hình/USB, giữ nguyên chống rò rỉ WebRTC cho proxy riêng và bổ sung NSMicrophoneUsageDescription trên macOS.",
+        zh: "在交互式 Muse 接管窗口及外接 AI 浏览器窗口（ChatGPT 等）中安全开放语音对话并强制每次开启弹窗确认：麦克风权限默认始终关闭，每次打开窗口请求语音都会弹出原生确认框（默认高亮“拒绝”），允许后标题栏实时显示「🎙 麦克风已开启」提示，关闭/隐藏窗口或跳离域名后立即收回权限并主动断开音频流释放系统硬件；后台自动化窗口及摄像头/定位/录屏/USB 等高敏权限一律硬拒绝，独立代理账号严格保留 WebRTC 防泄漏策略，并补齐 macOS 麦克风权限声明。",
+        ja: "Muse操作ウィンドウおよび外部AIブラウザでの音声チャットに対応しました。マイク権限はデフォルトで常にオフとし、ウィンドウを開くたびに確認ダイアログ（デフォルトは拒否）を表示し、ウィンドウを閉じる・隠すと即座に権限を取り消してマイクを解放します。バックグラウンド自動化ウィンドウやカメラ・位置情報・画面共有は引き続き完全にブロックされます。",
+      },
+    ],
+  },
+  {
     version: "1.0.14",
     date: "2026-12-27",
     bytes: null,

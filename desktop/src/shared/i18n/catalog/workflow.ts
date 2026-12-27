@@ -1099,6 +1099,17 @@ const workflow: Catalog = {
   "Ảnh tham khảo": "Reference Image",
   "# Chủ đề video tuần này\n- Nhánh 1: Móc nối nỗi đau\n  - Lo âu đêm khuya\n  - Áp lực gia đình\n- Nhánh 2: Hình ảnh tham khảo Pinterest":
     "# Weekly Video Topic\n- Branch 1: Pain-Point Hook\n  - Late-night anxiety\n  - Family pressure\n- Branch 2: Pinterest Visual References",
+
+  // Build 6.10 (v1.0.15) — Explicit Per-Window Microphone Confirmation & Auto-Revoke
+  "Từ chối (mặc định)": "Deny (Default)",
+  "Chỉ cho phép trong lần mở cửa sổ này": "Allow for This Window Only",
+  "Xác nhận quyền micro": "Confirm Microphone Access",
+  "Cho phép “{label}” dùng micro để trò chuyện giọng nói?": "Allow “{label}” to use your microphone for voice chat?",
+  "Nguồn: {origin}\nQuyền micro mặc định luôn tắt để bảo vệ quyền riêng tư. Nếu bạn đồng ý, quyền sẽ tự động thu hồi và ngắt micro ngay khi đóng hoặc ẩn cửa sổ này.":
+    "Origin: {origin}\nMicrophone access is OFF by default to protect your privacy. If you allow it, access is automatically revoked and the mic is disconnected as soon as you close or hide this window.",
+  "Micro đang bật": "Mic Active",
+  "Trò chuyện giọng nói: quyền micro mặc định luôn tắt, mỗi lần mở cửa sổ đều hỏi xác nhận và tự ngắt ngay khi đóng hoặc ẩn cửa sổ.":
+    "Voice chat: microphone is OFF by default, asks for confirmation every time you open the window, and disconnects immediately when you close or hide it.",
 };
 
 export default workflow;

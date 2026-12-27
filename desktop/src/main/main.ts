@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { shrinkImage } from "./imageFit";
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, screen, session, type Session, shell, systemPreferences, Tray } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, screen, session, type Session, shell, systemPreferences, Tray, type WebContents } from "electron";
 import { registerAllLocales } from "@content/locales/all";
 import { BRAND } from "../shared/brand";
 import { EVENT_BATCH_MS, HEARTBEAT_MS } from "../shared/constants";
@@ -44,6 +44,8 @@ import { WorkflowService } from "./workflow/service";
 import { WorkflowStore } from "./workflow/store";
 import { ExternalAccountService } from "./externalAccounts";
 import { isOpenableUrl } from "../shared/extraPages";
+import { allowPermissionCheck, decidePermissionRequest, webrtcPolicyForWindow } from "../shared/browserPermissions";
+import { SessionMicGuard } from "./micPrompt";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
 import { MediaStore } from "./media";
@@ -606,7 +608,10 @@ async function boot(): Promise<void> {
     vault,
   );
   const toolWindows = new Map<string, BrowserWindow>();
+  const toolWindowLabels = new Map<string, string>();
   const toolSessionProxies = new Map<Session, string>();
+  const toolPermissionWired = new WeakSet<Session>();
+  const toolMicGuard = new SessionMicGuard();
   const toolProxyRules = (p: { scheme: string; host: string; port: number }): string =>
     p.scheme === "socks5" ? `socks5://${p.host}:${p.port}` : p.scheme === "https" ? `https://${p.host}:${p.port}` : `${p.host}:${p.port}`;
   app.on("login", (event, wc, _details, authInfo, callback) => {
@@ -633,6 +638,47 @@ async function boot(): Promise<void> {
     const safeSlot = safeToolSlot(slotId);
     const part = session.fromPartition(`persist:tool-${safeSlot}`);
     part.setUserAgent(CHROME_UA(process.versions.chrome), acceptLanguageFor(getLocale()));
+    toolWindowLabels.set(safeSlot, title);
+    if (!toolPermissionWired.has(part)) {
+      toolPermissionWired.add(part);
+      const visibleToolWin = (wc: WebContents | null): BrowserWindow | null => {
+        if (!wc || wc.isDestroyed()) return null;
+        const curWin = toolWindows.get(safeSlot);
+        if (!curWin || curWin.isDestroyed() || !curWin.isVisible() || curWin.webContents !== wc) return null;
+        return curWin;
+      };
+      part.setPermissionRequestHandler((wc, perm, cb, details) => {
+        const curWin = visibleToolWin(wc);
+        const mediaDetails = details as { requestingUrl?: string; securityOrigin?: string; mediaTypes?: string[] };
+        const origin = mediaDetails.requestingUrl || mediaDetails.securityOrigin || wc.getURL();
+        const decision = decidePermissionRequest({
+          scope: "tool_browser",
+          permission: perm,
+          requestingOrigin: origin,
+          windowVisible: !!curWin,
+          mediaTypes: mediaDetails.mediaTypes,
+          sessionMicGranted: toolMicGuard.isGranted(wc),
+        });
+        if (decision === "allow") return cb(true);
+        if (decision === "deny" || !curWin) return cb(false);
+        void toolMicGuard.confirm(curWin, toolWindowLabels.get(safeSlot) ?? safeSlot, origin).then(
+          (ok) => cb(ok),
+          () => cb(false),
+        );
+      });
+      part.setPermissionCheckHandler((wc, perm, requestingOrigin, details) => {
+        const curWin = visibleToolWin(wc);
+        const origin = requestingOrigin || details.securityOrigin || details.requestingUrl || wc?.getURL() || "";
+        return allowPermissionCheck({
+          scope: "tool_browser",
+          permission: perm,
+          requestingOrigin: origin,
+          windowVisible: !!curWin,
+          mediaType: details.mediaType,
+        });
+      });
+      part.setDevicePermissionHandler?.(() => false);
+    }
     const boundProxy = opts?.proxyId ? repo.getProxy(opts.proxyId) : null;
     if (boundProxy) {
       toolSessionProxies.set(part, boundProxy.id);
@@ -661,12 +707,32 @@ async function boot(): Promise<void> {
         },
       });
       win.setMenu(null);
-      win.webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+      win.webContents.setWebRTCIPHandlingPolicy(
+        webrtcPolicyForWindow({ hasDedicatedProxy: !!boundProxy, windowVisible: true }),
+      );
       const guardNav = (e: { preventDefault(): void }, nextUrl: string) => {
         if (!isOpenableUrl(nextUrl)) e.preventDefault();
       };
       win.webContents.on("will-navigate", guardNav);
       win.webContents.on("will-redirect", guardNav);
+      const createdWin = win;
+      const wcId = createdWin.webContents.id;
+      let lastToolOrigin = "";
+      createdWin.webContents.on("did-navigate", (_e, nextUrl) => {
+        let nextOrigin = "";
+        try {
+          nextOrigin = new URL(nextUrl).origin;
+        } catch {
+          nextOrigin = "";
+        }
+        if (lastToolOrigin && nextOrigin !== lastToolOrigin && toolMicGuard.isGranted(createdWin.webContents)) {
+          toolMicGuard.revoke(createdWin, { mute: false, lockWebrtc: false, reloadIfActive: false });
+        }
+        lastToolOrigin = nextOrigin;
+      });
+      createdWin.on("hide", () => {
+        toolMicGuard.revoke(createdWin, { mute: true, lockWebrtc: true, reloadIfActive: true });
+      });
       win.webContents.setWindowOpenHandler(({ url: popupUrl }) =>
         isOpenableUrl(popupUrl)
           ? {
@@ -682,11 +748,18 @@ async function boot(): Promise<void> {
           : { action: "deny" },
       );
       win.on("closed", () => {
+        toolMicGuard.forget(wcId);
         if (toolWindows.get(safeSlot) === win) toolWindows.delete(safeSlot);
       });
       toolWindows.set(safeSlot, win);
     }
-    win.setTitle(`${BRAND.name} — ${title}`);
+    win.webContents.setAudioMuted(false);
+    win.webContents.setWebRTCIPHandlingPolicy(
+      webrtcPolicyForWindow({ hasDedicatedProxy: !!boundProxy, windowVisible: true }),
+    );
+    if (!toolMicGuard.isGranted(win.webContents)) {
+      win.setTitle(`${BRAND.name} — ${title}`);
+    }
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();

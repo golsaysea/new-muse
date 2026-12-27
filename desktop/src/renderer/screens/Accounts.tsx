@@ -588,6 +588,9 @@ function TakeoverOverlay({ id, site, loginMode }: { id: string; site: "muse" | "
               <p>
                 {t("Cửa sổ {value} của {alias} đang mở. Tài khoản tạm ngừng nhận việc cho tới khi anh bấm “Đã xong”.", { value: site === "vibes" ? "Vibes" : "Muse", alias: account.alias })}
               </p>
+              <p className="text-xs text-ink-2">
+                {t("Trò chuyện giọng nói: quyền micro mặc định luôn tắt, mỗi lần mở cửa sổ đều hỏi xác nhận và tự ngắt ngay khi đóng hoặc ẩn cửa sổ.")}
+              </p>
               <ExtraPagesHint />
             </>
           )}

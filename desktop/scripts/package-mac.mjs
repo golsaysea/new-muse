@@ -79,6 +79,10 @@ for (const arch of arches) {
     appCategoryType: "public.app-category.productivity",
     appVersion: version,
     appCopyright: "© 2026 New-muse Contributors",
+    extendInfo: {
+      NSMicrophoneUsageDescription:
+        "New-muse only accesses the microphone when you explicitly confirm voice chat inside an active Muse or AI browser window.",
+    },
     icon: icnsPath,
     extraResource: ["resources/icon.png", "resources/tray.png", "LICENSES/muse2api.txt", "LICENSES/VibesAI-api.txt"].map((p) => path.join(root, p)).concat(cliStage),
     ignore: (p) => p !== "" && !keep.some((re) => re.test(p.replaceAll("\\", "/"))) && !/^\/(dist|resources|LICENSES)$/.test(p),

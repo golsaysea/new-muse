@@ -20,6 +20,8 @@ import { isOpenableUrl, urlParts } from "../shared/extraPages";
 import { redact } from "../shared/redact";
 import { accountLoadErrorPage } from "./accountLoadError";
 import { acceptLanguageFor, getLocale, onLocaleChange } from "../shared/i18n";
+import { allowPermissionCheck, decidePermissionRequest, isTrustedMuseVoiceOrigin, webrtcPolicyForWindow } from "../shared/browserPermissions";
+import { SessionMicGuard } from "./micPrompt";
 
 // One persistent session partition per account, with that account's proxy and no DIRECT fallback (R1, R2).
 // rev 6 (rules B32): the same partition holds two pages — Muse and Vibes — each in its own hidden window. Both use the
@@ -130,6 +132,8 @@ export class AccountManager implements AccountUi {
     },
   );
   private workKeys = new Map<MuseAdapter, string>();
+  /** Build 6.10 — per-session opt-in microphone confirmation & immediate revoke on hide/close. */
+  private micGuard = new SessionMicGuard();
   quitting = false;
 
   /** Build 3.2 — popups and tabs the account's Muse window opens while the user works in it (R148–R154). */
@@ -174,13 +178,51 @@ export class AccountManager implements AccountUi {
     });
   }
 
+  /** Returns the account's main Muse window ONLY while visibly open for interactive takeover (never hidden or login). */
+  private visibleVoiceWindow(accountId: string, wc: WebContents | null): BrowserWindow | null {
+    if (!wc || wc.isDestroyed()) return null;
+    const key = slotKey(accountId, "muse");
+    if (this.loginWaiters.has(key)) return null;
+    const w = this.windows.get(key);
+    if (!w || w.isDestroyed() || !w.isVisible() || w.webContents !== wc) return null;
+    return w;
+  }
+
   sessionFor(accountId: string): Session {
     const s = session.fromPartition(`persist:acc-${accountId}`);
     if (!this.sessionOwner.has(s)) {
       this.sessionOwner.set(s, { kind: "account", id: accountId });
       s.setUserAgent(CHROME_UA(process.versions.chrome), acceptLanguageFor(getLocale()));
-      s.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-      s.setPermissionCheckHandler(() => false);
+      s.setPermissionRequestHandler((wc, perm, cb, details) => {
+        const win = this.visibleVoiceWindow(accountId, wc);
+        const mediaDetails = details as { requestingUrl?: string; securityOrigin?: string; mediaTypes?: string[] };
+        const origin = mediaDetails.requestingUrl || mediaDetails.securityOrigin || wc.getURL();
+        const decision = decidePermissionRequest({
+          scope: "muse_account",
+          permission: perm,
+          requestingOrigin: origin,
+          windowVisible: !!win,
+          mediaTypes: mediaDetails.mediaTypes,
+          sessionMicGranted: this.micGuard.isGranted(wc),
+        });
+        if (decision === "allow") return cb(true);
+        if (decision === "deny" || !win) return cb(false);
+        void this.micGuard.confirm(win, this.host.alias(accountId), origin).then(
+          (ok) => cb(ok),
+          () => cb(false),
+        );
+      });
+      s.setPermissionCheckHandler((wc, perm, requestingOrigin, details) => {
+        const win = this.visibleVoiceWindow(accountId, wc);
+        const origin = requestingOrigin || details.securityOrigin || details.requestingUrl || wc?.getURL() || "";
+        return allowPermissionCheck({
+          scope: "muse_account",
+          permission: perm,
+          requestingOrigin: origin,
+          windowVisible: !!win,
+          mediaType: details.mediaType,
+        });
+      });
       s.setDevicePermissionHandler?.(() => false);
       s.setSpellCheckerEnabled?.(false);
       s.on("will-download", (e) => e.preventDefault());
@@ -249,6 +291,7 @@ export class AccountManager implements AccountUi {
     });
     w.setMenu(null);
     w.webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+    w.webContents.setAudioMuted(true);
     this.attachNavGuard(accountId, w.webContents);
     if (site === "vibes") {
       // A Meta login popup (same session, same proxy) is allowed only on Meta's own login origins (rules B32).
@@ -293,10 +336,23 @@ export class AccountManager implements AccountUi {
       if (hang) clearTimeout(hang);
       hang = undefined;
     });
+    const wcId = wc.id;
+    wc.on("did-navigate", (_e, url) => {
+      if (this.micGuard.isGranted(wc) && !isTrustedMuseVoiceOrigin(url)) {
+        this.micGuard.revoke(w!, { mute: false, lockWebrtc: false, reloadIfActive: false });
+      }
+    });
+    w.on("hide", () => {
+      this.micGuard.revoke(w!, { mute: true, lockWebrtc: true, reloadIfActive: true });
+    });
+    w.on("closed", () => {
+      this.micGuard.forget(wcId);
+    });
     w.on("close", (e) => {
       if (this.quitting) return;
       e.preventDefault();
       if (site === "muse") this.extra.closeAll(accountId);
+      this.micGuard.revoke(w!, { mute: true, lockWebrtc: true, reloadIfActive: true });
       w!.hide();
       this.resolveWaiter(key, false);
     });
@@ -555,6 +611,15 @@ export class AccountManager implements AccountUi {
 
   showTakeover(accountId: string, site: Site = "muse"): void {
     const w = this.window(accountId, site);
+    // Always start each takeover session with microphone OFF so user confirms explicitly every time.
+    this.micGuard.revoke(w, { mute: false, lockWebrtc: false, reloadIfActive: false });
+    w.webContents.setAudioMuted(false);
+    w.webContents.setWebRTCIPHandlingPolicy(
+      webrtcPolicyForWindow({
+        hasDedicatedProxy: !!this.host.proxyFor(accountId),
+        windowVisible: true,
+      }),
+    );
     w.setTitle(`Anh đang điều khiển ${SITE_NAME[site]} — ${this.host.alias(accountId)}`);
     w.show();
     w.focus();
@@ -592,7 +657,10 @@ export class AccountManager implements AccountUi {
     this.extra.closeAll(accountId);
     for (const s of ["muse", "vibes"] as Site[]) {
       const w = this.windows.get(slotKey(accountId, s));
-      if (w && !w.isDestroyed()) w.hide();
+      if (w && !w.isDestroyed()) {
+        this.micGuard.revoke(w, { mute: true, lockWebrtc: true, reloadIfActive: true });
+        w.hide();
+      }
     }
   }
 

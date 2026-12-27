@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.15 — 2026-12-27
+
+- Enable privacy-first voice chat in interactive Muse takeover and external AI browser windows with mandatory per-opening confirmation: microphone access is OFF by default, pops an explicit confirmation dialog (defaulting to Deny) on every window session, shows a live active-mic title badge, immediately revokes access and reloads active streams to release OS mic hardware on close/hide/navigation, keeps background automation windows and camera/location/screen/USB strictly blocked, preserves disable_non_proxied_udp on dedicated proxies, and adds macOS NSMicrophoneUsageDescription.
+
 ## 1.0.14 — 2026-12-27
 
 - Turn the built-in Mind Map into a free visual canvas + multimodal Muse bridge: Ctrl+V paste or drag-and-drop screenshots, Google Sheets tables (with inline images), Pinterest image packs/folders, and public inspiration URLs straight onto visual Idea cards with thumbnail collages; import & export complete mind maps (.xmind with embedded images, FreeMind .mm, OPML, Markdown, JSON); and wire real multi-image attachments (referenceIds) through Employee Tasks, Group Sessions, and the 1-click Send-to-Muse dialog so Muse AI employees receive both your mind-map thoughts and all reference images together.

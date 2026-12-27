@@ -1099,6 +1099,17 @@ const workflow: Catalog = {
   "Ảnh tham khảo": "参考图片",
   "# Chủ đề video tuần này\n- Nhánh 1: Móc nối nỗi đau\n  - Lo âu đêm khuya\n  - Áp lực gia đình\n- Nhánh 2: Hình ảnh tham khảo Pinterest":
     "# 本周短视频选题\n- 分支 1：前 3 秒痛点钩子\n  - 深夜失眠焦虑\n  - 家庭经济压力\n- 分支 2：Pinterest 视觉参考图包",
+
+  // Build 6.10 (v1.0.15) — 每次开启弹窗确认麦克风权限与关闭自动收回
+  "Từ chối (mặc định)": "拒绝（默认）",
+  "Chỉ cho phép trong lần mở cửa sổ này": "仅本次窗口允许",
+  "Xác nhận quyền micro": "确认开启麦克风权限",
+  "Cho phép “{label}” dùng micro để trò chuyện giọng nói?": "允许“{label}”本次使用麦克风进行语音对话？",
+  "Nguồn: {origin}\nQuyền micro mặc định luôn tắt để bảo vệ quyền riêng tư. Nếu bạn đồng ý, quyền sẽ tự động thu hồi và ngắt micro ngay khi đóng hoặc ẩn cửa sổ này.":
+    "来源：{origin}\n为保护隐私，麦克风权限默认始终关闭。如点击允许，仅对当前已打开的窗口生效，关闭或隐藏窗口后会立即收回权限并断开麦克风。",
+  "Micro đang bật": "麦克风已开启",
+  "Trò chuyện giọng nói: quyền micro mặc định luôn tắt, mỗi lần mở cửa sổ đều hỏi xác nhận và tự ngắt ngay khi đóng hoặc ẩn cửa sổ.":
+    "语音对话安全提示：麦克风默认始终关闭，每次打开窗口请求语音都会弹窗确认，关闭或隐藏窗口后立即收回权限并断麦。",
 };
 
 export default workflow;

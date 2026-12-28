@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.16 — 2026-12-28
+
+- Add privacy-first voice input and local AI speech playback across all 4 in-app chat surfaces (Studio Composer & Answers, Mind-Map Direct Employee Chat, Group Multi-Employee Chat, and Task Detail Replies): click the Voice button for free OS native dictation (Win+H, supporting mixed Chinese & English) or optional in-app Whisper API transcription using your saved External Account API key — always asking explicit confirmation before enabling the microphone and revoking/releasing it immediately on stop; plus offline 1-click Speak buttons and an opt-in Auto-Speak toggle (off by default) on AI replies.
+
 ## 1.0.15 — 2026-12-27
 
 - Enable privacy-first voice chat in interactive Muse takeover and external AI browser windows with mandatory per-opening confirmation: microphone access is OFF by default, pops an explicit confirmation dialog (defaulting to Deny) on every window session, shows a live active-mic title badge, immediately revokes access and reloads active streams to release OS mic hardware on close/hide/navigation, keeps background automation windows and camera/location/screen/USB strictly blocked, preserves disable_non_proxied_udp on dedicated proxies, and adds macOS NSMicrophoneUsageDescription.

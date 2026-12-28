@@ -1,7 +1,9 @@
 import { publicMuseText } from "@shared/museChoices";
 import { Ban, Copy, ExternalLink, Eye, FileText, FolderOpen, RotateCcw, Send, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { canOpenFile, canPreviewText } from "@shared/chat";
+import { mergeDictatedText } from "@shared/voice";
+import { SpeakReplyButton, VoiceInputButton } from "../components/VoiceControls";
 import { parseTaskCode, SENT_NO_RESULT, TASK_PROMPT_MAX, taskActions, taskEventText, validateTaskInput } from "@shared/employee/tasks";
 import type { TaskDetail, TaskFileView, TaskTurnView } from "@shared/employee/views";
 import { formatBytes, formatElapsed, formatNumber, formatUntil } from "@shared/format";
@@ -292,9 +294,12 @@ function Turn({ turn, rerun }: { turn: TaskTurnView; rerun: boolean }) {
           title={turn.no > 1 ? t("Kết quả · lượt {no}", { no: turn.no }) : t("Kết quả")}
           aside={
             answer ? (
-              <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={() => copyText(answer.text, t("Đã chép câu trả lời"))}>
-                {t("Chép")}
-              </Button>
+              <div className="flex items-center gap-1">
+                <SpeakReplyButton compact id={`task-turn-${turn.no}-${turn.startedAt ?? 0}`} text={answer.text} />
+                <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={() => copyText(answer.text, t("Đã chép câu trả lời"))}>
+                  {t("Chép")}
+                </Button>
+              </div>
             ) : undefined
           }
         >
@@ -368,6 +373,7 @@ function ReplyBox({ code, options }: { code: string; options: string[] }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
   const check = validateTaskInput({ prompt: text });
   const chars = charCount(text.trim());
   const send = async () => {
@@ -392,6 +398,7 @@ function ReplyBox({ code, options }: { code: string; options: string[] }) {
     <Section title={t("Nhắn tiếp")}>
       {!!options.length && <div className="flex flex-wrap gap-2">{options.map((option, i) => <Button key={i} size="sm" variant="secondary" disabled={busy} onClick={() => setText(option)}>{option}</Button>)}</div>}
       <TextArea
+        ref={taRef}
         rows={3}
         value={text}
         invalid={!!error}
@@ -412,9 +419,20 @@ function ReplyBox({ code, options }: { code: string; options: string[] }) {
         <span className={cx("text-xs", error ? "text-danger-ink" : "text-ink-2")} role={error ? "alert" : undefined}>
           {error ?? t("{count}/{max} ký tự · Ctrl+Enter để gửi", { count: formatNumber(chars), max: formatNumber(TASK_PROMPT_MAX) })}
         </span>
-        <Button size="sm" variant="primary" icon={<Send className="size-4" />} loading={busy} disabled={!text.trim()} onClick={() => void send()}>
-          {t("Gửi")}
-        </Button>
+        <div className="flex items-center gap-2">
+          <VoiceInputButton
+            compact
+            targetRef={taRef}
+            disabled={busy}
+            onText={(spoken) => {
+              setText((cur) => mergeDictatedText(cur, spoken));
+              setError(null);
+            }}
+          />
+          <Button size="sm" variant="primary" icon={<Send className="size-4" />} loading={busy} disabled={!text.trim()} onClick={() => void send()}>
+            {t("Gửi")}
+          </Button>
+        </div>
       </div>
     </Section>
   );

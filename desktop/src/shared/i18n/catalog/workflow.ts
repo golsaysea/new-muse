@@ -1110,6 +1110,64 @@ const workflow: Catalog = {
   "Micro đang bật": "Mic Active",
   "Trò chuyện giọng nói: quyền micro mặc định luôn tắt, mỗi lần mở cửa sổ đều hỏi xác nhận và tự ngắt ngay khi đóng hoặc ẩn cửa sổ.":
     "Voice chat: microphone is OFF by default, asks for confirmation every time you open the window, and disconnects immediately when you close or hide it.",
+
+  // Build 6.11 (v1.0.16) — In-App Voice Input (OS Dictation + Whisper API) & AI Speech Playback
+  "Địa chỉ API chuyển giọng nói không hợp lệ": "Invalid speech-to-text API URL",
+  "API chuyển giọng nói chỉ hỗ trợ HTTPS hoặc localhost": "Speech-to-text API must use HTTPS or localhost",
+  "Địa chỉ API không được phép": "This API host is not allowed",
+  "Huỷ (mặc định)": "Cancel (Default)",
+  "Bật đọc chính tả hệ thống ({shortcut})": "Start OS Dictation ({shortcut})",
+  "Xác nhận nhập bằng giọng nói": "Confirm Voice Input",
+  "Mở thanh đọc chính tả của hệ thống ({shortcut}) để nhập chữ vào ô hiện tại?":
+    "Open system Voice Typing ({shortcut}) to dictate into the current input box?",
+  "Micro mặc định luôn tắt. Thanh đọc chính tả do hệ điều hành quản lý trực tiếp (hỗ trợ tiếng Trung & tiếng Anh miễn phí); nói xong đóng thanh micro là hệ thống tự ngắt ngay.":
+    "Microphone is OFF by default. Dictation is managed directly by your OS (free Chinese & English support); closing the OS mic bar disconnects the microphone immediately.",
+  "Định dạng âm thanh không được hỗ trợ": "Unsupported audio format",
+  "Bản ghi âm trống — hãy thử nói lại": "Recording was empty — please try speaking again",
+  "Đoạn ghi âm vượt quá 12 MB — hãy chia ngắn hơn": "Recording exceeds 12 MB — please keep clips shorter",
+  "Chưa có tài khoản API ChatGPT/OpenAI có API Key trong Kho tài khoản — hãy dùng chế độ Đọc chính tả hệ thống (Win+H) miễn phí hoặc thêm API Key.":
+    "No ChatGPT/OpenAI API account with a saved API key found — use free System Dictation (Win+H) or add an API key in Accounts.",
+  "Chuyển giọng nói thất bại (HTTP {status})": "Speech transcription failed (HTTP {status})",
+  "Không kết nối được dịch vụ chuyển giọng nói — hãy kiểm tra mạng hoặc dùng Win+H":
+    "Could not reach the speech transcription service — check your network or use Win+H",
+  "Chức năng giọng nói chưa sẵn sàng": "Voice service is not ready yet",
+  "Chưa có API Key cho Whisper — đã chuyển sang Đọc chính tả hệ thống (Win+H)":
+    "No Whisper API key found — switched to free System Dictation (Win+H)",
+  "Bạn có thể dùng Win+H miễn phí ngay, hoặc thêm tài khoản API ChatGPT/OpenAI trong mục Tài khoản.":
+    "Use free Win+H dictation right away, or add a ChatGPT/OpenAI API account under Accounts.",
+  "Thiết bị không hỗ trợ ghi âm trong ứng dụng": "In-app audio recording is not supported on this device",
+  "Không nhận diện được lời nói — hãy thử lại": "No speech recognized — please try again",
+  "Chuyển giọng nói thất bại": "Transcription failed",
+  "Đã huỷ bật micro": "Microphone access cancelled",
+  "Micro luôn tắt khi chưa được bạn xác nhận.": "Microphone always stays off until you explicitly confirm.",
+  "Đã bật đọc chính tả hệ thống ({shortcut})": "System dictation started ({shortcut})",
+  "Nói trực tiếp để điền chữ; nói xong bấm dấu X trên thanh micro của hệ thống để ngắt ngay.":
+    "Speak to type into the input; click X on the system mic bar when finished to disconnect immediately.",
+  "Hãy nhấn {shortcut} để bật đọc chính tả trực tiếp vào ô nhập":
+    "Press {shortcut} on your keyboard to dictate directly into this box",
+  "Không bật được đọc chính tả": "Could not start dictation",
+  "Ghi âm chuyển chữ (Whisper API)": "Record & Transcribe (Whisper API)",
+  "Đọc chính tả hệ thống (Win+H · Miễn phí)": "System Dictation (Win+H · Free)",
+  "Dừng ghi âm và chuyển thành chữ": "Stop recording and transcribe",
+  "Bấm để dừng ghi âm, ngắt micro ngay và chuyển thành chữ": "Click to stop recording, disconnect mic immediately, and transcribe",
+  "Luôn hỏi xác nhận trước khi bật micro": "Always asks confirmation before enabling mic",
+  "Đang chuyển chữ…": "Transcribing…",
+  "Giọng nói": "Voice",
+  "Chọn nguồn nhập giọng nói": "Voice input engine",
+  "Hỗ trợ Trung & Anh, không cần API Key, tắt thanh là ngắt micro":
+    "Chinese & English, no API key needed, closing bar disconnects mic",
+  "Dùng API Key đã lưu ({alias})": "Uses saved API key ({alias})",
+  "Cần thêm tài khoản API ChatGPT/OpenAI trong Kho tài khoản":
+    "Add a ChatGPT/OpenAI API account in Accounts first",
+  "Đổi chế độ nhập giọng nói": "Switch voice input mode",
+  "Dừng đọc câu trả lời": "Stop reading reply",
+  "Đọc to câu trả lời bằng giọng nói trên máy": "Read reply aloud using local system voice",
+  "Dừng đọc": "Stop",
+  "Đọc to": "Speak",
+  "Đang bật tự động đọc câu trả lời mới — bấm để tắt": "Auto-speak new replies is ON — click to turn off",
+  "Tự động đọc to khi nhân viên trả lời (mặc định tắt)": "Auto-read new employee replies aloud (off by default)",
+  "Tự đọc: Bật": "Auto-Speak: On",
+  "Tự đọc": "Auto-Speak",
 };
 
 export default workflow;

@@ -39,6 +39,16 @@ export const COMMANDS = {
   "app.trayExplained": z.object({}),
   /** A link inside a Hỏi đáp answer, opened after the user confirmed it (http/https only). */
   "app.openUrl": z.object({ url: z.string().min(1).max(2048) }),
+  // Build 6.11 (v1.0.16) — Privacy-first in-app voice input (OS dictation + optional Whisper API + immediate mic revoke).
+  "voice.status": z.object({}),
+  "voice.startOsDictation": z.object({}),
+  "voice.revokeMic": z.object({}),
+  "voice.transcribeAudio": z.object({
+    audioBase64: z.string().min(1).max(20_000_000),
+    mimeType: z.string().min(1).max(80),
+    accountId: z.string().max(100).nullable().optional(),
+    language: z.enum(["zh", "en", "auto"]).optional(),
+  }),
   "win.minimize": z.object({}),
   "win.maximize": z.object({}),
   "win.close": z.object({}),

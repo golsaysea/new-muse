@@ -14,7 +14,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 [Tiếng Việt](docs/README-vi.md)
 
 ![license MIT](https://img.shields.io/badge/license-MIT-1B6B4B?style=flat-square)
-![version 1.0.15 · Holiday Edition](https://img.shields.io/badge/version-1.0.15%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![version 1.0.16 · Holiday Edition](https://img.shields.io/badge/version-1.0.16%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![macOS arm64 + x64](https://img.shields.io/badge/macOS-arm64%20%2B%20x64-1B6B4B?style=flat-square)
 ![Linux x64 experimental](https://img.shields.io/badge/Linux%20x64-experimental-5F5A52?style=flat-square)
@@ -23,7 +23,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 
 > New-muse is an independent open-source derivative of [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), not affiliated with Meta or Muse. It runs locally on your own computer with zero telemetry and automatic GitHub Releases update checks verified by SHA-256. Following Muse's terms is your responsibility.
 
-**1.0.15 (Holiday Edition):** Privacy-First Voice Chat in Interactive Muse & AI Browser Windows — microphone stays OFF by default, requires explicit confirmation every time a window opens, shows a live mic-active title badge, and auto-revokes & releases OS microphone hardware the instant the window closes or hides (background windows and camera/screen/location/USB remain blocked). Build from source in `desktop/`, or download installers under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.16 (Holiday Edition):** In-App Voice Input & AI Speech Playback Across All Chat Surfaces — dictate into Studio, Mind-Map Direct Chat, Group Chat, and Task Replies via free OS Voice Typing (Win+H) or optional Whisper API recording (with mandatory confirmation before enabling the mic and instant revoke on stop), plus 1-click offline TTS playback on every AI reply. Build from source in `desktop/`, or download installers under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## One task, start to finish
 

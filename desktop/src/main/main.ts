@@ -44,8 +44,9 @@ import { WorkflowService } from "./workflow/service";
 import { WorkflowStore } from "./workflow/store";
 import { ExternalAccountService } from "./externalAccounts";
 import { isOpenableUrl } from "../shared/extraPages";
-import { allowPermissionCheck, decidePermissionRequest, webrtcPolicyForWindow } from "../shared/browserPermissions";
+import { allowPermissionCheck, decidePermissionRequest, isAudioOnlyMicPermission, webrtcPolicyForWindow } from "../shared/browserPermissions";
 import { SessionMicGuard } from "./micPrompt";
+import { VoiceService } from "./voiceService";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
 import { MediaStore } from "./media";
@@ -252,6 +253,33 @@ async function boot(): Promise<void> {
   const core = new Promise<IpcDispatcher>((r) => (resolveCore = r));
   let coreReady = false;
   let mainWindow: BrowserWindow | null = null;
+  const mainMicGuard = new SessionMicGuard();
+  // Lock down defaultSession used by the main desktop UI: only clipboard-write/speaker-selection and
+  // explicitly-confirmed audio-only microphone recording from our own RENDERER_ORIGIN are permitted.
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
+    const isMain = !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && wc === mainWindow.webContents;
+    const mediaDetails = details as { requestingUrl?: string; securityOrigin?: string; mediaTypes?: string[] };
+    const reqUrl = mediaDetails.requestingUrl || mediaDetails.securityOrigin || wc.getURL();
+    if (!isMain || !reqUrl.startsWith(RENDERER_ORIGIN)) return cb(false);
+    if (perm === "clipboard-sanitized-write" || perm === "speaker-selection") return cb(true);
+    if (isAudioOnlyMicPermission({ permission: perm, mediaTypes: mediaDetails.mediaTypes })) {
+      if (mainMicGuard.isGranted(wc)) return cb(true);
+      void mainMicGuard.confirm(mainWindow!, BRAND.name, RENDERER_ORIGIN).then(
+        (ok) => cb(ok),
+        () => cb(false),
+      );
+      return;
+    }
+    cb(false);
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, perm, requestingOrigin, details) => {
+    const isMain = !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && wc === mainWindow.webContents;
+    const reqUrl = requestingOrigin || details.securityOrigin || details.requestingUrl || wc?.getURL() || "";
+    if (!isMain || !reqUrl.startsWith(RENDERER_ORIGIN)) return false;
+    if (perm === "clipboard-sanitized-write" || perm === "speaker-selection") return true;
+    return isAudioOnlyMicPermission({ permission: perm, mediaType: details.mediaType });
+  });
+  session.defaultSession.setDevicePermissionHandler?.(() => false);
   const icon = resourcePath("icon.png");
   handleProtocols(path.join(__dirname, "..", "renderer"), {
     asset: async (id) => (await core, services.assetFile(id)),
@@ -1102,7 +1130,15 @@ async function boot(): Promise<void> {
         void updateDisplay();
       });
     });
+    const mainWcId = w.webContents.id;
+    w.on("hide", () => {
+      mainMicGuard.revoke(w, { mute: false, lockWebrtc: true, reloadIfActive: false });
+    });
+    w.on("closed", () => {
+      mainMicGuard.forget(mainWcId);
+    });
     w.on("close", (e) => {
+      mainMicGuard.revoke(w, { mute: false, lockWebrtc: true, reloadIfActive: false });
       if (!coreReady) return void e.preventDefault(); // still starting: nothing to close yet
       writeWindowState(paths.roaming, w);
       if (quitting) return;
@@ -1434,6 +1470,14 @@ async function boot(): Promise<void> {
     updater.schedule();
     logger.log("info", "app", "after first frame", { via, ms: Date.now() - t0 });
   };
+  const voiceService = new VoiceService({
+    mainWindow: () => mainWindow,
+    externalAccounts,
+    micGuard: mainMicGuard,
+    fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
+    testMode: TEST,
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+  });
   const dispatcher = new IpcDispatcher(coord, services, shellOps, {
     testMode: TEST,
     log: (l, s, m, d) => logger.log(l, s, m, d),
@@ -1447,6 +1491,7 @@ async function boot(): Promise<void> {
     workflowEngine,
     browsers: browserBridge,
     externalAccounts,
+    voice: voiceService,
     fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
   });
 

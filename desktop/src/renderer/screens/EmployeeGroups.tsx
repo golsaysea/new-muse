@@ -44,6 +44,9 @@ import {
   type WorkflowStepState,
 } from "@shared/workflow";
 import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBits";
+import { mergeDictatedText } from "@shared/voice";
+import { markReplySeenForAutoSpeak, speakReplyIfAuto } from "../lib/voice";
+import { AutoSpeakToggle, SpeakReplyButton, VoiceInputButton } from "../components/VoiceControls";
 import { GroupMindMap } from "../components/GroupMindMap";
 import { ImportMindMapDialog, SendMindMapToMuseDialog } from "../components/MindMapMuseBridgeDialogs";
 import { WorkflowCanvas } from "../components/WorkflowCanvas";
@@ -2092,6 +2095,24 @@ function GroupSessionRoom({
   const [mentionIdx, setMentionIdx] = useState(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const seenVoiceSessRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (seenVoiceSessRef.current !== session.id) {
+      seenVoiceSessRef.current = session.id;
+      for (const m of messages) {
+        if (m.senderType !== "user" && m.senderType !== "system" && m.content.trim()) {
+          markReplySeenForAutoSpeak(`grp-msg-${m.id}`);
+        }
+      }
+      return;
+    }
+    for (const m of messages) {
+      if (m.senderType !== "user" && m.senderType !== "system" && m.content.trim()) {
+        speakReplyIfAuto(`grp-msg-${m.id}`, m.content);
+      }
+    }
+  }, [session.id, messages]);
 
   const mountedTools = useMemo(
     () => (graph ? getMountedBrowserTools(graph, { groupIds: session.groupIds }) : []),
@@ -2327,6 +2348,7 @@ function GroupSessionRoom({
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <AutoSpeakToggle compact />
           {primaryGroup && (
             <Button size="sm" icon={<CheckCheck className="size-3.5" />} loading={approving} onClick={() => void approveGroupPendingNow()}>
               {t("Duyệt toàn nhóm")}
@@ -2445,6 +2467,9 @@ function GroupSessionRoom({
                   >
                     {m.taskCode}
                   </button>
+                )}
+                {!isUser && m.content.trim().length > 0 && (
+                  <SpeakReplyButton compact id={`grp-msg-${m.id}`} text={m.content} />
                 )}
                 <span className="ml-auto text-ink-3">{formatAgo(m.createdAt, now)}</span>
               </div>
@@ -2565,6 +2590,12 @@ function GroupSessionRoom({
           </label>
         </div>
         <div className="flex items-end gap-2">
+          <VoiceInputButton
+            compact
+            targetRef={inputRef}
+            disabled={busy || (session.state === "running" && action !== "note")}
+            onText={(spoken) => setText((cur) => mergeDictatedText(cur, spoken))}
+          />
           <TextArea
             ref={inputRef}
             rows={2}

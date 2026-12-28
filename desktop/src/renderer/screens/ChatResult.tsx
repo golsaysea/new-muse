@@ -15,6 +15,7 @@ import { navigate } from "../lib/router";
 import { pushToast, useUi } from "../lib/store";
 import { cx } from "../lib/ui";
 import { t } from "@shared/i18n";
+import { SpeakReplyButton } from "../components/VoiceControls";
 
 // Build 2.0 S02c/S03c — a Hỏi đáp answer: the text Muse wrote (verbatim) and the files it returned (R83–R85).
 
@@ -270,9 +271,12 @@ export function ChatAnswer({ job, files, alias, compact = false }: { job: Job; f
           </>
         )}
         {text && (
-          <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={() => copyText(plainText(text), t("Đã chép câu trả lời"))}>
-            {t("Chép câu trả lời")}
-          </Button>
+          <>
+            <SpeakReplyButton id={`job-${job.id}`} text={text} />
+            <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={() => copyText(plainText(text), t("Đã chép câu trả lời"))}>
+              {t("Chép câu trả lời")}
+            </Button>
+          </>
         )}
       </div>
     </div>

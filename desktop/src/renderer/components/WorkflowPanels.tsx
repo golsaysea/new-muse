@@ -27,6 +27,9 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { classifyMuseAccountsForBind } from "@shared/employee/accounts";
+import { mergeDictatedText } from "@shared/voice";
+import { markReplySeenForAutoSpeak, speakReplyIfAuto } from "../lib/voice";
+import { AutoSpeakToggle, SpeakReplyButton, VoiceInputButton } from "./VoiceControls";
 import type { Group } from "@shared/employee/groups";
 import type { EmployeeView, Task } from "@shared/employee/types";
 import { t } from "@shared/i18n";
@@ -1931,7 +1934,9 @@ export function EmployeeDirectChatPane({
   const [autonomous, setAutonomous] = useState(false);
   const [includeBrowserCtx, setIncludeBrowserCtx] = useState(true);
   const [busy, setBusy] = useState(false);
+  const taRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const seenThreadRef = useRef<string | null>(null);
 
   const mountedTools = useMemo(
     () => (graph && employee ? getMountedBrowserTools(graph, { employeeId: employee.id }) : []),
@@ -1960,6 +1965,21 @@ export function EmployeeDirectChatPane({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [detail?.turns.length]);
+
+  useEffect(() => {
+    if (!detail?.task.code) return;
+    const code = detail.task.code;
+    if (seenThreadRef.current !== code) {
+      seenThreadRef.current = code;
+      for (const turn of detail.turns) {
+        if (turn.answer?.text) markReplySeenForAutoSpeak(`emp-turn-${code}-${turn.no}`);
+      }
+      return;
+    }
+    for (const turn of detail.turns) {
+      if (turn.answer?.text) speakReplyIfAuto(`emp-turn-${code}-${turn.no}`, turn.answer.text);
+    }
+  }, [detail?.task.code, detail?.turns]);
 
   const send = async () => {
     if (!employee || !text.trim() || busy) return;
@@ -2093,6 +2113,7 @@ export function EmployeeDirectChatPane({
           >
             {t("Mới")}
           </Button>
+          <AutoSpeakToggle compact />
           {employee.accountId && onControlAccount && (
             <Button
               size="sm"
@@ -2136,9 +2157,12 @@ export function EmployeeDirectChatPane({
                 </div>
                 {turn.answer ? (
                   <div className="mr-4 rounded-2xl rounded-tl-sm border border-line bg-surface px-3 py-2.5 text-xs text-ink">
-                    <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold text-ink-2">
-                      <EmployeeAvatar avatar={employee.avatar} size={16} />
-                      <span>{employee.name}</span>
+                    <div className="mb-1 flex items-center justify-between gap-1.5 text-[10px] font-semibold text-ink-2">
+                      <span className="inline-flex items-center gap-1.5">
+                        <EmployeeAvatar avatar={employee.avatar} size={16} />
+                        <span>{employee.name}</span>
+                      </span>
+                      <SpeakReplyButton compact id={`emp-turn-${detail.task.code}-${turn.no}`} text={turn.answer.text} />
                     </div>
                     <AnswerBody text={turn.answer.text} clamp={false} />
                     {graph && mountedTools.length > 0 && turn.answer.text.trim().length > 0 && (
@@ -2243,7 +2267,14 @@ export function EmployeeDirectChatPane({
               }
             }}
           />
+          <VoiceInputButton
+            compact
+            targetRef={taRef}
+            disabled={busy || !employee.accountId}
+            onText={(spoken) => setText((cur) => mergeDictatedText(cur, spoken))}
+          />
           <TextArea
+            ref={taRef}
             rows={2}
             value={text}
             placeholder={

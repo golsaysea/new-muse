@@ -24,6 +24,7 @@ import type { Repo } from "./repo";
 import type { Vault } from "./vault";
 import type { BrowserBridge } from "./workflow/browserBridge";
 import { classifyFileKind, runToolNode } from "./workflow/toolRunner";
+import { listWhisperCapableAccounts } from "../shared/voice";
 
 const EXT_SECRET_PREFIX = "ext_acc_secret_";
 
@@ -786,5 +787,20 @@ export class ExternalAccountService {
     this.db.prepare("DELETE FROM external_jobs WHERE id=?").run(jobId);
     this.host.emit("external.job.deleted", { id: jobId });
     return { deleted: true };
+  }
+
+  /** Build 6.11 — returns non-secret summaries of API accounts usable for Whisper transcription. */
+  listVoiceApiAccounts(): ExternalAccount[] {
+    return listWhisperCapableAccounts(this.listAccounts());
+  }
+
+  /** Build 6.11 — reads vault-stored API key in main process ONLY for audio transcription (never sent to renderer). */
+  getVoiceApiConfig(accountId?: string | null): { id: string; alias: string; apiBaseUrl: string; apiKey: string } | null {
+    const candidates = this.listVoiceApiAccounts();
+    const picked = accountId ? candidates.find((a) => a.id === accountId) : candidates[0];
+    if (!picked) return null;
+    const key = this.readSecret(picked.id);
+    if (!key) return null;
+    return { id: picked.id, alias: picked.alias, apiBaseUrl: picked.apiBaseUrl, apiKey: key };
   }
 }

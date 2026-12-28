@@ -25,6 +25,8 @@ import { pushToast, useUi } from "../lib/store";
 import { CONVERSATION_BUSY } from "./ChatResult";
 import { cx, museAccountLine, uid } from "../lib/ui";
 import { t } from "@shared/i18n";
+import { mergeDictatedText } from "@shared/voice";
+import { AutoSpeakToggle, VoiceInputButton } from "../components/VoiceControls";
 
 // S02-composer (screens §4): pill composer, Enter sends, Shift+Enter newline, Ctrl+V pastes an image, drop anywhere in Studio.
 // Build 2.0 S02c — “Hỏi đáp”: prompt sent verbatim (≤ 32.000), up to 10 files (documents, images, MP4), optional conversation.
@@ -421,6 +423,11 @@ export function Composer({ centered = false }: { centered?: boolean }) {
               })();
             }}
           />
+          <VoiceInputButton
+            targetRef={ta}
+            disabled={sending}
+            onText={(spoken) => setDraft({ prompt: mergeDictatedText(getDraft().prompt, spoken) })}
+          />
           <div role="radiogroup" aria-label={t("Loại")} className="inline-flex h-10 items-center rounded-full bg-ink/5 p-1">
             {(
               [
@@ -509,7 +516,8 @@ export function Composer({ centered = false }: { centered?: boolean }) {
               )}
             />
           )}
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2">
+            {chat && <AutoSpeakToggle compact />}
             {len >= counterFrom && (
               <span className={cx("font-mono text-xs", len > max ? "text-danger-ink" : "text-ink-2")} aria-live="polite">
                 {formatNumber(len)}/{formatNumber(max)}

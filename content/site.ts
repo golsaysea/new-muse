@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.16",
+    date: "2026-12-28",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add privacy-first voice input and local AI speech playback across all 4 in-app chat surfaces (Studio Composer & Answers, Mind-Map Direct Employee Chat, Group Multi-Employee Chat, and Task Detail Replies): click the Voice button for free OS native dictation (Win+H, supporting mixed Chinese & English) or optional in-app Whisper API transcription using your saved External Account API key — always asking explicit confirmation before enabling the microphone and revoking/releasing it immediately on stop; plus offline 1-click Speak buttons and an opt-in Auto-Speak toggle (off by default) on AI replies.",
+        vi: "Bổ sung nhập giọng nói an toàn và đọc to câu trả lời AI trên toàn bộ 4 khung trò chuyện trong ứng dụng (Xưởng sáng tạo, Chat riêng trên Sơ đồ tư duy, Chat nhóm nhiều nhân viên và Nhắn tiếp trong chi tiết việc): bấm nút Giọng nói để bật đọc chính tả hệ thống miễn phí (Win+H, hỗ trợ Trung-Anh) hoặc ghi âm chuyển chữ qua Whisper API bằng API Key đã lưu — luôn hỏi xác nhận trước khi bật micro và thu hồi ngắt ngay khi dừng; kèm nút Đọc to ngoại tuyến trên từng câu trả lời và công tắc Tự đọc (mặc định tắt).",
+        zh: "在软件内全部 4 处对话界面（工作台问答、思维导图单人对话、群组多人聊天、员工任务继续回复）全面上线语音输入与 AI 回复朗读：点击「语音」按钮可一键确认唤起免费 Windows 原生中英混说听写（Win+H），或切换软件内录音走已配置账号池的 Whisper 兼容接口转文字（每次开麦先弹窗确认、停录立即释放硬件并收回权限）；同时在每条 AI 回复新增本机离线「朗读 / 停止」按钮及默认关闭的「自动朗读」开关。",
+        ja: "アプリ内すべてのチャット画面（スタジオ、マインドマップ個別チャット、グループチャット、タスク返信）に音声入力とAI返信の音声読み上げを追加しました。無料のOS標準音声入力（Win+H）および保存済みAPIキーによるWhisper録音文字起こしに対応し、マイク起動時は毎回確認・停止時に即座に解放されます。",
+      },
+    ],
+  },
+  {
     version: "1.0.15",
     date: "2026-12-27",
     bytes: null,

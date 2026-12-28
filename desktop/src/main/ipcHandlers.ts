@@ -26,6 +26,7 @@ import type { WorkflowEngine } from "./workflow/engine";
 import type { WorkflowService } from "./workflow/service";
 import type { ExternalAccountService } from "./externalAccounts";
 import type { ExternalAccountState, ExternalAspectRatio, ExternalJobKind, ExternalPlatform, ExternalTransport } from "../shared/externalAccounts";
+import type { VoiceService } from "./voiceService";
 
 // Command dispatcher: schema-validated input → coordinator/services (AC-SEC-02). Unknown commands are rejected.
 
@@ -100,6 +101,8 @@ export class IpcDispatcher {
       browsers?: BrowserBridge | null;
       /** Build 6.8 — Multi-platform external account pool (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web). */
       externalAccounts?: ExternalAccountService | null;
+      /** Build 6.11 — Privacy-first in-app voice input & Whisper transcription. */
+      voice?: VoiceService | null;
       /** Optional fetch implementation for safe public URL image previews on Mind-Map cards. */
       fetchImpl?: typeof fetch;
     },
@@ -720,6 +723,25 @@ export class IpcDispatcher {
         this.sh.showItemInFolder(p);
         return null;
       }
+
+      // ---------- Build 6.11 — In-app voice input & Whisper transcription
+      case "voice.status":
+        return this.opts.voice
+          ? this.opts.voice.status()
+          : { platform: process.platform, osDictationSupported: false, osDictationShortcut: "Win + H", whisperAccounts: [] };
+      case "voice.startOsDictation":
+        if (!this.opts.voice) throw new CommandError("Chức năng giọng nói chưa sẵn sàng", "unavailable");
+        return this.opts.voice.startOsDictation();
+      case "voice.revokeMic":
+        return this.opts.voice ? this.opts.voice.revokeMainWindowMic() : { revoked: false };
+      case "voice.transcribeAudio":
+        if (!this.opts.voice) throw new CommandError("Chức năng giọng nói chưa sẵn sàng", "unavailable");
+        return this.opts.voice.transcribeAudio({
+          audioBase64: String(a.audioBase64 ?? ""),
+          mimeType: String(a.mimeType ?? ""),
+          accountId: (a.accountId as string | null | undefined) ?? null,
+          language: a.language as "zh" | "en" | "auto" | undefined,
+        });
 
       // ---------- test-only
       case "__test.freeze": {

@@ -1110,6 +1110,64 @@ const workflow: Catalog = {
   "Micro đang bật": "麦克风已开启",
   "Trò chuyện giọng nói: quyền micro mặc định luôn tắt, mỗi lần mở cửa sổ đều hỏi xác nhận và tự ngắt ngay khi đóng hoặc ẩn cửa sổ.":
     "语音对话安全提示：麦克风默认始终关闭，每次打开窗口请求语音都会弹窗确认，关闭或隐藏窗口后立即收回权限并断麦。",
+
+  // Build 6.11 (v1.0.16) — 软件内全套语音输入（系统听写 + Whisper 录音）与 AI 回复朗读
+  "Địa chỉ API chuyển giọng nói không hợp lệ": "语音转文字 API 地址无效",
+  "API chuyển giọng nói chỉ hỗ trợ HTTPS hoặc localhost": "语音转文字 API 仅支持 HTTPS 或本机 localhost",
+  "Địa chỉ API không được phép": "不允许访问该 API 地址",
+  "Huỷ (mặc định)": "取消（默认）",
+  "Bật đọc chính tả hệ thống ({shortcut})": "开启系统语音听写（{shortcut}）",
+  "Xác nhận nhập bằng giọng nói": "确认开启语音输入",
+  "Mở thanh đọc chính tả của hệ thống ({shortcut}) để nhập chữ vào ô hiện tại?":
+    "确认唤起系统原生语音听写（{shortcut}），直接往当前输入框说文字？",
+  "Micro mặc định luôn tắt. Thanh đọc chính tả do hệ điều hành quản lý trực tiếp (hỗ trợ tiếng Trung & tiếng Anh miễn phí); nói xong đóng thanh micro là hệ thống tự ngắt ngay.":
+    "麦克风默认始终关闭。语音听写由操作系统直接接管（免费支持中英混说）；说完关掉系统听写浮条即立刻断麦，软件不会在后台录音。",
+  "Định dạng âm thanh không được hỗ trợ": "不支持的音频格式",
+  "Bản ghi âm trống — hãy thử nói lại": "未录到有效语音，请重试",
+  "Đoạn ghi âm vượt quá 12 MB — hãy chia ngắn hơn": "单段录音超过 12 MB，请分段说短一点",
+  "Chưa có tài khoản API ChatGPT/OpenAI có API Key trong Kho tài khoản — hãy dùng chế độ Đọc chính tả hệ thống (Win+H) miễn phí hoặc thêm API Key.":
+    "账号池中暂无带 API Key 的 ChatGPT/OpenAI 账号 — 请直接使用免费的系统听写（Win+H），或先添加 API 账号。",
+  "Chuyển giọng nói thất bại (HTTP {status})": "语音转文字失败（HTTP {status}）",
+  "Không kết nối được dịch vụ chuyển giọng nói — hãy kiểm tra mạng hoặc dùng Win+H":
+    "无法连接语音转文字服务 — 请检查网络或改用免费的 Win+H 系统听写",
+  "Chức năng giọng nói chưa sẵn sàng": "语音服务尚未就绪",
+  "Chưa có API Key cho Whisper — đã chuyển sang Đọc chính tả hệ thống (Win+H)":
+    "暂未检测到 Whisper API Key — 已自动切回免费的系统语音听写（Win+H）",
+  "Bạn có thể dùng Win+H miễn phí ngay, hoặc thêm tài khoản API ChatGPT/OpenAI trong mục Tài khoản.":
+    "可直接免费使用 Win+H 语音输入，或在「账号」中添加 ChatGPT/OpenAI 的 API Key 后启用 Whisper 录音。",
+  "Thiết bị không hỗ trợ ghi âm trong ứng dụng": "当前设备不支持应用内录音",
+  "Không nhận diện được lời nói — hãy thử lại": "未能识别出语音内容，请再说一次",
+  "Chuyển giọng nói thất bại": "语音转文字失败",
+  "Đã huỷ bật micro": "已取消开启麦克风",
+  "Micro luôn tắt khi chưa được bạn xác nhận.": "未经您手动确认，麦克风始终保持关闭。",
+  "Đã bật đọc chính tả hệ thống ({shortcut})": "已开启系统语音听写（{shortcut}）",
+  "Nói trực tiếp để điền chữ; nói xong bấm dấu X trên thanh micro của hệ thống để ngắt ngay.":
+    "现在可以直接说话转文字；说完点系统听写条上的 × 即可立刻断麦。",
+  "Hãy nhấn {shortcut} để bật đọc chính tả trực tiếp vào ô nhập":
+    "请直接按键盘 {shortcut} 开启系统听写输入到当前文本框",
+  "Không bật được đọc chính tả": "未能唤起系统听写",
+  "Ghi âm chuyển chữ (Whisper API)": "软件内录音转文字（Whisper API）",
+  "Đọc chính tả hệ thống (Win+H · Miễn phí)": "系统原生听写（Win+H · 免费推荐）",
+  "Dừng ghi âm và chuyển thành chữ": "停止录音并转为文字",
+  "Bấm để dừng ghi âm, ngắt micro ngay và chuyển thành chữ": "点击停止录音、立即释放麦克风并转为文字",
+  "Luôn hỏi xác nhận trước khi bật micro": "每次开麦都会先弹窗确认",
+  "Đang chuyển chữ…": "正在转文字…",
+  "Giọng nói": "语音",
+  "Chọn nguồn nhập giọng nói": "选择语音输入引擎",
+  "Hỗ trợ Trung & Anh, không cần API Key, tắt thanh là ngắt micro":
+    "支持中英混说、免费无需 Key、关掉系统浮条即彻底断麦",
+  "Dùng API Key đã lưu ({alias})": "使用已保存的 API Key（{alias}）",
+  "Cần thêm tài khoản API ChatGPT/OpenAI trong Kho tài khoản":
+    "需先在「账号池」添加 ChatGPT / OpenAI API 账号",
+  "Đổi chế độ nhập giọng nói": "切换语音输入模式",
+  "Dừng đọc câu trả lời": "停止朗读",
+  "Đọc to câu trả lời bằng giọng nói trên máy": "用本机语音把这条回复念出来（离线免费，不开麦克风）",
+  "Dừng đọc": "停止",
+  "Đọc to": "朗读",
+  "Đang bật tự động đọc câu trả lời mới — bấm để tắt": "已开启自动朗读新回复 — 点击关闭",
+  "Tự động đọc to khi nhân viên trả lời (mặc định tắt)": "收到 AI 员工新回复时自动朗读（默认关闭）",
+  "Tự đọc: Bật": "自动朗读：开",
+  "Tự đọc": "自动朗读",
 };
 
 export default workflow;

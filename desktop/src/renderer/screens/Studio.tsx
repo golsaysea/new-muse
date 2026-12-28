@@ -13,6 +13,7 @@ import { ChainCard } from "./Extend";
 import { ExternalJobsStrip } from "../components/ExternalAccountsPanel";
 import { t } from "@shared/i18n";
 import { HelpButton } from "../components/HelpButton";
+import { markReplySeenForAutoSpeak, speakReplyIfAuto } from "../lib/voice";
 
 // S02 — Studio (variant B): timeline of standalone jobs, newest next to the composer; variant A is the empty state.
 
@@ -72,6 +73,25 @@ export function Studio() {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, []);
+
+  const voiceInitRef = useRef(false);
+  useEffect(() => {
+    if (list.loading) return;
+    if (!voiceInitRef.current) {
+      for (const j of items) {
+        if (j.kind === "chat" && j.state === "completed" && j.resultText) {
+          markReplySeenForAutoSpeak(`job-${j.id}`);
+        }
+      }
+      voiceInitRef.current = true;
+      return;
+    }
+    for (const j of items) {
+      if (j.kind === "chat" && j.state === "completed" && j.resultText) {
+        speakReplyIfAuto(`job-${j.id}`, j.resultText);
+      }
+    }
+  }, [items, list.loading]);
 
   const dropProps = {
     onDragOver: (e: React.DragEvent) => {

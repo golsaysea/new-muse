@@ -6,11 +6,13 @@ import {
   normalizeLoopbackBridgeUrl,
   type FirefoxBridgeConfig,
   type FirefoxBridgeStatus,
+  type FirefoxInteropPermissionPolicy,
   type FirefoxPlatform,
   type FirefoxSubmitSegmentInput,
   type FirefoxTaskSummary,
   type ProCreationParams,
 } from "../shared/firefoxBridge";
+import type { InteropAccountRecord } from "../shared/cookieSync";
 import { CommandError } from "./commandError";
 import type { Repo } from "./repo";
 import type { Vault } from "./vault";
@@ -127,16 +129,23 @@ export class FirefoxBridgeService {
       const data = await this.requestJson("GET", "/api/v1/status", undefined, 3_500);
       const result = (data.result && typeof data.result === "object" ? data.result : data) as Record<string, unknown>;
       const version = typeof result.version === "string" ? result.version : typeof data.version === "string" ? data.version : null;
+      const variant = typeof result.variant === "string" ? result.variant : null;
+      const defaultLanguage = typeof result.defaultLanguage === "string" ? result.defaultLanguage : null;
+      const interopReady = Boolean(result.interopReady);
       const running = Number(result.running ?? result.active ?? result.runningCount ?? 0) || 0;
       const queued = Number(result.queued ?? result.pending ?? result.queuedCount ?? 0) || 0;
+      const tag = variant ? `${version ?? ""}-${variant}` : (version ?? "");
       return {
         enabled: cfg.enabled,
         connected: true,
         url: cfg.url,
         hasToken: cfg.hasToken,
         version,
+        variant,
+        defaultLanguage,
+        interopReady,
         activeTasks: running + queued,
-        summary: version ? `Firefox Multi-Account v${version}` : "Firefox Bridge OK",
+        summary: tag ? `Firefox Multi-Account v${tag}` : "Firefox Bridge OK",
         error: null,
       };
     } catch (e) {
@@ -146,6 +155,9 @@ export class FirefoxBridgeService {
         url: cfg.url,
         hasToken: cfg.hasToken,
         version: null,
+        variant: null,
+        defaultLanguage: null,
+        interopReady: false,
         activeTasks: 0,
         summary: "",
         error: e instanceof Error ? e.message : String(e),
@@ -225,5 +237,56 @@ export class FirefoxBridgeService {
 
   async taskAction(input: { action: "pause" | "resume" | "cancel" | "retry"; taskId?: string; platform?: string }): Promise<Record<string, unknown>> {
     return this.requestJson("POST", "/api/v1/tasks/action", input, 15_000);
+  }
+
+  async fetchInteropAccounts(opts?: { includeCookies?: boolean; platform?: string; domains?: string }): Promise<{
+    variant: string;
+    defaultLanguage: string;
+    allowCookieSync: boolean;
+    accounts: InteropAccountRecord[];
+  }> {
+    const qs = new URLSearchParams();
+    if (opts?.includeCookies) qs.set("includeCookies", "1");
+    if (opts?.platform) qs.set("platform", opts.platform);
+    if (opts?.domains) qs.set("domains", opts.domains);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    const res = await this.requestJson("GET", `/api/v1/interop/accounts${suffix}`, undefined, 20_000);
+    const body = (res.result && typeof res.result === "object" ? res.result : res) as Record<string, unknown>;
+    return {
+      variant: typeof body.variant === "string" ? body.variant : "y",
+      defaultLanguage: typeof body.defaultLanguage === "string" ? body.defaultLanguage : "en",
+      allowCookieSync: Boolean(body.allowCookieSync),
+      accounts: Array.isArray(body.accounts) ? (body.accounts as InteropAccountRecord[]) : [],
+    };
+  }
+
+  async pushInteropAccounts(payload: {
+    accounts: InteropAccountRecord[];
+    syncCookies?: boolean;
+    domains?: string;
+  }): Promise<{ created: number; matched: number; skippedProtected: number; cookiesImported: number }> {
+    const res = await this.requestJson("POST", "/api/v1/interop/import-accounts", payload, 30_000);
+    const body = (res.result && typeof res.result === "object" ? res.result : res) as Record<string, unknown>;
+    return {
+      created: Number(body.created || 0),
+      matched: Number(body.matched || 0),
+      skippedProtected: Number(body.skippedProtected || 0),
+      cookiesImported: Number(body.cookiesImported || 0),
+    };
+  }
+
+  async getPermissions(): Promise<{ policy: FirefoxInteropPermissionPolicy; auditCount: number }> {
+    const res = await this.requestJson("GET", "/api/v1/interop/permissions", undefined, 8_000);
+    const body = (res.result && typeof res.result === "object" ? res.result : res) as Record<string, unknown>;
+    return {
+      policy: body.policy as FirefoxInteropPermissionPolicy,
+      auditCount: Number(body.auditCount || 0),
+    };
+  }
+
+  async savePermissions(patch: Partial<FirefoxInteropPermissionPolicy>): Promise<{ policy: FirefoxInteropPermissionPolicy }> {
+    const res = await this.requestJson("POST", "/api/v1/interop/permissions", { op: "save", patch }, 10_000);
+    const body = (res.result && typeof res.result === "object" ? res.result : res) as Record<string, unknown>;
+    return { policy: body.policy as FirefoxInteropPermissionPolicy };
   }
 }

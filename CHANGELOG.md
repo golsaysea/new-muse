@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.19 — 2026-12-28
+
+- Add pure in-memory KeePass (.kdbx 3.1/4.x & XML) offline unlock with exact-HTTPS-domain manual click-to-fill and 2FA TOTP copy; add single-domain Cookie JSON / Netscape burn-after-reading import & export (overwriting and clearing the clipboard immediately) plus PBKDF2+AES-GCM encrypted backups compatible with Firefox; add idle account window auto-hibernation & 1-click RAM reclaim across Muse and external browser windows; bundle an independently maintained companion Firefox Multi-Account Extension -Y (v1.15.0-y, English workflow default) with per-container Cookie login, Permission Manager & account protection locks, and live bidirectional New-muse <-> Firefox account/cookie/permission interop; and launch an upgraded bilingual Promo landing page and dedicated Online Help Center (help.html).
+
 ## 1.0.18 — 2026-12-28
 
 - Merge Pro Creation Mode directly into the Studio Composer & Batch Editor (platform-adaptive model selector, Google Flow first/last frame vs 1–4 multi-reference slots with 1-click frame swap, aspect ratio, duration, resolution, and Colab H3 multi/mv modes); add a local loopback Firefox Multi-Account Manager Bridge (127.0.0.1:19774 with OS-Vault Bearer Token) enabling both Studio/Batches and free Muse AI employees (via 1-click dispatch buttons in direct & group chats) to drive low-RAM multi-container video generation; and add a hardened Native Auto-Approver & Domain Firewall (hard-locked manual confirmation on payments/deletes/publishing, editable domain whitelist/blacklist with consecutive-block alerts, compliant anti-loop smart follow-ups, and a 4-card daily audit log).

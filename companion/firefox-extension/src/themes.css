@@ -1,0 +1,53 @@
+/* 外观主题（设置 → 外观）。不设 data-theme 就是默认浅色主题。
+ * 四套主题（default / studio / deep / eye）同时给控制台（tasks.css）和侧栏（sidebar.css）的全部颜色变量赋值。 */
+
+/* 暗色：参考达芬奇 / Premiere 等剪辑调色软件。全部中性灰（不带色偏，免得影响看画面颜色），
+ * 层次靠亮度区分（底 1a → 面板 23 → 悬停 2c），文字用偏灰的白，强调色用低饱和的钢蓝，只用在选中、开关、进度等小地方，大按钮是灰的。 */
+:root[data-theme=studio]{color-scheme:dark;
+  --bg:#1a1a1a;--card:#232323;--field:#1c1c1c;--soft:#272727;--soft2:#2e2e2e;--line:#2f2f2f;--line2:#3a3a3a;
+  --text:#d4d4d4;--muted:#9e9e9e;--faint:#848484;--accent:#4a8fe7;--on-accent:#ffffff;--accent-soft:#2e2e2e;--accent-soft2:#383838;--accent-line:#5a5a5a;
+  --ok:#5cb87a;--ok-soft:#24302a;--warn:#d6a645;--warn-soft:#2f2a20;--warn-line:#4a3f28;--bad:#f07b7b;--bad-soft:#322424;--bad-line:#4d2e2e;--dl:#a78bfa;--glass:rgba(35,35,35,.92);
+  --panel:#232323;--sub:#9e9e9e;--hover:#2c2c2c;--active:#303030;--selected:#2a2a2a;--ring:#6a6a6a;--accent-fg:#7ab3f5;--accent-soft-fg:#d4d4d4;
+  --danger:#f07b7b;--danger-soft:#322424;--live:#4a8fe7;--idle:#4a4a4a;--check-border:#5a5a5a;--scroll:#3a3a3a;--toast:#111;--toast-error:#7a2e2e;
+  --backdrop:rgba(0,0,0,.6);--shadow:0 12px 32px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35);
+  --hi-bg:rgba(92,184,122,.10);--hi-bg-hover:rgba(92,184,122,.18);--hi-line:rgba(92,184,122,.28);--ok-line:rgba(92,184,122,.36);
+  --google-bg:rgba(74,143,231,.10);--google-line:rgba(74,143,231,.22);--sel-row-bg:#2e2e2e;--sel-row-line:rgba(74,143,231,.28);--recycle-bg:rgba(92,184,122,.10);
+  --accent-tint-4:rgba(74,143,231,.04);--accent-tint-5:rgba(74,143,231,.05);--accent-tint-18:rgba(74,143,231,.18);--accent-dash:rgba(74,143,231,.60);--tile-drop-bg:#2a2f36}
+/* 暗色下的常规大按钮用灰色，保留 .pale 次级与 .danger 危险按钮各自的配色 */
+:root[data-theme=studio] button.primary:not(.pale):not(.danger),:root[data-theme=studio] .primary:not(.pale):not(.danger){background:#3a3a3a;border-color:#474747;color:#ececec}
+:root[data-theme=studio] button.primary:not(.pale):not(.danger):hover:not(:disabled),:root[data-theme=studio] .primary:not(.pale):not(.danger):hover:not(:disabled){background:#454545;border-color:#555;filter:none}
+:root[data-theme=studio] .primary.pale{background:#2e2e2e;color:#d4d4d4}
+:root[data-theme=studio] .primary.pale:hover:not(:disabled){background:#363636}
+:root[data-theme=studio] .primary.danger{background:#5a2b2b;border-color:#6a3333;color:#f0d0d0}
+:root[data-theme=studio] .primary.danger:hover:not(:disabled){background:#6b3333;border-color:#7d3d3d;filter:none}
+:root[data-theme=studio] .tabs button:is(.on,[aria-current="page"]){background:#2e2e2e;color:#ececec;box-shadow:inset 0 -2px 0 var(--accent)}
+:root[data-theme=studio] button.theme-opt.on,:root[data-theme=studio] .theme-opt.on,:root[data-theme=studio] .tabs button:is(.on,[aria-current="page"]) .badge,:root[data-theme=studio] .bam-select-opt.on,:root[data-theme=studio] .pcard.redo .btag,:root[data-theme=studio] .rh-editing,:root[data-theme=studio] .rh-tts-tag,:root[data-theme=studio] .vault-legacy-tip,:root[data-theme=studio] .vt-tree-item.is-active .vt-tree-cnt,:root[data-theme=studio] .vault-folder-pill,:root[data-theme=studio] .nb-idx{color:var(--accent-fg)}
+:root[data-theme=studio] .card{box-shadow:none}
+
+/* 深海：深石板蓝底 + 低饱和青绿点缀。比纯灰多一点颜色，但饱和度低，长时间看不刺眼 */
+:root[data-theme=deep]{color-scheme:dark;
+  --bg:#161c27;--card:#1d2533;--field:#18202c;--soft:#212a39;--soft2:#283243;--line:#2b3546;--line2:#384457;
+  --text:#d3dae6;--muted:#97a4b7;--faint:#8491a4;--accent:#3fb5a5;--on-accent:#0f1720;--accent-soft:#1f3a3c;--accent-soft2:#26494a;--accent-line:#3d7f78;
+  --ok:#5cc08a;--ok-soft:#1d3329;--warn:#e0b65a;--warn-soft:#352d1c;--warn-line:#5a4a28;--bad:#ec7d7d;--bad-soft:#3a2328;--bad-line:#5e3239;--dl:#a78bfa;--glass:rgba(29,37,51,.92);
+  --panel:#1d2533;--sub:#97a4b7;--hover:#252f40;--active:#1f3a3c;--selected:#222c3c;--ring:#3fb5a5;--accent-fg:#5cc6b7;--accent-soft-fg:#8fd8cd;
+  --danger:#ec7d7d;--danger-soft:#3a2328;--live:#3fb5a5;--idle:#4a5568;--check-border:#5b6779;--scroll:#384457;--toast:#0f141c;--toast-error:#7a2e35;
+  --backdrop:rgba(5,10,18,.6);--shadow:0 12px 32px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.3);
+  --hi-bg:rgba(92,192,138,.10);--hi-bg-hover:rgba(92,192,138,.18);--hi-line:rgba(92,192,138,.28);--ok-line:rgba(92,192,138,.36);
+  --google-bg:rgba(63,181,165,.10);--google-line:rgba(63,181,165,.22);--sel-row-bg:#1f3a3c;--sel-row-line:rgba(63,181,165,.28);--recycle-bg:rgba(92,192,138,.10);
+  --accent-tint-4:rgba(63,181,165,.04);--accent-tint-5:rgba(63,181,165,.05);--accent-tint-18:rgba(63,181,165,.18);--accent-dash:rgba(63,181,165,.60);--tile-drop-bg:#233542}
+
+/* 护眼：米黄纸色 + 墨绿，降低亮度和蓝光，长时间看不累 */
+:root[data-theme=eye]{color-scheme:light;
+  --bg:#ebe3cd;--card:#f6f0e0;--field:#faf6ea;--soft:#f0e9d6;--soft2:#e6dcc3;--line:#d8cbaa;--line2:#c6b690;
+  --text:#3b352b;--muted:#5b513f;--faint:#6e634f;--accent:#2e6b4c;--on-accent:#ffffff;--accent-soft:#dde7d3;--accent-soft2:#c5d8bb;--accent-line:#8db39a;
+  --ok:#265c3f;--ok-soft:#dde7d3;--warn:#764d08;--warn-soft:#f1e1bd;--warn-line:#d8bd85;--bad:#a23b2e;--bad-soft:#f0d8cd;--bad-line:#ddb0a3;--dl:#6a3fb5;--glass:rgba(246,240,224,.92);
+  --panel:#f6f0e0;--sub:#5b513f;--hover:#ede5d0;--active:#dde7d3;--selected:#e9e6d2;--ring:#7fae92;--accent-fg:#265c3f;--accent-soft-fg:#265c3f;
+  --danger:#a23b2e;--danger-soft:#f0d8cd;--live:#5c9a78;--idle:#c6b690;--check-border:#a99a78;--scroll:#c6b690;--toast:#3b352b;--toast-error:#8e3a2f;
+  --backdrop:rgba(40,32,20,.35);--shadow:0 12px 32px rgba(60,48,24,.16),0 2px 6px rgba(60,48,24,.06);
+  --hi-bg:rgba(38,92,63,.10);--hi-bg-hover:rgba(38,92,63,.18);--hi-line:rgba(38,92,63,.28);--ok-line:rgba(38,92,63,.36);
+  --google-bg:rgba(46,107,76,.10);--google-line:rgba(46,107,76,.22);--sel-row-bg:#dde7d3;--sel-row-line:rgba(46,107,76,.28);--recycle-bg:rgba(38,92,63,.10);
+  --accent-tint-4:rgba(46,107,76,.04);--accent-tint-5:rgba(46,107,76,.05);--accent-tint-18:rgba(46,107,76,.18);--accent-dash:rgba(46,107,76,.60);--tile-drop-bg:#e0dfd0}
+
+/* 主题下统一：滚动条、选中文字 */
+:root[data-theme] ::selection{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+:root[data-theme]{scrollbar-color:var(--line2,var(--scroll)) transparent}

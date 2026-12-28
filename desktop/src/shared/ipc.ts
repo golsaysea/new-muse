@@ -589,6 +589,64 @@ export const COMMANDS = {
   "approver.resetBlacklist": z.object({}),
   "approver.ackAlert": z.object({}),
   "approver.clearLogs": z.object({}),
+  // Build 6.14 (v1.0.19) — KeePass pure-memory unlock & click-to-fill, Cookie burn-after-reading sync,
+  // New-muse <-> Firefox -y bidirectional account/cookie/permission interop & Idle Window Hibernation.
+  "keepass.status": z.object({}),
+  "keepass.pickFile": z.object({ kind: z.enum(["kdbx", "keyfile"]).optional() }),
+  "keepass.unlock": z.object({
+    filePath: z.string().min(1).max(1_000),
+    password: z.string().max(500),
+    keyFilePath: z.string().max(1_000).nullable().optional(),
+    autoLockMinutes: z.number().int().min(1).max(120).optional(),
+  }),
+  "keepass.lock": z.object({}),
+  "keepass.setAutoLock": z.object({ minutes: z.number().int().min(1).max(120) }),
+  "keepass.list": z.object({ query: z.string().max(200).optional() }),
+  "keepass.matchForAccount": z.object({
+    targetKind: z.enum(["muse", "external"]),
+    accountId: id,
+    fallbackUrl: z.string().max(1_000).optional(),
+  }),
+  "keepass.fillAccount": z.object({
+    targetKind: z.enum(["muse", "external"]),
+    accountId: id,
+    entryId: z.string().min(1).max(200),
+  }),
+  "keepass.copyTotp": z.object({ entryId: z.string().min(1).max(200) }),
+  "cookies.import": z.object({
+    targetKind: z.enum(["muse", "external"]),
+    accountId: id,
+    rawText: z.string().max(2_000_000).optional(),
+    platformOrDomains: z.string().max(400).optional(),
+    fromClipboard: z.boolean().optional(),
+  }),
+  "cookies.export": z.object({
+    targetKind: z.enum(["muse", "external"]),
+    accountId: id,
+    platformOrDomains: z.string().max(400).optional(),
+    copyToClipboard: z.boolean().optional(),
+  }),
+  "cookies.exportBackup": z.object({
+    password: z.string().min(6).max(200),
+    includeCookies: z.boolean().optional(),
+  }),
+  "cookies.importBackup": z.object({
+    password: z.string().min(1).max(200),
+    includeCookies: z.boolean().optional(),
+  }),
+  "firefox.importAccounts": z.object({
+    includeCookies: z.boolean().optional(),
+    platform: z.string().max(60).optional(),
+  }),
+  "firefox.pushAccounts": z.object({
+    includeCookies: z.boolean().optional(),
+    accountIds: z.array(id).max(200).optional(),
+  }),
+  "firefox.getPermissions": z.object({}),
+  "firefox.savePermissions": z.object({ patch: z.record(z.string(), z.unknown()) }),
+  "accounts.windowStats": z.object({}),
+  "accounts.hibernateIdle": z.object({ includeToolWindows: z.boolean().optional() }),
+  "accounts.setIdleMinutes": z.object({ minutes: z.number().int().min(0).max(120) }),
   "__test.freeze": z.object({ ms: z.number().int().min(1).max(30000) }),
   /**
    * Build 4.0 E2E: the next `times` calls of one command answer late and/or with an error, so the screens' slow and

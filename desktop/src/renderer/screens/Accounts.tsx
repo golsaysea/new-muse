@@ -10,6 +10,7 @@ import { namesSummary, proxyUsers, suggestProxy } from "@shared/proxyShare";
 import { Avatar } from "../components/Avatar";
 import { BulkAccountImportDialog, SafeLoginQueuePanel } from "../components/BulkAccountDialog";
 import { ExternalAccountDialog, ExternalAccountsGrid } from "../components/ExternalAccountsPanel";
+import { AccountSecurityBar } from "../components/AccountSecurityBar";
 import { EXTERNAL_PLATFORMS, EXTERNAL_PLATFORM_META, type ExternalAccount, type ExternalPlatform } from "@shared/externalAccounts";
 import { Band } from "../components/EmployeeBits";
 import { ProxyPicker, SYSTEM_PROXY_SENTINEL } from "../components/ProxyPicker";
@@ -130,6 +131,8 @@ export function Accounts() {
         </SectionTitle>
 
         {/* Multi-Platform Account Series Tabs (Muse / ChatGPT / Flow-Google / Arena AI / Hedra / Social-Web) */}
+        <AccountSecurityBar accounts={accounts} externalAccounts={externalAccounts} />
+
         <div className="mt-4 flex flex-wrap items-center gap-1.5 border-b border-line pb-3">
           <button
             type="button"

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'" />
+    <title>New-muse × Firefox Companion -Y · Help Center / 帮助中心</title>
+    <meta name="description" content="Complete step-by-step guide for New-muse desktop workstation and Firefox Multi-Account Manager -Y companion: installation, Cookie login, account sync, free Muse dispatch, KeePass autofill, and Permission Manager." />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-page="help">
+    <canvas id="snow-canvas" aria-hidden="true"></canvas>
+    <div class="garland-ribbon" aria-hidden="true"></div>
+
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="./index.html">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#174636" stroke="#EBB95B" stroke-width="1.3" />
+            <path d="M16 5.5V26.5M6.9 10.75L25.1 21.25M25.1 10.75L6.9 21.25" stroke="#FFFDF9" stroke-width="1.8" stroke-linecap="round" />
+            <circle cx="16" cy="16" r="2.7" fill="#CF3646" stroke="#FFFDF9" stroke-width="1.2" />
+          </svg>
+          <span>New-muse</span>
+          <span class="holiday-pill" data-i18n="help_pill">帮助中心</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary">
+          <a href="./index.html" data-i18n="help_back_home">← 返回推广主页</a>
+          <a href="#install-firefox" data-i18n="help_nav_install">安装与配对</a>
+          <a href="#cookie-login" data-i18n="help_nav_cookie">Cookie 免密</a>
+          <a href="#account-sync" data-i18n="help_nav_sync">账号互导</a>
+          <a href="#permissions" data-i18n="help_nav_perm">权限与安全</a>
+          <a href="#faq" data-i18n="help_nav_faq">排障 FAQ</a>
+        </nav>
+
+        <div class="nav-tools">
+          <button type="button" id="snow-toggle" class="chip-btn" aria-pressed="true">❄ <span data-i18n="snow_on">雪花: 开</span></button>
+          <select id="lang-select" class="lang-select" aria-label="Language">
+            <option value="zh">简体中文</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap help-layout">
+      <aside class="help-toc" aria-label="Guide sections">
+        <h2 data-i18n="toc_title">快速导航</h2>
+        <a href="#install-desktop" data-i18n="toc_1">1. 安装 New-muse 桌面端</a>
+        <a href="#install-firefox" data-i18n="toc_2">2. 安装火狐配套插件 (-Y)</a>
+        <a href="#bridge-connect" data-i18n="toc_3">3. 连通本机桥接 (19774)</a>
+        <a href="#cookie-login" data-i18n="toc_4">4. 单容器 Cookie 免密登录</a>
+        <a href="#account-sync" data-i18n="toc_5">5. 双端账号互导 &amp; 加密包</a>
+        <a href="#free-muse-dispatch" data-i18n="toc_6">6. 免费 Muse 派单火狐出片</a>
+        <a href="#permissions" data-i18n="toc_7">7. KeePass、休眠与权限管理</a>
+        <a href="#faq" data-i18n="toc_8">8. 常见问题排障</a>
+        <div class="toc-dl-box">
+          <a id="help-dl-desktop" class="btn btn-crimson btn-sm-block" href="https://github.com/golsaysea/new-muse/releases/latest/download/New-muse-1.0.19-Setup-win-x64.exe" target="_blank" rel="noopener noreferrer" data-i18n="toc_dl_desk">⬇ 下载 New-muse</a>
+          <a id="help-dl-firefox" class="btn btn-gold btn-sm-block" href="https://github.com/golsaysea/new-muse/releases/latest/download/New-muse-Firefox-Companion-1.15.0-y.zip" target="_blank" rel="noopener noreferrer" data-i18n="toc_dl_ff">⬇ 下载火狐插件 -Y</a>
+        </div>
+      </aside>
+
+      <div class="help-content">
+        <div class="help-hero-card">
+          <span class="eyebrow">📘 <span data-i18n="help_eyebrow">零基础全流程操作指南</span></span>
+          <h1 data-i18n="help_h1">New-muse × 火狐多账户管理-Y 双端联动帮助中心</h1>
+          <p data-i18n="help_lead">从零安装到双端互通、Cookie 免密登录、免费 Muse 员工驱动火狐批量出片，以及 KeePass 与双端权限防火墙配置，照着做 5 分钟即可跑通整套流程。</p>
+        </div>
+
+        <article id="install-desktop" class="help-card">
+          <h2 data-i18n="h_s1_t">1. 安装 New-muse 桌面端 (v1.0.19)</h2>
+          <ol class="help-list">
+            <li data-i18n="h_s1_1">在官网下载页或 GitHub Releases 下载 Windows 安装版 <code>New-muse-1.0.19-Setup-win-x64.exe</code>（或绿色版 <code>.zip</code> / macOS <code>.dmg</code>）。</li>
+            <li data-i18n="h_s1_2">双击安装即可，升级安装会自动保留你原来的账号数据、思维导图与本地密钥，不会覆盖丢失。</li>
+            <li data-i18n="h_s1_3">打开软件后，左侧仅保留两个核心主区：<strong>工作室</strong>（思维导图 | 账号配置）与 <strong>自动化工作台</strong>（生成与问答 | 队列 | 批次 | 素材库）。</li>
+          </ol>
+        </article>
+
+        <article id="install-firefox" class="help-card">
+          <h2 data-i18n="h_s2_t">2. 下载并安装配套火狐插件 -Y 专版 (v1.15.0-y)</h2>
+          <p data-i18n="h_s2_intro">「-Y 专版」是随 New-muse 独立维护的版本，默认针对英语创作流优化，清除了无关第三方默认更新源，并原生加入 Cookie 免密导入、权限管理中心与 New-muse 互导接口。</p>
+          <ol class="help-list">
+            <li data-i18n="h_s2_1">在 New-muse 内进入「设置 → 火狐桥接」或直接点击本页左侧按钮，下载 <code>New-muse-Firefox-Companion-1.15.0-y.zip</code>（内含 <code>.xpi</code> 与零基础安装说明）或直接下载 <code>.xpi</code>。</li>
+            <li data-i18n="h_s2_2"><strong>永久安装（推荐 Firefox Developer Edition / Nightly / ESR）</strong>：地址栏打开 <code>about:config</code>，将 <code>xpinstall.signatures.required</code> 改为 <code>false</code>；再打开 <code>about:addons</code> → 右上角齿轮 →「从文件安装附加组件」选择 <code>.xpi</code>。</li>
+            <li data-i18n="h_s2_3"><strong>标准版 Firefox 临时加载</strong>：地址栏打开 <code>about:debugging#/runtime/this-firefox</code> → 点「临时载入附加组件」选择 <code>.xpi</code> 即可立即体验。</li>
+          </ol>
+        </article>
+
+        <article id="bridge-connect" class="help-card">
+          <h2 data-i18n="h_s3_t">3. 连通 New-muse ↔ 火狐 -Y 本机桥接</h2>
+          <ol class="help-list">
+            <li data-i18n="h_s3_1">启动已装好「火狐多账户管理-Y」的 Firefox 浏览器（确保本机桥接监听在 <code>http://127.0.0.1:19774</code>）。</li>
+            <li data-i18n="h_s3_2">打开 New-muse → 「设置 → 火狐桥接」：确认地址为 <code>http://127.0.0.1:19774</code>（仅允许本机回环地址），如火狐端启用了 Token 鉴权则粘贴 Bearer Token（加密存入系统 Vault）。</li>
+            <li data-i18n="h_s3_3">点击「保存并检查连接」，出现绿色 <strong>已连接 · v1.15.0-y · 互通接口已就绪</strong> 即配对成功！</li>
+          </ol>
+        </article>
+
+        <article id="cookie-login" class="help-card">
+          <h2 data-i18n="h_s4_t">4. 单容器 Cookie 免密登录（阅后即焚保护）</h2>
+          <div class="help-two-col">
+            <div class="mini-panel">
+              <h3 data-i18n="h_s4_ff_t">在火狐 -Y 插件中导入 Cookie 登录</h3>
+              <ol class="help-list">
+                <li data-i18n="h_s4_ff_1">在火狐侧边栏右键任意账号容器 → 点击 <strong>🍪 导入 Cookies 免密登录…</strong>。</li>
+                <li data-i18n="h_s4_ff_2">选择目标平台域名过滤（Muse / Flow / ChatGPT / Colab / 全部合法 HTTPS），粘贴标准 Cookie JSON（兼容 Cookie-Editor / EditThisCookie / New-muse 导出）或 Netscape <code>cookies.txt</code>。</li>
+                <li data-i18n="h_s4_ff_3">选择「导入后自动打开目标网页」，点确定即写入该独立容器并打开页面免密登录，同时自动覆写清空系统剪贴板。</li>
+              </ol>
+            </div>
+            <div class="mini-panel">
+              <h3 data-i18n="h_s4_nm_t">在 New-muse 中阅后即焚同步 Cookie</h3>
+              <ol class="help-list">
+                <li data-i18n="h_s4_nm_1">在「工作室 → 账号配置」顶部点击 <strong>🍪 Cookie 阅后即焚同步</strong>。</li>
+                <li data-i18n="h_s4_nm_2">选定目标 Muse 或外接平台账号分区与域名过滤，点击 <strong>从剪贴板阅后即焚导入</strong>：系统后台盲读写入分区后，立刻用随机乱码覆写并清空剪贴板。</li>
+                <li data-i18n="h_s4_nm_3">也可点击「导出此账号 Cookies (JSON)」一键复制，直接粘贴进火狐 -Y 侧边栏容器完成登录同步。</li>
+              </ol>
+            </div>
+          </div>
+        </article>
+
+        <article id="account-sync" class="help-card">
+          <h2 data-i18n="h_s5_t">5. 双端账号配置互导（在线直连 + 离线加密包）</h2>
+          <ul class="help-list">
+            <li data-i18n="h_s5_1"><strong>方式 A · 本机在线直连互导</strong>：在 New-muse「账号配置 → 火狐 -Y 互导」或「设置 → 火狐桥接」点击「从火狐 -Y 导入账号配置」或「推送 New-muse 账号到火狐 -Y」。默认仅同步名称、分组、平台标签与邮箱提示。</li>
+            <li data-i18n="h_s5_2"><strong>可选同步登录态 Cookie</strong>：只有你<strong>明确勾选「同时同步目标平台登录态 Cookie」</strong>且在火狐 -Y「权限管理」手动开启 Cookie 同步开关后，才会在本机回环传输目标域名 Cookie（绝不传明文密码）。</li>
+            <li data-i18n="h_s5_3"><strong>方式 B · 离线加密包跨机互导</strong>：使用 <code>PBKDF2-SHA256 (310,000 次) + AES-256-GCM</code> 端到端加密，与火狐原生的 <code>account-backup v1</code> 100% 互通，导出的加密 <code>.json</code> 在两边都可直接输入密码导入。</li>
+          </ul>
+        </article>
+
+        <article id="free-muse-dispatch" class="help-card">
+          <h2 data-i18n="h_s6_t">6. 免费 Muse AI 员工驱动火狐批量出片（省钱实战）</h2>
+          <ol class="help-list">
+            <li data-i18n="h_s6_1">在 New-muse「思维导图」给免费 Muse 员工布置选题、脚本或分镜拆解任务（支持多人协同群聊与语音输入）。</li>
+            <li data-i18n="h_s6_2">免费 Muse 回复完成后，回复卡片底部会自动出现 <strong>🔥 发送到火狐出图/出视频</strong> 快捷派单栏，点一下即可把生成的提示词直接派发到火狐 -Y 多容器执行。</li>
+            <li data-i18n="h_s6_3">也可在「自动化工作台 → 生成与问答」底部账号选择器直接选 <code>火狐 · Flow / Nano Banana / Colab H3 / ChatGPT</code>，直接在对话输入框下方配置 <strong>首尾帧互换、多图素材、画幅与时长</strong> 并批量排队！</li>
+          </ol>
+        </article>
+
+        <article id="permissions" class="help-card">
+          <h2 data-i18n="h_s7_t">7. KeePass 纯内存填表、闲置休眠与双端权限管理</h2>
+          <ul class="help-list">
+            <li data-i18n="h_s7_1"><strong>KeePass (.kdbx) 离线填表</strong>：在「账号配置 → KeePass 填表库」选择本地 <code>.kdbx</code> / <code>.xml</code> 文件并在纯内存中解锁，可设自动锁库倒计时；点击「仅看匹配该账号域名」后手动点「按域名填表」，系统校验 HTTPS 精确域名匹配才填入，永不自动提交。</li>
+            <li data-i18n="h_s7_2"><strong>闲置账号窗口休眠瘦身</strong>：账号页右上角实时显示当前活跃浏览器窗口数，可设闲置 5/10/20/30 分钟自动休眠或点「一键休眠闲置」立刻释放内存，所有登录态 Cookie 保留在持久化分区中，下次点开秒恢复。</li>
+            <li data-i18n="h_s7_3"><strong>双端权限管理 &amp; 主号保护锁</strong>：火狐 -Y 在「控制台 → 设置 → 🛡️ 权限管理与 New-muse 联动」提供完整策略开关，侧边栏右键重要账号可一键加「🔒 主号保护锁」防止被外部覆盖；连通桥接后在 New-muse 设置页也能同步管理火狐 -Y 权限。</li>
+          </ul>
+        </article>
+
+        <article id="faq" class="help-card">
+          <h2 data-i18n="h_s8_t">8. 常见问题排障 FAQ</h2>
+          <div class="faq-item">
+            <h3 data-i18n="faq1_q">Q：New-muse 提示无法连接到 127.0.0.1:19774？</h3>
+            <p data-i18n="faq1_a">A：请先确认已启动装有「火狐多账户管理-Y」的 Firefox 浏览器且本地宿主网关正在运行；若火狐端开启了鉴权令牌，请把 Token 粘贴进 New-muse「设置 → 火狐桥接」后重新点击测试。</p>
+          </div>
+          <div class="faq-item">
+            <h3 data-i18n="faq2_q">Q：同步账号时提示“本机接口 Cookie 同步默认关闭”？</h3>
+            <p data-i18n="faq2_a">A：这是刻意设计的安全保护。请在火狐 -Y「控制台 → 设置 → 🛡️ 权限管理」中手动打开「允许本机接口同步单容器 Cookies」，同步完后可随时关闭。</p>
+          </div>
+          <div class="faq-item">
+            <h3 data-i18n="faq3_q">Q：导入 Cookie 后刷新网页还是未登录？</h3>
+            <p data-i18n="faq3_a">A：请检查域名筛选是否选错（例如 Flow 需选 Google Flow/Labs 或全部合法域名），以及导出的 Cookie 是否已过期或被原浏览器退出登录作废。</p>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="footer wrap">
+      <span>❄ New-muse × Firefox Companion -Y · Help Center</span>
+      <span>
+        <a href="./index.html" data-i18n="help_back_home">← 返回推广主页</a> ·
+        <a id="footer-repo" href="https://github.com/golsaysea/new-muse" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </span>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

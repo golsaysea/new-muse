@@ -1,6 +1,11 @@
 import {
   AlertTriangle,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  BookOpen,
   CheckCircle2,
+  Download,
+  ExternalLink,
   Flame,
   Plus,
   RefreshCw,
@@ -21,18 +26,24 @@ import type {
   SmartFollowupRule,
 } from "@shared/autoApprover";
 import {
+  COMPANION_FIREFOX_TAG,
+  COMPANION_FIREFOX_XPI_URL,
+  COMPANION_FIREFOX_ZIP_URL,
+  COMPANION_HELP_PAGE_URL,
+  COMPANION_PROMO_PAGE_URL,
   extractFirefoxProposalsFromReply,
   FIREFOX_PLATFORM_META,
   type FirefoxBridgeConfig,
   type FirefoxBridgeStatus,
+  type FirefoxInteropPermissionPolicy,
   type FirefoxPlatform,
   type FirefoxTaskSummary,
 } from "@shared/firefoxBridge";
 import { formatDateTime, formatNumber } from "@shared/format";
-import { t } from "@shared/i18n";
+import { getLocale, t } from "@shared/i18n";
 import { Band, Select } from "../components/EmployeeBits";
 import { Button, Field, Pill, Spinner, Switch, TextInput } from "../components/ui";
-import { call } from "../lib/api";
+import { act, call } from "../lib/api";
 import { pushToast } from "../lib/store";
 import { cx } from "../lib/ui";
 
@@ -565,11 +576,17 @@ export function AutoApproverSettings() {
 // =================================================================================================
 
 export function FirefoxBridgeSettings() {
+  const isZh = getLocale() === "zh";
+  const L = (zh: string, en: string) => (isZh ? zh : en);
   const [url, setUrl] = useState("http://127.0.0.1:19774");
   const [token, setToken] = useState("");
   const [cfg, setCfg] = useState<FirefoxBridgeConfig | null>(null);
   const [status, setStatus] = useState<FirefoxBridgeStatus | null>(null);
   const [tasks, setTasks] = useState<FirefoxTaskSummary[]>([]);
+  const [ffPerm, setFfPerm] = useState<FirefoxInteropPermissionPolicy | null>(null);
+  const [ffAuditCount, setFfAuditCount] = useState(0);
+  const [syncCookies, setSyncCookies] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -582,15 +599,83 @@ export function FirefoxBridgeSettings() {
       const st = await call<FirefoxBridgeStatus>("firefox.status", {}, { quiet: true });
       setStatus(st);
       if (st.connected) {
-        const list = await call<FirefoxTaskSummary[]>("firefox.listTasks", { limit: 25 }, { quiet: true }).catch(() => []);
+        const [list, permRes] = await Promise.all([
+          call<FirefoxTaskSummary[]>("firefox.listTasks", { limit: 25 }, { quiet: true }).catch(() => []),
+          call<{ policy: FirefoxInteropPermissionPolicy; auditCount: number }>("firefox.getPermissions", {}, { quiet: true }).catch(() => null),
+        ]);
         setTasks(list);
+        if (permRes?.policy) {
+          setFfPerm(permRes.policy);
+          setFfAuditCount(permRes.auditCount || 0);
+        }
       } else {
         setTasks([]);
+        setFfPerm(null);
       }
     } catch (e) {
       pushToast({ tone: "danger", title: errMsg(e) }, 4000);
     } finally {
       setChecking(false);
+    }
+  };
+
+  const updateFfPerm = async (patch: Partial<FirefoxInteropPermissionPolicy>) => {
+    try {
+      const res = await call<{ policy: FirefoxInteropPermissionPolicy }>("firefox.savePermissions", { patch }, { quiet: true });
+      if (res?.policy) setFfPerm(res.policy);
+      pushToast({ tone: "ok", title: L("已更新火狐 -Y 权限设置", "Updated Firefox -Y permissions") }, 2200);
+    } catch (e) {
+      pushToast({ tone: "danger", title: errMsg(e) }, 4000);
+    }
+  };
+
+  const runSyncFromFirefox = async () => {
+    setSyncBusy(true);
+    try {
+      const res = await call<{ totalRemote: number; created: number; matched: number; cookiesImported: number }>(
+        "firefox.importAccounts",
+        { includeCookies: syncCookies },
+        { quiet: true },
+      );
+      pushToast(
+        {
+          tone: "ok",
+          title: L(
+            `已从火狐 -Y 导入：共 ${res.totalRemote} 容器，新建 ${res.created}，匹配 ${res.matched}，同步 Cookie ${res.cookiesImported} 条`,
+            `Imported from Firefox -Y: ${res.totalRemote} containers, ${res.created} created, ${res.matched} matched, ${res.cookiesImported} cookies`,
+          ),
+        },
+        4500,
+      );
+    } catch (e) {
+      pushToast({ tone: "danger", title: errMsg(e) }, 5000);
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
+  const runPushToFirefox = async () => {
+    setSyncBusy(true);
+    try {
+      const res = await call<{ created: number; matched: number; skippedProtected: number; cookiesImported: number }>(
+        "firefox.pushAccounts",
+        { includeCookies: syncCookies },
+        { quiet: true },
+      );
+      pushToast(
+        {
+          tone: "ok",
+          title: L(
+            `已推送到火狐 -Y：新建 ${res.created}，匹配 ${res.matched}，主号保护跳过 ${res.skippedProtected}，同步 Cookie ${res.cookiesImported} 条`,
+            `Pushed to Firefox -Y: ${res.created} created, ${res.matched} matched, ${res.skippedProtected} protected skipped, ${res.cookiesImported} cookies`,
+          ),
+        },
+        4500,
+      );
+    } catch (e) {
+      pushToast({ tone: "danger", title: errMsg(e) }, 5000);
+    } finally {
+      setSyncBusy(false);
     }
   };
 
@@ -687,6 +772,119 @@ export function FirefoxBridgeSettings() {
           )}
         </div>
       </section>
+
+      {/* Companion Firefox -Y Download & Help Center Card */}
+      <section className="glass-card rounded-lg border border-orange-500/30 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <Download className="size-4 text-orange-500" aria-hidden />
+              <h3 className="text-sm font-semibold text-ink">
+                {L(`配套火狐多账户管理插件 -Y 专版 (v${COMPANION_FIREFOX_TAG})`, `Companion Firefox Multi-Account Extension -Y (v${COMPANION_FIREFOX_TAG})`)}
+              </h3>
+              <Pill tone="accent">{L("英语语系优化", "English Workflow")}</Pill>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
+              {L(
+                "随 New-muse 独立维护并同步发版：新增单容器 Cookie 免密导入/导出、权限管理中心（主号保护锁 + 域名防火墙 + 互操作开关），以及 New-muse 双向账号互导与免费 Muse 员工一键派单。",
+                "Independently maintained companion for New-muse: adds per-container Cookie import/export, Permission Manager (account lock + domain firewall + interop toggles), and live bidirectional sync.",
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" icon={<Download className="size-3.5" />} onClick={() => void act("app.openUrl", { url: COMPANION_FIREFOX_ZIP_URL })}>
+              {L("下载安装包 (.zip 含说明)", "Download Bundle (.zip)")}
+            </Button>
+            <Button size="sm" icon={<Download className="size-3.5" />} onClick={() => void act("app.openUrl", { url: COMPANION_FIREFOX_XPI_URL })}>
+              {L("直接下载 .xpi", "Direct .xpi")}
+            </Button>
+            <Button size="sm" variant="ghost" icon={<BookOpen className="size-3.5" />} onClick={() => void act("app.openUrl", { url: COMPANION_HELP_PAGE_URL })}>
+              {L("联动帮助页", "Online Help")}
+            </Button>
+            <Button size="sm" variant="ghost" icon={<ExternalLink className="size-3.5" />} onClick={() => void act("app.openUrl", { url: COMPANION_PROMO_PAGE_URL })}>
+              {L("官方推广页", "Promo Site")}
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Bidirectional Account & Cookie Interop Card */}
+      <section className="glass-card rounded-lg p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-ink">{L("New-muse ↔ 火狐 -Y 双向账号配置互导", "New-muse ↔ Firefox -Y Bidirectional Account Sync")}</h3>
+          {status?.interopReady && <Pill tone="ok">{L("互通接口已就绪", "Interop Ready")}</Pill>}
+        </div>
+        <p className="mt-1.5 text-xs text-ink-2">
+          {L(
+            "默认仅同步账号名称、分组、平台标签与邮箱提示；仅在下方手动勾选时才通过本机 127.0.0.1 同步目标域名登录态 Cookie（永不传输明文密码）。",
+            "By default only syncs account names, groups, platform tags, and email hints. Login cookies are synced over 127.0.0.1 ONLY when explicitly checked below (never plaintext passwords).",
+          )}
+        </p>
+        <label className="mt-3 flex items-center gap-2 text-xs font-medium text-ink">
+          <input
+            type="checkbox"
+            checked={syncCookies}
+            onChange={(e) => setSyncCookies(e.target.checked)}
+            className="size-4 accent-[var(--color-accent)]"
+          />
+          <span>{L("同时同步目标平台登录态 Cookie（需火狐 -Y 已开启 Cookie 同步权限）", "Also sync target-domain login cookies (requires Cookie Sync enabled in Firefox -Y)")}</span>
+        </label>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" variant="primary" icon={<ArrowDownToLine className="size-3.5" />} loading={syncBusy} onClick={() => void runSyncFromFirefox()}>
+            {L("从火狐 -Y 导入账号配置", "Import Accounts from Firefox -Y")}
+          </Button>
+          <Button size="sm" icon={<ArrowUpFromLine className="size-3.5" />} loading={syncBusy} onClick={() => void runPushToFirefox()}>
+            {L("推送 New-muse 账号到火狐 -Y", "Push New-muse Accounts to Firefox -Y")}
+          </Button>
+        </div>
+      </section>
+
+      {/* Live Firefox -Y Permission Manager Controls (when connected) */}
+      {ffPerm && (
+        <section className="glass-card rounded-lg p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Shield className="size-4 text-accent-ink" aria-hidden />
+              <h3 className="text-sm font-semibold text-ink">{L("火狐 -Y 插件权限管理快控", "Firefox -Y Permission Controls")}</h3>
+            </div>
+            <Pill tone="neutral">
+              {L(`受保护主号 ${ffPerm.protectedContainers.length} 个 · 审计 ${ffAuditCount} 条`, `Protected ${ffPerm.protectedContainers.length} · Audit ${ffAuditCount}`)}
+            </Pill>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <Switch
+              checked={ffPerm.allowListAccounts}
+              label={L("允许 New-muse 读取火狐账号清单", "Allow New-muse to list Firefox containers")}
+              onChange={(v) => void updateFfPerm({ allowListAccounts: v })}
+            />
+            <Switch
+              checked={ffPerm.allowImportAccounts}
+              label={L("允许 New-muse 推送新建火狐容器", "Allow New-muse to create/update containers")}
+              onChange={(v) => void updateFfPerm({ allowImportAccounts: v })}
+            />
+            <Switch
+              checked={ffPerm.allowCookieSync}
+              label={L("允许本机接口同步单容器 Cookie（高敏）", "Allow local Cookie sync (high-sensitivity)")}
+              onChange={(v) => void updateFfPerm({ allowCookieSync: v })}
+            />
+            <Switch
+              checked={ffPerm.allowDispatchTasks}
+              label={L("允许免费 Muse 员工派发火狐任务", "Allow free Muse dispatch to Firefox")}
+              onChange={(v) => void updateFfPerm({ allowDispatchTasks: v })}
+            />
+            <Switch
+              checked={ffPerm.autoApproveEnabled}
+              label={L("火狐自动审批（高危操作永远人工锁死）", "Firefox Auto-Approve (hard danger always locked)")}
+              onChange={(v) => void updateFfPerm({ autoApproveEnabled: v })}
+            />
+            <Switch
+              checked={ffPerm.autoClearClipboardAfterCookieOp}
+              label={L("Cookie 导入后自动清空系统剪贴板", "Auto-burn clipboard after Cookie import")}
+              onChange={(v) => void updateFfPerm({ autoClearClipboardAfterCookieOp: v })}
+            />
+          </div>
+        </section>
+      )}
 
       {tasks.length > 0 && (
         <section className="glass-card rounded-lg p-5">

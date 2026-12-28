@@ -1,15 +1,21 @@
 {
   "product": "New-muse",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "date": "2026-12-28",
   "url": null,
   "sha256": null,
   "bytes": null,
+  "companionFirefox": {
+    "version": "1.15.0-y",
+    "zip": "New-muse-Firefox-Companion-1.15.0-y.zip",
+    "xpi": "New-muse-Firefox-Companion-1.15.0-y.xpi"
+  },
   "notes": [
     {
-      "en": "New-muse Holiday Edition: independent MIT fork featuring Christmas winter styling, strict Electron navigation/redirect guards, Fail-Closed Origin checks, OAuth IP rate limits, and zero upstream author telemetry.",
-      "vi": "New-muse Phiên bản Giáng Sinh: giao diện Giáng Sinh mới, khoá chặt điều hướng/chuyển hướng Electron, kiểm tra Origin fail-closed, giới hạn tốc độ OAuth và không kết nối về máy chủ tác giả cũ."
+      "zh": "New-muse v1.0.19 × 火狐配套插件 v1.15.0-y：KeePass 纯内存离线填表、单域名 Cookie 阅后即焚同步、闲置账号窗口休眠瘦身、火狐 -Y 单容器 Cookie 免密登录与权限管理、双端账号配置互导，以及全新双语推广主页与在线帮助中心。",
+      "en": "New-muse v1.0.19 + Firefox Companion v1.15.0-y: pure in-memory KeePass (.kdbx) autofill, single-domain Cookie burn-after-reading sync, idle account window hibernation, companion Firefox -Y extension with per-container Cookie login, Permission Manager & live bidirectional New-muse sync, plus upgraded Promo & Help Center pages."
     }
   ],
-  "page": "https://golsaysea.github.io/new-muse/#download"
+  "page": "https://golsaysea.github.io/new-muse/#download",
+  "help": "https://golsaysea.github.io/new-muse/help.html"
 }

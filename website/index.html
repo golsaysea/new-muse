@@ -4,17 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'" />
-    <title>New-muse — Holiday Edition · Isolated Muse Desktop &amp; MCP Bridge</title>
-    <meta name="description" content="New-muse is an open-source, security-hardened desktop bridge for Muse accounts with isolated proxy partitions, local MCP/API endpoints, and zero telemetry." />
+    <title>New-muse × Firefox Companion -Y · AI Team Studio &amp; Multi-Account Bridge</title>
+    <meta name="description" content="New-muse desktop AI team mind-map workstation paired with Firefox Multi-Account Manager -Y companion: free Muse dispatch to Flow/Colab/ChatGPT, Cookie burn-sync, KeePass RAM autofill, and dual permission firewalls." />
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body>
+  <body data-page="promo">
     <canvas id="snow-canvas" aria-hidden="true"></canvas>
     <div class="garland-ribbon" aria-hidden="true"></div>
 
     <header class="nav">
       <div class="wrap nav-inner">
-        <a class="brand" href="#top">
+        <a class="brand" href="./index.html">
           <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
             <rect width="32" height="32" rx="9" fill="#174636" stroke="#EBB95B" stroke-width="1.3" />
             <path d="M16 5.5V26.5M6.9 10.75L25.1 21.25M25.1 10.75L6.9 21.25" stroke="#FFFDF9" stroke-width="1.8" stroke-linecap="round" />
@@ -22,14 +22,15 @@
             <circle cx="16" cy="16" r="2.7" fill="#CF3646" stroke="#FFFDF9" stroke-width="1.2" />
           </svg>
           <span>New-muse</span>
-          <span class="holiday-pill" data-i18n="pill">Holiday Edition</span>
+          <span class="holiday-pill" data-i18n="pill">× 火狐 -Y 联动版</span>
         </a>
 
         <nav class="nav-links" aria-label="Primary">
-          <a href="#isolation" data-i18n="nav_isolation">安全隔离</a>
-          <a href="#connect" data-i18n="nav_connect">接入 Agent</a>
-          <a href="#download" data-i18n="nav_download">下载与构建</a>
-          <a href="#privacy" data-i18n="nav_privacy">无后台声明</a>
+          <a href="#features" data-i18n="nav_features">核心亮点</a>
+          <a href="#synergy" data-i18n="nav_synergy">双端联动</a>
+          <a href="#download" data-i18n="nav_download">下载中心</a>
+          <a href="./help.html" class="nav-help-pill" data-i18n="nav_help">帮助文档</a>
+          <a href="#privacy" data-i18n="nav_privacy">安全承诺</a>
         </nav>
 
         <div class="nav-tools">
@@ -37,8 +38,6 @@
           <select id="lang-select" class="lang-select" aria-label="Language">
             <option value="zh">简体中文</option>
             <option value="en">English</option>
-            <option value="vi">Tiếng Việt</option>
-            <option value="ja">日本語</option>
           </select>
         </div>
       </div>
@@ -47,83 +46,131 @@
     <main id="top" class="wrap">
       <section class="hero">
         <div>
-          <span class="eyebrow">🎄 <span data-i18n="eyebrow">圣诞特别版 · 独立安全加固开源分支</span></span>
-          <h1 data-i18n="hero_title">你的本地 Muse 工作站，为每个账号独立隔离、安全过冬</h1>
+          <span class="eyebrow">🚀 <span data-i18n="eyebrow">New-muse v1.0.19 × 火狐配套插件 v1.15.0-y · 开源零遥测</span></span>
+          <h1 data-i18n="hero_title">用思维导图搭建 AI 团队，联动火狐多容器低成本批量出片</h1>
           <p class="lead" data-i18n="hero_lead">
-            基于审计加固架构重构的独立桌面端与 MCP/REST 桥接器。每个 Muse 账号运行在独立 Chromium 会话与专属代理中，零遥测、无作者外部后台，数据与密钥完全留在你的电脑。
+            把免费 Muse AI 员工编排成可视化部门与自循环产线，通过本机安全桥接直连配套「火狐多账户管理-Y」插件：一键互导账号、单容器 Cookie 免密登录、KeePass 纯内存填表、Flow 首尾帧专业批量生成，全程零遥测、零云端锁死。
           </p>
           <div class="cta-row">
-            <a class="btn btn-crimson" href="#download" data-i18n="cta_build">下载与源码构建</a>
-            <a id="repo-link" class="btn btn-gold" href="https://github.com/golsaysea/new-muse" target="_blank" rel="noopener noreferrer" data-i18n="cta_github">访问 GitHub 仓库</a>
+            <a id="hero-dl-desktop" class="btn btn-crimson" href="#download" data-i18n="cta_desktop">下载 New-muse 桌面端</a>
+            <a id="hero-dl-firefox" class="btn btn-gold" href="#download" data-i18n="cta_firefox">下载火狐配套插件 (-Y)</a>
+            <a class="btn btn-ghost" href="./help.html" data-i18n="cta_help">查看使用帮助</a>
           </div>
           <div class="trust-line">
-            <span>✓ <span data-i18n="trust_1">零遥测 / 无第三方追踪</span></span>
-            <span>✓ <span data-i18n="trust_2">禁止直连漏流 (127.0.0.1:9 黑洞兜底)</span></span>
-            <span>✓ <span data-i18n="trust_3">本地默认仅监听 127.0.0.1</span></span>
+            <span>✓ <span data-i18n="trust_1">免费 Muse 写词 + 火狐多容器出片省钱</span></span>
+            <span>✓ <span data-i18n="trust_2">Cookie 阅后即焚 &amp; KeePass 纯内存填表</span></span>
+            <span>✓ <span data-i18n="trust_3">双端权限管理 · 高危操作硬锁死人工确认</span></span>
           </div>
         </div>
 
-        <aside class="isolation-board" aria-label="Account isolation architecture preview">
+        <aside class="isolation-board" aria-label="Dual-app architecture preview">
           <div class="board-head">
-            <span>❄ New-muse Partition Sandbox</span>
-            <span class="badge-ok" data-i18n="board_badge">会话严格隔离</span>
+            <span>🔗 New-muse ↔ Firefox Companion -Y</span>
+            <span class="badge-ok" data-i18n="board_badge">本机回环直连</span>
           </div>
           <div class="slot-list">
             <div class="slot">
               <div>
-                <strong>Account #1 · Pine Studio</strong>
-                <span>persist:acc-a1 · SOCKS5 + no-UDP</span>
+                <strong data-i18n="slot1_t">大脑中枢 · New-muse 思维导图</strong>
+                <span data-i18n="slot1_s">免费 Muse 员工群聊 · 合并专业创作参数 · 自动审批防火墙</span>
               </div>
-              <span class="slot-tag" data-i18n="slot_cookie">独立 Cookie</span>
+              <span class="slot-tag">v1.0.19</span>
             </div>
             <div class="slot">
               <div>
-                <strong>Account #2 · Holly Lab</strong>
-                <span>persist:acc-a2 · HTTPS + no-DIRECT</span>
+                <strong data-i18n="slot2_t">安全桥接 · 127.0.0.1:19774</strong>
+                <span data-i18n="slot2_s">Bearer Token + 双向账号互导 + 可选单域名 Cookie 同步</span>
               </div>
-              <span class="slot-tag" data-i18n="slot_webrtc">禁 WebRTC 泄露</span>
+              <span class="slot-tag" data-i18n="slot2_tag">零外网泄露</span>
             </div>
             <div class="slot">
               <div>
-                <strong>Local MCP / REST Bridge</strong>
-                <span>127.0.0.1:47821 · ES256 + 6-digit Pairing</span>
+                <strong data-i18n="slot3_t">轻量执行 · 火狐多账户管理-Y</strong>
+                <span data-i18n="slot3_s">低内存多容器 · Cookie 免密登录 · Flow / Colab H3 / ChatGPT</span>
               </div>
-              <span class="slot-tag" data-i18n="slot_key">系统钥匙串加密</span>
+              <span class="slot-tag">v1.15.0-y</span>
             </div>
           </div>
         </aside>
       </section>
 
-      <section id="isolation">
-        <h2 class="section-title" data-i18n="sec_iso_title">为什么能防串号、防泄露、可放心托管？</h2>
-        <p class="section-sub" data-i18n="sec_iso_sub">从浏览器内核分区到 CLI 密钥传输，全链路围绕本地隔离与最小权限重构。</p>
+      <section id="features">
+        <h2 class="section-title" data-i18n="sec_feat_title">一套打通“选题 → 脚本 → 生图 → 出视频 → 安全托管”的完整工作站</h2>
+        <p class="section-sub" data-i18n="sec_feat_sub">专为高频短视频与多账号创作团队打造，同时面向英语语系创作流深度优化。</p>
         <div class="grid-3">
           <article class="frost-card">
-            <div class="card-kicker">Partition Isolation</div>
-            <h3 data-i18n="c1_t">独立会话分区 + 代理锁死</h3>
-            <p data-i18n="c1_b">每个账号分配独立 `persist:acc-*` 存储，代理缺失时自动定向至不可路由地址，开启 `<-loopback>` 与 `disable_non_proxied_udp` 严防直连与 WebRTC 漏 IP。</p>
+            <div class="card-kicker">Mind-Map AI Studio</div>
+            <h3 data-i18n="f1_t">节点式思维导图 &amp; AI 部门群聊</h3>
+            <p data-i18n="f1_b">自由创建想法节点、粘贴参考图与群组编排，像立体公司部门一样给 AI 员工开会派单，支持跨组自循环流水线。</p>
           </article>
           <article class="frost-card">
-            <div class="card-kicker">Navigation Guard</div>
-            <h3 data-i18n="c2_t">防环境变量劫持与跳转锁</h3>
-            <p data-i18n="c2_b">打包版禁止开发地址环境变量覆盖，全部账号窗、弹窗与标签页强制拦截 `will-navigate` / `will-redirect` 非 Web 协议与设备授权，图标请求零 Cookie、无 Referer。</p>
+            <div class="card-kicker">Pro Mode Merged</div>
+            <h3 data-i18n="f2_t">对话与专业创作模式无缝合并</h3>
+            <p data-i18n="f2_b">无需来回切界面：选 Google Flow 自动出现 Omni 1.2 / Veo 3.1、首尾帧互换、多图素材与画幅时长；切 Colab H3 自动支持 9 参考图。</p>
           </article>
           <article class="frost-card">
-            <div class="card-kicker">Local Vault &amp; Auth</div>
-            <h3 data-i18n="c3_t">OS 钥匙串 + OAuth 6 位配对</h3>
-            <p data-i18n="c3_b">API Key 仅存 SHA-256 哈希；支持 S256 PKCE + ES256 + 窗口 6 位配对码授权，且未认证 `/oauth/*` 受真实 TCP IP 速率限制保护；CLI 默认拒绝非回环明文 HTTP。</p>
+            <div class="card-kicker">Free Muse × Firefox -Y</div>
+            <h3 data-i18n="f3_t">免费 Muse 驱动火狐低成本出片</h3>
+            <p data-i18n="f3_b">在导图单聊/群聊里让免费 Muse 员工写好英文脚本与分镜词，回复底部一键派发到火狐 -Y 多容器批量跑 Flow / Colab / ChatGPT。</p>
           </article>
+          <article class="frost-card">
+            <div class="card-kicker">Cookie Burn-Sync</div>
+            <h3 data-i18n="f4_t">双端单容器 Cookie 免密登录</h3>
+            <p data-i18n="f4_b">New-muse 与火狐 -Y 均支持 Cookie JSON / cookies.txt 直接导入登录；剪贴板导入完自动乱码覆写清空，支持在线与 PBKDF2 加密包双向互导账号。</p>
+          </article>
+          <article class="frost-card">
+            <div class="card-kicker">KeePass &amp; Hibernation</div>
+            <h3 data-i18n="f5_t">KeePass 纯内存填表 &amp; 闲置休眠</h3>
+            <p data-i18n="f5_b">零联网离线解锁 .kdbx（3.1/4.x），主密码永不落盘，仅按精确 HTTPS 域名点选填表；闲置账号窗口自动休眠释放内存，保留登录态秒唤醒。</p>
+          </article>
+          <article class="frost-card">
+            <div class="card-kicker">Dual Permission Firewall</div>
+            <h3 data-i18n="f6_t">双端权限管理 &amp; 主号保护锁</h3>
+            <p data-i18n="f6_b">自动审批默认关闭，付款、删除、公开发布等高危动作永远硬锁死人工确认；火狐 -Y 支持主号容器加锁、域名黑白名单与本机接口细粒度开关。</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="synergy">
+        <div class="panel-dark">
+          <h2 class="section-title" data-i18n="sec_syn_title">New-muse × 火狐插件 -Y 四步协同流程</h2>
+          <p class="section-sub" data-i18n="sec_syn_sub">既享受 New-muse 思维导图 AI 团队的大脑编排，又叠加火狐多容器的超低内存执行优势。</p>
+          <div class="steps-grid">
+            <div class="step-card">
+              <span class="step-num">01</span>
+              <h3 data-i18n="s1_t">双端安装 &amp; 一键配对</h3>
+              <p data-i18n="s1_b">安装 New-muse 桌面端与配套火狐插件 -Y（v1.15.0-y），在 New-muse「设置 → 火狐桥接」连通 127.0.0.1:19774。</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">02</span>
+              <h3 data-i18n="s2_t">Cookie 免密登录 &amp; 账号互导</h3>
+              <p data-i18n="s2_b">任意一端导入 Cookie JSON 免密登录，勾选授权后一键同步账号配置到另一端，或导出 PBKDF2 加密包跨电脑迁移。</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">03</span>
+              <h3 data-i18n="s3_t">免费 Muse 策划并一键派单</h3>
+              <p data-i18n="s3_b">在导图群聊里用免费 Muse 拆解爆款、写英文脚本与分镜词，直接点回复底部派单条推送到火狐 -Y 队列。</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">04</span>
+              <h3 data-i18n="s4_t">权限把关 &amp; 闲置休眠省内存</h3>
+              <p data-i18n="s4_b">双端防火墙拦截危险域名与未授权操作，任务结束后闲置账号窗口自动休眠瘦身，长时间稳定批量产片。</p>
+            </div>
+          </div>
+          <div class="cta-row cta-center">
+            <a class="btn btn-gold" href="./help.html" data-i18n="cta_read_help">打开完整图文帮助手册 →</a>
+          </div>
         </div>
       </section>
 
       <section id="connect">
         <div class="panel-dark">
-          <h2 class="section-title" data-i18n="sec_conn_title">接入你常用的 AI 智能体与 CLI</h2>
-          <p class="section-sub" data-i18n="sec_conn_sub">先在 New-muse 桌面端开启 Settings → API &amp; agent，然后复制下方配置即可连接。</p>
+          <h2 class="section-title" data-i18n="sec_conn_title">同样开放标准 MCP / REST 与 CLI 接口</h2>
+          <p class="section-sub" data-i18n="sec_conn_sub">在 New-muse「设置 → API &amp; agent」生成密钥，即可让 Claude Code / Cursor / Antigravity / Codex 直接操控整支 AI 团队。</p>
           <div class="tabs" role="tablist">
-            <button type="button" class="tab-btn active" data-tab="claude">Claude Code</button>
+            <button type="button" class="tab-btn active" data-tab="antigravity">Antigravity MCP</button>
+            <button type="button" class="tab-btn" data-tab="claude">Claude Code</button>
             <button type="button" class="tab-btn" data-tab="cursor">Cursor / VS Code</button>
-            <button type="button" class="tab-btn" data-tab="codex">Codex (TOML)</button>
             <button type="button" class="tab-btn" data-tab="cli">New-muse CLI</button>
           </div>
           <div class="code-box">
@@ -134,26 +181,28 @@
       </section>
 
       <section id="download">
-        <h2 class="section-title" data-i18n="sec_dl_title">构建、下载与自有 GitHub Pages 部署</h2>
-        <p class="section-sub" data-i18n="sec_dl_sub">完全脱离上游作者个人域名：支持从源码本地打包安装包，也支持直接在你的 GitHub 仓库一键发布本站点与版本。</p>
+        <h2 class="section-title" data-i18n="sec_dl_title">下载 New-muse 与配套火狐插件 (-Y)</h2>
+        <p class="section-sub" data-i18n="sec_dl_sub">两个组件全部由 GitHub Actions 自动测试、构建并附带 SHA-256 校验值公开发布。</p>
         <div class="release-grid">
           <article class="frost-card">
-            <div class="card-kicker">Windows · macOS · Linux</div>
-            <h3 data-i18n="dl_src_t">跨平台构建与全量自检 (Node.js 24)</h3>
-            <p data-i18n="dl_src_b">支持 Windows x64、macOS（Apple Silicon M 系列与 Intel）以及 Linux x64，可直接从 GitHub 仓库源码自检构建，或下载 GitHub Actions / Releases 产物。</p>
-            <div class="code-box" style="margin-top: 14px;">
-              <pre><code>cd desktop && npm ci && npm test
-npm run package:setup  # Windows EXE/ZIP
-npm run package:mac    # macOS .dmg (arm64/x64)
-npm run package:linux  # Linux .tar.gz</code></pre>
+            <div class="card-kicker">Desktop Workstation · Windows / macOS / Linux</div>
+            <h3 data-i18n="dl_desk_t">New-muse 桌面端 (v1.0.19)</h3>
+            <p id="release-status" data-i18n="dl_rel_loading">正在读取版本清单 ./releases/latest.json…</p>
+            <div class="cta-row dl-actions">
+              <a id="dl-win-exe" class="btn btn-crimson" href="https://github.com/golsaysea/new-muse/releases/latest/download/New-muse-1.0.19-Setup-win-x64.exe" target="_blank" rel="noopener noreferrer" data-i18n="btn_win_exe">Windows 安装版 (.exe)</a>
+              <a id="dl-win-zip" class="btn btn-dark-outline" href="https://github.com/golsaysea/new-muse/releases/latest/download/New-muse-1.0.19-win-x64.zip" target="_blank" rel="noopener noreferrer" data-i18n="btn_win_zip">Windows 绿色版 (.zip)</a>
+              <a id="releases-link" class="btn btn-dark-outline" href="https://github.com/golsaysea/new-muse/releases" target="_blank" rel="noopener noreferrer" data-i18n="btn_all_releases">macOS / Linux &amp; 全部版本</a>
             </div>
           </article>
-          <article class="frost-card">
-            <div class="card-kicker">Release Manifest</div>
-            <h3 data-i18n="dl_rel_t">版本发布清单状态 (`releases/latest.json`)</h3>
-            <p id="release-status" data-i18n="dl_rel_loading">正在读取本地清单 ./releases/latest.json…</p>
-            <div class="cta-row" style="margin-top: 16px; margin-bottom: 0;">
-              <a id="releases-link" class="btn btn-crimson" href="https://github.com/golsaysea/new-muse/releases" target="_blank" rel="noopener noreferrer" data-i18n="btn_releases">查看 GitHub Releases</a>
+
+          <article class="frost-card frost-card-highlight">
+            <div class="card-kicker">Firefox Companion · -Y English Workflow Edition</div>
+            <h3 data-i18n="dl_ff_t">配套火狐多账户管理-Y 插件 (v1.15.0-y)</h3>
+            <p data-i18n="dl_ff_b">独立维护的 -Y 联动版本（默认英语创作流）：新增单容器 Cookie 免密登录、权限管理与主号保护锁、以及 New-muse 双向账号与任务互通。</p>
+            <div class="cta-row dl-actions">
+              <a id="dl-ff-zip" class="btn btn-gold" href="https://github.com/golsaysea/new-muse/releases/latest/download/New-muse-Firefox-Companion-1.15.0-y.zip" target="_blank" rel="noopener noreferrer" data-i18n="btn_ff_zip">下载完整安装包 (.zip 含说明)</a>
+              <a id="dl-ff-xpi" class="btn btn-dark-outline" href="https://github.com/golsaysea/new-muse/releases/latest/download/New-muse-Firefox-Companion-1.15.0-y.xpi" target="_blank" rel="noopener noreferrer" data-i18n="btn_ff_xpi">直接下载扩展 (.xpi)</a>
+              <a class="btn btn-dark-outline" href="./help.html#install-firefox" data-i18n="btn_ff_guide">查看火狐安装步骤</a>
             </div>
           </article>
         </div>
@@ -161,16 +210,17 @@ npm run package:linux  # Linux .tar.gz</code></pre>
 
       <section id="privacy">
         <div class="panel-dark">
-          <h2 class="section-title" data-i18n="sec_priv_title">完全无外部“后台”的透明度承诺</h2>
+          <h2 class="section-title" data-i18n="sec_priv_title">完全开源、零后台、本地隐私铁律</h2>
           <p class="section-sub" data-i18n="sec_priv_body">
-            本站点已彻底移除原上游个人域名，更新检查默认关闭；客户端绝不收集设备指纹、账号、Cookie、对话提示词或日志。除你主动开启的更新清单检查与必要代理测速外，所有流量仅流向 Meta 官方 Muse 域名与你自己配置的本机 Agent。
+            New-muse 桌面端与配套火狐 -Y 插件均已彻底剥离无关第三方默认后台地址，更新检查默认关闭；软件绝不上传你的账号、Cookie、KeePass 主密码、提示词或素材。所有双端交互严格限定在你的本机 127.0.0.1 回环接口内完成。
           </p>
         </div>
       </section>
 
       <footer class="footer">
-        <span>❄ New-muse · Holiday Edition · MIT License (Adapted from Muse4AI)</span>
+        <span>❄ New-muse × Firefox Companion -Y · MIT Open Source</span>
         <span>
+          <a href="./help.html" data-i18n="footer_help">帮助中心</a> ·
           <a id="footer-repo" href="https://github.com/golsaysea/new-muse" target="_blank" rel="noopener noreferrer">GitHub</a> ·
           <a href="./releases/latest.json">latest.json</a>
         </span>

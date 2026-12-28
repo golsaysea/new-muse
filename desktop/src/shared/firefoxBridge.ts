@@ -105,6 +105,16 @@ export const FIREFOX_PLATFORM_META: Record<FirefoxPlatform, FirefoxPlatformMeta>
 };
 
 export const DEFAULT_FIREFOX_BRIDGE_URL = "http://127.0.0.1:19774";
+export const COMPANION_FIREFOX_VERSION = "1.15.0";
+export const COMPANION_FIREFOX_VARIANT = "y";
+export const COMPANION_FIREFOX_TAG = `${COMPANION_FIREFOX_VERSION}-${COMPANION_FIREFOX_VARIANT}`;
+export const COMPANION_FIREFOX_ZIP_NAME = `New-muse-Firefox-Companion-${COMPANION_FIREFOX_TAG}.zip`;
+export const COMPANION_FIREFOX_XPI_NAME = `New-muse-Firefox-Companion-${COMPANION_FIREFOX_TAG}.xpi`;
+export const COMPANION_FIREFOX_RELEASE_PAGE = "https://github.com/golsaysea/new-muse/releases/latest";
+export const COMPANION_FIREFOX_ZIP_URL = `https://github.com/golsaysea/new-muse/releases/latest/download/${COMPANION_FIREFOX_ZIP_NAME}`;
+export const COMPANION_FIREFOX_XPI_URL = `https://github.com/golsaysea/new-muse/releases/latest/download/${COMPANION_FIREFOX_XPI_NAME}`;
+export const COMPANION_HELP_PAGE_URL = "https://golsaysea.github.io/new-muse/help.html";
+export const COMPANION_PROMO_PAGE_URL = "https://golsaysea.github.io/new-muse/";
 
 export interface FirefoxBridgeConfig {
   enabled: boolean;
@@ -118,9 +128,27 @@ export interface FirefoxBridgeStatus {
   url: string;
   hasToken: boolean;
   version: string | null;
+  variant?: string | null;
+  defaultLanguage?: string | null;
+  interopReady?: boolean;
   activeTasks: number;
   summary: string;
   error: string | null;
+}
+
+export interface FirefoxInteropPermissionPolicy {
+  defaultLanguage: "en" | "zh";
+  allowListAccounts: boolean;
+  allowImportAccounts: boolean;
+  allowCookieSync: boolean;
+  allowDispatchTasks: boolean;
+  autoClearClipboardAfterCookieOp: boolean;
+  protectedContainers: string[];
+  autoApproveEnabled: boolean;
+  hardDangerLocked: true;
+  domainMode: "whitelist_only" | "blacklist_only" | "mixed";
+  domainWhitelist: string[];
+  domainBlacklist: string[];
 }
 
 export interface FirefoxTaskSummary {

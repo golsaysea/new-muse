@@ -1,0 +1,29 @@
+{
+  "abiVersion": 1,
+  "binary": "src/lib/bam-crypto.wasm",
+  "binaryBytes": 40284,
+  "exports": [
+    "bam_abi_version",
+    "bam_alloc",
+    "bam_argon2_derive",
+    "bam_chacha20_xor",
+    "bam_heap_used",
+    "bam_hmac_sha256",
+    "bam_salsa20_xor",
+    "bam_sha256",
+    "bam_sha512",
+    "bam_wipe_all",
+    "bam_wipe_region",
+    "memory"
+  ],
+  "maxBinaryBytes": 61440,
+  "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+  "rustflags": "-C target-feature=+simd128 -C link-arg=-zstack-size=131072",
+  "sha256": {
+    "rust/bam-crypto-wasm/Cargo.toml": "10344c52602e56110020c0c059a957022c4a1aa64e928bbdb8f1b62e9200d0ca",
+    "rust/bam-crypto-wasm/src/lib.rs": "a9fc2b4a752f4e14a283cfe8111e907ac47c3f808029667d127f55044a35344e",
+    "src/lib/bam-crypto.wasm": "756e0e4a81a61ec399fac2493210cea5268fca953316a137ee22fb785d02a8a5"
+  },
+  "target": "wasm32-unknown-unknown",
+  "version": "1.14.0"
+}

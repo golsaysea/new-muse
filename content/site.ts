@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.19",
+    date: "2026-12-28",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add pure in-memory KeePass (.kdbx 3.1/4.x & XML) offline unlock with exact-HTTPS-domain manual click-to-fill and 2FA TOTP copy; add single-domain Cookie JSON / Netscape burn-after-reading import & export (overwriting and clearing the clipboard immediately) plus PBKDF2+AES-GCM encrypted backups compatible with Firefox; add idle account window auto-hibernation & 1-click RAM reclaim across Muse and external browser windows; bundle an independently maintained companion Firefox Multi-Account Extension -Y (v1.15.0-y, English workflow default) with per-container Cookie login, Permission Manager & account protection locks, and live bidirectional New-muse <-> Firefox account/cookie/permission interop; and launch an upgraded bilingual Promo landing page and dedicated Online Help Center (help.html).",
+        vi: "Bổ sung mở khoá KeePass (.kdbx 3.1/4.x & XML) thuần trong bộ nhớ RAM kèm điền biểu mẫu thủ công theo đúng tên miền HTTPS và sao chép mã 2FA; bổ sung đồng bộ Cookie JSON / Netscape tự huỷ bảng tạm ngay sau khi nhập cùng tệp sao lưu mã hoá PBKDF2+AES-GCM tương thích Firefox; thêm chế độ tự ngủ đông cửa sổ tài khoản nhàn rỗi để tiết kiệm RAM; phát hành kèm tiện ích Firefox đa tài khoản bản độc lập -Y (v1.15.0-y) hỗ trợ nhập Cookie đăng nhập theo từng container, quản lý quyền & khoá bảo vệ tài khoản chính, đồng bộ hai chiều với New-muse và nâng cấp trang giới thiệu cùng Trung tâm trợ giúp trực tuyến.",
+        zh: "新增 KeePass（.kdbx 3.1/4.x 与 XML）离线纯内存解锁、精确 HTTPS 域名手动点选填表及 2FA 动态码复制；新增单域名 Cookie JSON / cookies.txt 阅后即焚快速同步（剪贴板导入后自动乱码覆写清空）及兼容火狐的 PBKDF2+AES-GCM 加密互导包；新增 Muse 与外接账号窗口闲置自动休眠瘦身与一键休眠；随发版附带独立维护的「火狐多账户管理-Y」配套插件（v1.15.0-y，英语语系优化），新增单容器 Cookie 免密登录、权限管理与主号保护锁及 New-muse ↔ 火狐双向账号/Cookie/权限互导；并上线全新中英双语推广主页与独立在线帮助中心（help.html）。",
+        ja: "メモリ内のみのKeePass (.kdbx 3.1/4.x) オフラインロック解除とHTTPS完全一致ドメイン手動入力、クリップボード自動消去付きCookie同期、アイドルウィンドウ自動休止を追加。さらに独自メンテナンスのFirefox連携拡張機能 -Y (v1.15.0-y：コンテナ別Cookieログイン・権限管理・双方向アカウント同期) および新しい紹介ページ・ヘルプセンターを同時公開しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.18",
     date: "2026-12-28",
     bytes: null,

@@ -7,12 +7,14 @@ on:
       - '**'
     paths:
       - 'desktop/**'
+      - 'companion/firefox-extension/**'
       - '.github/workflows/windows-release.yml'
     tags:
       - 'v*'
   pull_request:
     paths:
       - 'desktop/**'
+      - 'companion/firefox-extension/**'
       - '.github/workflows/windows-release.yml'
 
 permissions:
@@ -269,9 +271,38 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  companion-firefox:
+    name: Firefox Companion -Y (.xpi + .zip)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+      - name: Build and verify Firefox Companion -Y package
+        run: |
+          node companion/firefox-extension/scripts/build-companion.mjs --out-dir companion/firefox-extension/dist
+          cd companion/firefox-extension/dist
+          for f in *.sha256; do
+            sha256sum -c "$f"
+          done
+      - name: Upload Firefox Companion -Y artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: New-muse-Firefox-Companion-${{ github.run_number }}
+          path: |
+            companion/firefox-extension/dist/*.xpi
+            companion/firefox-extension/dist/*.zip
+            companion/firefox-extension/dist/*.sha256
+          if-no-files-found: error
+          retention-days: 30
+
   release:
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
-    needs: [package, macos, linux]
+    needs: [package, macos, linux, companion-firefox]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -288,10 +319,14 @@ jobs:
         with:
           name: New-muse-Linux-${{ github.run_number }}
           path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: New-muse-Firefox-Companion-${{ github.run_number }}
+          path: release
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" release/* --verify-tag --title "New-muse $RELEASE_TAG" --notes "New-muse Holiday Edition — Windows x64 (EXE installer & ZIP), macOS (Apple Silicon arm64 & Intel x64 DMG), and Linux x64 (tar.gz experimental) with SHA-256 checksums. Unsigned builds; preserves local data."
+          gh release create "$RELEASE_TAG" release/* --verify-tag --title "New-muse $RELEASE_TAG" --notes "New-muse $RELEASE_TAG + Firefox Multi-Account Companion -Y (v1.15.0-y) — Windows x64 (EXE installer & ZIP), macOS (Apple Silicon arm64 & Intel x64 DMG), Linux x64 (tar.gz), and companion Firefox -Y extension (.xpi & .zip bundle) with SHA-256 checksums. Unsigned builds; preserves local data."

@@ -6,15 +6,15 @@
 
 New-muse is a free, open-source, security-hardened desktop app (Holiday Edition, MIT) that turns each of your Muse accounts into a named AI employee with its own identity, memory and skills — and lets Claude, ChatGPT, Cursor or any MCP or REST agent brief and manage them.
 
-[**Christmas Website**](https://golsaysea.github.io/new-muse) ·
+[**Promo Site**](https://golsaysea.github.io/new-muse) ·
 [**Download**](https://golsaysea.github.io/new-muse/#download) ·
-[**Guide**](https://golsaysea.github.io/new-muse/#guide) ·
-[**For agents**](https://golsaysea.github.io/new-muse/#agents) ·
+[**Help Center**](https://golsaysea.github.io/new-muse/help.html) ·
+[**For agents**](https://golsaysea.github.io/new-muse/#connect) ·
 [Changelog](CHANGELOG.md) ·
 [Tiếng Việt](docs/README-vi.md)
 
 ![license MIT](https://img.shields.io/badge/license-MIT-1B6B4B?style=flat-square)
-![version 1.0.18 · Holiday Edition](https://img.shields.io/badge/version-1.0.18%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![version 1.0.19 · Holiday Edition](https://img.shields.io/badge/version-1.0.19%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![macOS arm64 + x64](https://img.shields.io/badge/macOS-arm64%20%2B%20x64-1B6B4B?style=flat-square)
 ![Linux x64 experimental](https://img.shields.io/badge/Linux%20x64-experimental-5F5A52?style=flat-square)
@@ -23,7 +23,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 
 > New-muse is an independent open-source derivative of [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), not affiliated with Meta or Muse. It runs locally on your own computer with zero telemetry and automatic GitHub Releases update checks verified by SHA-256. Following Muse's terms is your responsibility.
 
-**1.0.18 (Holiday Edition):** Merged Pro Creation Mode (Flow First/Last Frame & Multi-Ref Slots + Colab H3), Firefox Multi-Account Local Bridge (`127.0.0.1:19774` + Free Muse AI Dispatch), & Native Auto-Approver Firewall (Whitelist/Blacklist + Hard-Danger Lock + Compliant Smart Follow-ups + Audit Log). Build from source in `desktop/`, or download installers under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.19 + Firefox Companion -Y (`v1.15.0-y`):** Pure in-memory KeePass (`.kdbx`) offline unlock & exact-domain autofill, single-domain Cookie burn-after-reading sync & Firefox-compatible encrypted backups, idle window hibernation, independently maintained companion Firefox Multi-Account Extension `-Y` (per-container Cookie login, Permission Manager & account protection locks, bidirectional New-muse ↔ Firefox sync), plus upgraded bilingual Promo Site & Online Help Center (`help.html`). Build from source in `desktop/`, or download installers & Firefox `-Y` under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## One task, start to finish
 

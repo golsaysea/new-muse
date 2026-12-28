@@ -30,7 +30,13 @@ import type { VoiceService } from "./voiceService";
 import type { FirefoxBridgeService } from "./firefoxBridge";
 import type { AutoApproverService } from "./autoApprover";
 import type { AutoApproverConfig } from "../shared/autoApprover";
-import type { FirefoxPlatform, ProCreationParams } from "../shared/firefoxBridge";
+import type { FirefoxInteropPermissionPolicy, FirefoxPlatform, ProCreationParams } from "../shared/firefoxBridge";
+import type { KeePassService } from "./keepassService";
+import type { CookieSyncService } from "./cookieSyncService";
+import type { AccountWindowStats } from "../shared/idleHibernation";
+import type { InteropAccountRecord } from "../shared/cookieSync";
+import { EXTERNAL_PLATFORM_META, VALID_EXTERNAL_PLATFORMS, type ExternalPlatform as ExtPlat } from "../shared/externalAccounts";
+import type { WebContents } from "electron";
 
 // Command dispatcher: schema-validated input → coordinator/services (AC-SEC-02). Unknown commands are rejected.
 
@@ -40,10 +46,16 @@ export interface ShellOps {
   closeWindow(): void;
   quit(force: boolean): { needsConfirm: boolean; running: number };
   quitInfo(): { running: number };
-  openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee"): Promise<string | null>;
+  openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee" | "kdbx" | "keyfile" | "backup"): Promise<string | null>;
   pickFilesDialog?(kind: "mindmap" | "images"): Promise<string[]>;
   pickExecutable?(): Promise<string | null>;
   saveFileDialog(defaultName: string, ext: "csv" | "zip" | "md" | "opml" | "json"): Promise<string | null>;
+  copyText?(text: string): void;
+  accountWebContents?(targetKind: "muse" | "external", accountId: string): WebContents | null;
+  accountPartition?(targetKind: "muse" | "external", accountId: string): string | null;
+  windowStats?(): AccountWindowStats;
+  hibernateIdle?(includeToolWindows?: boolean): { hibernated: number; stats: AccountWindowStats };
+  setIdleMinutes?(minutes: number): AccountWindowStats;
   pickDirectory(): Promise<string | null>;
   openPath(p: string): Promise<string>;
   showItemInFolder(p: string): void;
@@ -111,6 +123,10 @@ export class IpcDispatcher {
       firefoxBridge?: FirefoxBridgeService | null;
       /** Build 6.13 — Native Auto-Approver & Domain Firewall. */
       autoApprover?: AutoApproverService | null;
+      /** Build 6.14 — Pure in-memory KeePass (.kdbx) unlock & click-to-fill. */
+      keepass?: KeePassService | null;
+      /** Build 6.14 — Burn-after-reading Cookie sync & Firefox-compatible encrypted account backup. */
+      cookieSync?: CookieSyncService | null;
       /** Optional fetch implementation for safe public URL image previews on Mind-Map cards. */
       fetchImpl?: typeof fetch;
     },
@@ -818,6 +834,338 @@ export class IpcDispatcher {
       case "approver.clearLogs":
         if (!this.opts.autoApprover) throw new CommandError("Bộ tự động phê duyệt chưa sẵn sàng", "unavailable");
         return this.opts.autoApprover.clearLogs();
+
+      // ---------- Build 6.14 (v1.0.19) — KeePass pure-memory unlock & click-to-fill
+      case "keepass.status":
+        if (!this.opts.keepass) throw new CommandError("KeePass vault is unavailable", "unavailable");
+        return this.opts.keepass.status();
+      case "keepass.pickFile": {
+        const kind = a.kind === "keyfile" ? "keyfile" : "kdbx";
+        return this.sh.openFileDialog(kind);
+      }
+      case "keepass.unlock":
+        if (!this.opts.keepass) throw new CommandError("KeePass vault is unavailable", "unavailable");
+        return this.opts.keepass.unlockFromFile({
+          filePath: String(a.filePath ?? ""),
+          password: String(a.password ?? ""),
+          keyFilePath: (a.keyFilePath as string | null | undefined) ?? null,
+          autoLockMinutes: typeof a.autoLockMinutes === "number" ? a.autoLockMinutes : undefined,
+        });
+      case "keepass.lock":
+        if (!this.opts.keepass) throw new CommandError("KeePass vault is unavailable", "unavailable");
+        return this.opts.keepass.lock();
+      case "keepass.setAutoLock":
+        if (!this.opts.keepass) throw new CommandError("KeePass vault is unavailable", "unavailable");
+        return this.opts.keepass.setAutoLockMinutes(Number(a.minutes ?? 15));
+      case "keepass.list":
+        if (!this.opts.keepass) throw new CommandError("KeePass vault is unavailable", "unavailable");
+        return this.opts.keepass.listEntries(typeof a.query === "string" ? a.query : undefined);
+      case "keepass.matchForAccount": {
+        if (!this.opts.keepass) throw new CommandError("KeePass vault is unavailable", "unavailable");
+        const targetKind = a.targetKind === "external" ? "external" : "muse";
+        const accId = String(a.accountId ?? "");
+        const wc = this.sh.accountWebContents?.(targetKind, accId) ?? null;
+        let url = wc && !wc.isDestroyed() ? wc.getURL() : "";
+        if (!url) {
+          if (targetKind === "muse") url = "https://muse.ai/";
+          else {
+            const ext = this.opts.externalAccounts?.getAccount(accId);
+            url = ext?.webUrl || String(a.fallbackUrl || "");
+          }
+        }
+        return {
+          url,
+          windowOpen: Boolean(wc && !wc.isDestroyed()),
+          matches: this.opts.keepass.matchForUrl(url),
+        };
+      }
+      case "keepass.fillAccount": {
+        if (!this.opts.keepass) throw new CommandError("KeePass vault is unavailable", "unavailable");
+        const targetKind = a.targetKind === "external" ? "external" : "muse";
+        const accId = String(a.accountId ?? "");
+        const wc = this.sh.accountWebContents?.(targetKind, accId) ?? null;
+        if (!wc || wc.isDestroyed()) {
+          throw new CommandError("请先打开该账号的浏览器登录窗口，再点击 KeePass 填表", "validation");
+        }
+        return this.opts.keepass.fillIntoWebContents(String(a.entryId ?? ""), wc);
+      }
+      case "keepass.copyTotp":
+        if (!this.opts.keepass) throw new CommandError("KeePass vault is unavailable", "unavailable");
+        return this.opts.keepass.copyTotp(String(a.entryId ?? ""));
+
+      // ---------- Build 6.14 (v1.0.19) — Cookie burn-after-reading sync & encrypted Firefox-compatible backup
+      case "cookies.import": {
+        if (!this.opts.cookieSync) throw new CommandError("Cookie 同步服务未就绪", "unavailable");
+        const targetKind = a.targetKind === "external" ? "external" : "muse";
+        const accId = String(a.accountId ?? "");
+        const partition = this.sh.accountPartition?.(targetKind, accId);
+        if (!partition) throw new CommandError("找不到目标账号会话分区", "not_found");
+        return this.opts.cookieSync.importToPartition(partition, String(a.rawText ?? ""), {
+          platformOrDomains: typeof a.platformOrDomains === "string" ? a.platformOrDomains : targetKind === "muse" ? "muse" : undefined,
+          fromClipboard: Boolean(a.fromClipboard),
+        });
+      }
+      case "cookies.export": {
+        if (!this.opts.cookieSync) throw new CommandError("Cookie 同步服务未就绪", "unavailable");
+        const targetKind = a.targetKind === "external" ? "external" : "muse";
+        const accId = String(a.accountId ?? "");
+        const partition = this.sh.accountPartition?.(targetKind, accId);
+        if (!partition) throw new CommandError("找不到目标账号会话分区", "not_found");
+        const exported = await this.opts.cookieSync.exportFromPartition(partition, {
+          platformOrDomains: typeof a.platformOrDomains === "string" ? a.platformOrDomains : targetKind === "muse" ? "muse" : undefined,
+        });
+        if (a.copyToClipboard && exported.cookies.length > 0) {
+          this.sh.copyText?.(JSON.stringify(exported.cookies, null, 2));
+        }
+        return exported;
+      }
+      case "cookies.exportBackup": {
+        if (!this.opts.cookieSync) throw new CommandError("Cookie 同步服务未就绪", "unavailable");
+        const includeCookies = Boolean(a.includeCookies);
+        const savePath = await this.sh.saveFileDialog(`New-muse-Firefox-Backup-${new Date().toISOString().slice(0, 10)}.json`, "json");
+        if (!savePath) return { canceled: true };
+        const accountsOut: Array<{
+          name: string;
+          group?: string;
+          email?: string;
+          platforms?: string[];
+          flow?: { email?: string; note?: string };
+          cookies?: import("../shared/cookieSync").StandardCookie[];
+        }> = [];
+        let cookieCount = 0;
+        for (const mAcc of c.repo.listAccounts()) {
+          const email = c.repo.getLoginEmailHint(mAcc.id) || "";
+          const ck = includeCookies
+            ? (await this.opts.cookieSync.exportFromPartition(`persist:acc-${mAcc.id}`, { platformOrDomains: "muse" })).cookies
+            : [];
+          cookieCount += ck.length;
+          accountsOut.push({
+            name: mAcc.alias,
+            group: "Muse",
+            email,
+            platforms: ["muse"],
+            flow: email ? { email } : undefined,
+            cookies: ck,
+          });
+        }
+        for (const ext of this.opts.externalAccounts?.listAccounts() ?? []) {
+          const part = this.sh.accountPartition?.("external", ext.id);
+          const ck =
+            includeCookies && part
+              ? (await this.opts.cookieSync.exportFromPartition(part, { platformOrDomains: ext.platform })).cookies
+              : [];
+          cookieCount += ck.length;
+          accountsOut.push({
+            name: ext.alias,
+            group: EXTERNAL_PLATFORM_META[ext.platform]?.label || ext.platform,
+            platforms: [ext.platform],
+            cookies: ck,
+          });
+        }
+        const env = await this.opts.cookieSync.sealEncryptedBackup(
+          {
+            v: 1,
+            at: Date.now(),
+            groups: [...new Set(accountsOut.map((x) => x.group).filter((g): g is string => Boolean(g)))],
+            accounts: accountsOut,
+          },
+          String(a.password ?? ""),
+        );
+        fs.writeFileSync(savePath, JSON.stringify(env, null, 2), "utf8");
+        return { canceled: false, path: savePath, accounts: accountsOut.length, cookies: cookieCount };
+      }
+      case "cookies.importBackup": {
+        if (!this.opts.cookieSync) throw new CommandError("Cookie 同步服务未就绪", "unavailable");
+        const filePath = await this.sh.openFileDialog("backup");
+        if (!filePath) return { canceled: true };
+        const raw = fs.readFileSync(filePath, "utf8");
+        const body = await this.opts.cookieSync.openEncryptedBackup(raw, String(a.password ?? ""));
+        const includeCookies = Boolean(a.includeCookies);
+        const existingExt = this.opts.externalAccounts?.listAccounts() ?? [];
+        let created = 0;
+        let matched = 0;
+        let cookiesImported = 0;
+        for (const item of body.accounts ?? []) {
+          const name = String(item?.name || "").trim();
+          if (!name) continue;
+          const rawPlat = String(item.platforms?.[0] || "").toLowerCase();
+          const plat: ExtPlat = VALID_EXTERNAL_PLATFORMS.has(rawPlat as ExtPlat)
+            ? (rawPlat as ExtPlat)
+            : rawPlat === "gpt"
+              ? "chatgpt"
+              : rawPlat === "arena"
+                ? "arena_ai"
+                : rawPlat === "flow" || rawPlat === "nanobanana" || rawPlat === "colab"
+                  ? "google_flow"
+                  : "social";
+          const found = existingExt.find((e) => e.alias.toLowerCase() === name.toLowerCase());
+          let targetId = found?.id ?? "";
+          if (found) {
+            matched++;
+          } else if (this.opts.externalAccounts) {
+            const added = this.opts.externalAccounts.createAccount({
+              platform: plat,
+              alias: name,
+              transport: "browser",
+              note: item.group ? `Imported from backup (${item.group})` : "Imported from encrypted backup",
+            });
+            targetId = added.id;
+            existingExt.push(added);
+            created++;
+          }
+          if (includeCookies && targetId && Array.isArray(item.cookies) && item.cookies.length > 0) {
+            const part = this.sh.accountPartition?.("external", targetId);
+            if (part) {
+              const res = await this.opts.cookieSync.importToPartition(part, JSON.stringify(item.cookies), {
+                platformOrDomains: "all",
+                fromClipboard: false,
+              });
+              cookiesImported += res.imported;
+            }
+          }
+        }
+        return { canceled: false, created, matched, cookiesImported };
+      }
+
+      // ---------- Build 6.14 (v1.0.19) — New-muse <-> Firefox -y Bidirectional Account / Cookie / Permission Sync
+      case "firefox.importAccounts": {
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        const includeCookies = Boolean(a.includeCookies);
+        const remote = await this.opts.firefoxBridge.fetchInteropAccounts({
+          includeCookies,
+          platform: typeof a.platform === "string" ? a.platform : undefined,
+        });
+        const existingExt = this.opts.externalAccounts?.listAccounts() ?? [];
+        let created = 0;
+        let matched = 0;
+        let cookiesImported = 0;
+        for (const item of remote.accounts) {
+          const name = String(item.name || "").trim();
+          if (!name) continue;
+          const firstPlat = String(item.platforms?.[0] || item.platform || "").toLowerCase();
+          const mappedPlat: ExtPlat = VALID_EXTERNAL_PLATFORMS.has(firstPlat as ExtPlat)
+            ? (firstPlat as ExtPlat)
+            : firstPlat === "gpt"
+              ? "chatgpt"
+              : firstPlat === "nanobanana" || firstPlat === "flow" || firstPlat === "colab"
+                ? "google_flow"
+                : firstPlat === "arena"
+                  ? "arena_ai"
+                  : "google_flow";
+          const found = existingExt.find((e) => e.alias.toLowerCase() === name.toLowerCase());
+          let targetId = found?.id ?? "";
+          if (found) {
+            matched++;
+          } else if (this.opts.externalAccounts) {
+            const added = this.opts.externalAccounts.createAccount({
+              platform: mappedPlat,
+              alias: name,
+              transport: "browser",
+              note: item.group ? `Synced from Firefox-Y (${item.group})` : "Synced from Firefox-Y",
+            });
+            targetId = added.id;
+            existingExt.push(added);
+            created++;
+          }
+          if (includeCookies && this.opts.cookieSync && targetId && Array.isArray(item.cookies) && item.cookies.length > 0) {
+            const part = this.sh.accountPartition?.("external", targetId);
+            if (part) {
+              const res = await this.opts.cookieSync.importToPartition(part, JSON.stringify(item.cookies), {
+                platformOrDomains: "all",
+                fromClipboard: false,
+              });
+              cookiesImported += res.imported;
+            }
+          }
+        }
+        return {
+          ok: true,
+          variant: remote.variant,
+          totalRemote: remote.accounts.length,
+          created,
+          matched,
+          cookiesImported,
+        };
+      }
+      case "firefox.pushAccounts": {
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        const includeCookies = Boolean(a.includeCookies);
+        const filterIds = Array.isArray(a.accountIds) && a.accountIds.length > 0 ? new Set(a.accountIds.map(String)) : null;
+        const payloadAccounts: InteropAccountRecord[] = [];
+        for (const mAcc of c.repo.listAccounts()) {
+          if (filterIds && !filterIds.has(mAcc.id)) continue;
+          const email = c.repo.getLoginEmailHint(mAcc.id) || "";
+          const ck =
+            includeCookies && this.opts.cookieSync
+              ? (await this.opts.cookieSync.exportFromPartition(`persist:acc-${mAcc.id}`, { platformOrDomains: "muse" })).cookies
+              : undefined;
+          payloadAccounts.push({
+            name: mAcc.alias,
+            group: "New-muse",
+            email,
+            platform: "muse",
+            platforms: ["muse"],
+            ...(ck && ck.length ? { cookies: ck } : {}),
+          });
+        }
+        for (const ext of this.opts.externalAccounts?.listAccounts() ?? []) {
+          if (filterIds && !filterIds.has(ext.id)) continue;
+          const part = this.sh.accountPartition?.("external", ext.id);
+          const ck =
+            includeCookies && this.opts.cookieSync && part
+              ? (await this.opts.cookieSync.exportFromPartition(part, { platformOrDomains: ext.platform })).cookies
+              : undefined;
+          payloadAccounts.push({
+            name: ext.alias,
+            group: EXTERNAL_PLATFORM_META[ext.platform]?.label || ext.platform,
+            platform: ext.platform,
+            platforms: [ext.platform],
+            ...(ck && ck.length ? { cookies: ck } : {}),
+          });
+        }
+        if (payloadAccounts.length === 0) {
+          throw new CommandError("没有可推送到火狐的账号", "validation");
+        }
+        return this.opts.firefoxBridge.pushInteropAccounts({
+          accounts: payloadAccounts,
+          syncCookies: includeCookies,
+        });
+      }
+      case "firefox.getPermissions":
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        return this.opts.firefoxBridge.getPermissions();
+      case "firefox.savePermissions":
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        return this.opts.firefoxBridge.savePermissions((a.patch ?? {}) as Partial<FirefoxInteropPermissionPolicy>);
+
+      // ---------- Build 6.14 (v1.0.19) — Idle Account Window Hibernation
+      case "accounts.windowStats":
+        return (
+          this.sh.windowStats?.() ?? {
+            museOpen: 0,
+            toolOpen: 0,
+            totalOpen: 0,
+            idleMinutes: 10,
+            hibernatedCount: 0,
+          }
+        );
+      case "accounts.hibernateIdle":
+        return (
+          this.sh.hibernateIdle?.(a.includeToolWindows !== false) ?? {
+            hibernated: 0,
+            stats: { museOpen: 0, toolOpen: 0, totalOpen: 0, idleMinutes: 10, hibernatedCount: 0 },
+          }
+        );
+      case "accounts.setIdleMinutes":
+        return (
+          this.sh.setIdleMinutes?.(Number(a.minutes ?? 10)) ?? {
+            museOpen: 0,
+            toolOpen: 0,
+            totalOpen: 0,
+            idleMinutes: Number(a.minutes ?? 10),
+            hibernatedCount: 0,
+          }
+        );
 
       // ---------- test-only
       case "__test.freeze": {

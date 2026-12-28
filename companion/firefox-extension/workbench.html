@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>审片台 - 火狐多账户管理</title>
+  <link rel="icon" type="image/svg+xml" href="icons/workbench.svg" />
+  <link rel="stylesheet" href="src/themes.css" />
+  <link rel="stylesheet" href="src/workbench.css" />
+  <script src="src/theme.js"></script>
+</head>
+<body data-left="open" data-view="cards" data-chat-open="1">
+  <div class="wb-app">
+    <!-- 顶部全局导航栏 (Frame.io V4 风格) -->
+    <header class="wb-topbar" aria-label="全局操作栏">
+      <div class="wb-top-left">
+        <button type="button" id="toggleLeftBtn" class="wb-top-btn wb-tasks-pill-btn" title="收起/展开左侧任务栏" aria-pressed="true">» 任务</button>
+        <span id="crumbText" class="wb-crumb" title="当前路径">全部批次 / 未选择</span>
+      </div>
+
+      <div class="wb-top-center">
+        <div class="wb-seg" role="group" aria-label="视图切换">
+          <button type="button" id="viewCardsBtn" class="wb-seg-btn" aria-pressed="true">卡片总览</button>
+          <button type="button" id="viewTheaterBtn" class="wb-seg-btn" aria-pressed="false">大屏审片</button>
+        </div>
+        <select id="queueStageFilter" class="wb-stage-select" aria-label="队列筛选">
+          <option value="all">全部</option>
+          <option value="review">待审核</option>
+          <option value="needs_fix">待返修</option>
+          <option value="approved">已审核</option>
+        </select>
+        <div id="queueCounter" class="wb-queue-counter" aria-label="审片队列计数">
+          <span class="wb-q-text">0 / 0</span>
+        </div>
+      </div>
+
+      <div class="wb-top-right">
+        <button type="button" id="toggleChatDrawerBtn" class="wb-top-btn" aria-pressed="true" title="展开/收起右侧 Muse 协作抽屉">
+          <svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Muse</span>
+          <span id="drawerBadge" class="wb-drawer-badge hidden">0</span>
+        </button>
+        <button type="button" id="openSettingsBtn" class="wb-top-btn wb-gear-btn" aria-label="设置" title="审片台设置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>设置</span></button>
+      </div>
+    </header>
+
+    <div id="cloudLockBanner" class="wb-cloud-lock-banner hidden" role="status">
+      <span id="cloudLockText">🔒 云端同步已锁定：请先在控制台解锁主密码，解锁后自动同步最新视频</span>
+      <button type="button" id="cloudLockRefreshBtn" class="wb-btn-xs">刷新</button>
+    </div>
+
+    <!-- 主工作区：左侧栏 + 中央舞台 + 批注栏 + 可收起 Muse 抽屉 -->
+    <div class="wb-workspace">
+      <div id="drawerScrim" class="wb-drawer-scrim hidden" aria-hidden="true"></div>
+      <!-- 左栏：审阅任务批次 -->
+      <aside id="wbSidebar" class="wb-sidebar" aria-label="审阅任务批次">
+        <section class="wb-side-section wb-side-batches">
+          <div class="wb-sec-head">
+            <span class="wb-sec-title">任务</span>
+            <div class="wb-sec-actions">
+              <button type="button" id="sidebarRefreshBtn" class="wb-mini-btn" title="刷新任务批次">刷新</button>
+              <button type="button" id="closeDrawerBtn" class="wb-mini-btn wb-drawer-close" title="收起任务栏" aria-label="收起任务栏">« 收起</button>
+            </div>
+          </div>
+          <select id="sidebarDateFilter" class="wb-sidebar-date-filter" aria-label="按日期筛选任务批次">
+            <option value="all">全部任务 (0 个批次)</option>
+          </select>
+          <div id="batchList" class="wb-batch-list"></div>
+        </section>
+      </aside>
+
+      <!-- 中央舞台：View A 卡片总览 / View B 大屏审阅 -->
+      <main id="stageCol" class="wb-stage" aria-label="交付物审阅主舞台">
+        <!-- View A: Frame.io v4 资产网格岛 -->
+        <section id="cardsView" class="wb-cards-view" aria-label="卡片总览">
+          <div class="wb-subbar">
+            <div id="stageFilters" class="wb-filter-group" role="group" aria-label="状态筛选">
+              <button type="button" class="wb-pill" data-filter="all" aria-pressed="true">全部</button>
+              <button type="button" class="wb-pill" data-filter="review" aria-pressed="false">待审核</button>
+              <button type="button" class="wb-pill" data-filter="needs_fix" aria-pressed="false">待返修</button>
+              <button type="button" class="wb-pill" data-filter="approved" aria-pressed="false">已审核</button>
+            </div>
+            <div class="wb-subbar-right">
+              <span id="assetCountLabel" class="wb-asset-count">0 个资产</span>
+              <button type="button" id="cleanApprovedBtn" class="wb-btn-xs" title="清理已审核视频">清理已审</button>
+              <button type="button" id="cleanAllReviewBtn" class="wb-btn-xs wb-btn-danger-ghost" title="一键清空审片台全部视频记录（不删除本地硬盘文件）">一键清空</button>
+              <button type="button" id="batchApproveBtn" class="wb-btn wb-btn-green hidden">批量审核通过</button>
+            </div>
+          </div>
+          <div id="cardGrid" class="wb-card-grid"></div>
+        </section>
+
+        <!-- View B: Frame.io V4 大屏审片播放器（100% 边到边纯黑舞台） -->
+        <section id="theaterView" class="wb-theater-view hidden" aria-label="大屏审片播放器">
+          <!-- 左侧竖排 9:16 缩略图胶片带（无多条时自动隐藏，避免左侧灰边） -->
+          <aside id="filmstrip" class="wb-filmstrip hidden" aria-label="审片队列缩略图"></aside>
+
+          <!-- 右侧播放器主体（暗房操作条 + 纯黑 9:16 竖屏电影舞台 + 极简 6 项底栏） -->
+          <div class="wb-theater-main">
+            <div class="wb-stage-topbar" aria-label="当前视频审片操作">
+              <button type="button" id="theaterStageBadgeBtn" class="wb-stage-badge-btn stage-review" title="点击切换审核状态">待审核</button>
+              <button type="button" id="captureFrameToChatBtn" class="wb-top-btn" title="截取当前画面（含标注）加入右侧 Muse 对话">📷 截当前画面进对话</button>
+              <button type="button" id="theaterApproveNextBtn" class="wb-btn wb-btn-green wb-approve-hero" title="标为已审核并自动跳下一条 (G)">✓ 标为已审核（下一条）</button>
+            </div>
+            <!-- 纯黑电影舞台，严格 9:16 竖屏居中 + 左右悬浮上一条/下一条切换钮 -->
+            <div id="playerStage" class="wb-player-stage">
+              <button type="button" id="stagePrevBtn" class="wb-stage-nav wb-stage-prev" title="上一条 (←)" aria-label="上一条">‹</button>
+              <div id="compareLeftWrap" class="wb-video-frame wb-compare-left hidden">
+                <span class="wb-compare-badge">对比版本</span>
+                <video id="compareVideoLeft" playsinline preload="auto" crossorigin="anonymous"></video>
+              </div>
+              <div id="mainPlayerWrap" class="wb-video-frame wb-main-player">
+                <video id="theaterVideo" playsinline preload="auto" crossorigin="anonymous"></video>
+                <canvas id="drawCanvas" class="wb-draw-canvas"></canvas>
+                <div id="playerEmpty" class="wb-player-empty hidden">
+                  <span class="wb-glass-play" aria-hidden="true"><svg class="wb-empty-play-svg" viewBox="0 0 24 24"><polygon points="9 6 19 12 9 18 9 6"/></svg></span>
+                  <span>暂无可播放成片</span>
+                </div>
+              </div>
+              <button type="button" id="stageNextBtn" class="wb-stage-nav wb-stage-next" title="下一条 (→)" aria-label="下一条">›</button>
+              <div id="stageDrawQuickBar" class="wb-stage-draw-quick hidden" role="toolbar" aria-label="快捷涂鸦操作">
+                <button type="button" id="stageUndoBtn" class="wb-mini-btn" title="撤销上一笔 (Ctrl+Z)">↩ 撤销</button>
+                <button type="button" id="stageClearDrawBtn" class="wb-mini-btn danger" title="清空涂鸦 (Esc)">✕ 清空</button>
+              </div>
+            </div>
+
+            <!-- 帧级精确时间轴 + Frame.io v4 40px 纯播放底栏（统一 16px SVG） -->
+            <div id="timelineWrap" class="wb-timeline-wrap">
+              <div id="timelineTrack" class="wb-timeline-track" role="slider" aria-label="视频播放进度">
+                <div id="tlFill" class="wb-tl-fill"><span class="wb-tl-thumb"></span></div>
+                <div id="tlRangeBar" class="wb-tl-range hidden">
+                  <div id="tlRangeStart" class="wb-tl-handle wb-tl-handle-start" title="拖动调整区间起点"></div>
+                  <div id="tlRangeEnd" class="wb-tl-handle wb-tl-handle-end" title="拖动调整区间终点"></div>
+                </div>
+                <div id="tlCommentDots" class="wb-tl-dots"></div>
+                <div id="timelineHoverTip" class="wb-tl-hover-tip hidden">00:00:00:00</div>
+              </div>
+
+              <div class="wb-controls-bar">
+                <div class="wb-ctrl-left">
+                  <button type="button" id="playBtn" class="wb-ctrl-btn wb-play-btn" title="播放 / 暂停 (Space)" aria-label="播放或暂停"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg></button>
+                  <div class="wb-vol-wrap">
+                    <button type="button" id="muteBtn" class="wb-ctrl-btn" title="静音 / 取消静音 (M)" aria-label="静音或取消静音"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+                    <div id="volPopover" class="wb-vol-popover" role="group" aria-label="音量滑块">
+                      <input id="volSlider" type="range" min="0" max="1" step="0.02" value="1" aria-label="音量调节" />
+                    </div>
+                  </div>
+                  <button type="button" id="speedBtn" class="wb-ctrl-btn" title="切换播放倍速">1.0x</button>
+                </div>
+
+                <div class="wb-ctrl-center">
+                  <button type="button" id="prevFrameBtn" class="wb-ctrl-btn wb-frame-btn" title="后退 1 帧 (,)">-1f</button>
+                  <span id="smpteReadout" class="wb-smpte-pill">00:00:00:00</span>
+                  <span id="fpsBadge" class="wb-fps-badge">30fps</span>
+                  <button type="button" id="nextFrameBtn" class="wb-ctrl-btn wb-frame-btn" title="前进 1 帧 (.)">+1f</button>
+                </div>
+
+                <div class="wb-ctrl-right">
+                  <div id="versionStrip" class="wb-version-strip hidden" aria-label="版本切换"></div>
+                  <button type="button" id="compareToggleBtn" class="wb-ctrl-btn hidden" aria-pressed="false" title="同屏对比 v1 / v2">v1/v2</button>
+                  <div class="wb-more-play-wrap">
+                    <button type="button" id="morePlayOptsBtn" class="wb-ctrl-btn" aria-haspopup="menu" aria-expanded="false" title="更多播放选项">⋯</button>
+                    <div id="morePlayOptsMenu" class="wb-more-play-menu hidden" role="menu">
+                      <button type="button" id="loopRangeBtn" class="wb-split-menu-item" role="menuitemcheckbox" aria-checked="false">单条循环</button>
+                      <button type="button" id="autoPlayNextBtn" class="wb-split-menu-item" role="menuitemcheckbox" aria-checked="false">自动连播下一条</button>
+                      <button type="button" id="deleteCurrentSlotBtn" class="wb-split-menu-item wb-menu-danger" role="menuitem">删除当前视频</button>
+                    </div>
+                  </div>
+                  <button type="button" id="fullscreenBtn" class="wb-ctrl-btn" title="全屏播放" aria-label="全屏播放"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <div id="resizerStageInsp" class="wb-col-resizer" role="separator" aria-orientation="vertical" title="拖动调节舞台与批注栏宽度（双击恢复默认）"></div>
+
+      <!-- 中栏：Frame.io v4 纯注释栏 -->
+      <aside id="inspectorCol" class="wb-inspector-col" aria-label="帧级批注栏">
+        <div class="wb-insp-head">
+          <div id="commentFilterWrap" class="wb-insp-drop-wrap">
+            <button type="button" id="commentFilterBtn" class="wb-insp-filter-btn" aria-haspopup="menu" aria-expanded="false">
+              <span id="commentFilterLabel">所有批注</span>
+              <span id="commentCountBadge" class="wb-insp-count">0</span>
+              <span class="wb-caret">▾</span>
+            </button>
+            <div id="commentFilterMenu" class="wb-insp-popover hidden" role="menu" aria-label="筛选批注">
+              <button type="button" class="wb-insp-menu-item active" data-cfilter="all" role="menuitem"><span>所有批注</span><span class="wb-menu-count" data-cfcount="all">0</span></button>
+              <button type="button" class="wb-insp-menu-item" data-cfilter="pending" role="menuitem"><span>待修改</span><span class="wb-menu-count" data-cfcount="pending">0</span></button>
+              <button type="button" class="wb-insp-menu-item" data-cfilter="ai_done_pending_review" value="ai_done_pending_review" role="menuitem"><span>AI 已改好 · 待复审</span><span class="wb-menu-count" data-cfcount="ai_done_pending_review">0</span></button>
+              <button type="button" class="wb-insp-menu-item" data-cfilter="blocked" role="menuitem"><span>卡住待确认</span><span class="wb-menu-count" data-cfcount="blocked">0</span></button>
+              <button type="button" class="wb-insp-menu-item" data-cfilter="confirmed" role="menuitem"><span>已确认通过</span><span class="wb-menu-count" data-cfcount="confirmed">0</span></button>
+            </div>
+          </div>
+
+          <div class="wb-insp-actions">
+            <div class="wb-insp-drop-wrap">
+              <button type="button" id="commentAttrFilterBtn" class="wb-icon-mini" aria-haspopup="menu" aria-expanded="false" title="按属性筛选" aria-label="按属性筛选"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></button>
+              <div id="commentAttrMenu" class="wb-insp-popover wb-insp-popover-right hidden" role="menu" aria-label="属性筛选">
+                <button type="button" class="wb-insp-menu-item" data-cattr="all" role="menuitemradio" aria-checked="true"><span>全部</span></button>
+                <button type="button" class="wb-insp-menu-item" data-cattr="shapes" role="menuitemradio" aria-checked="false"><span>仅含画框标注</span></button>
+                <button type="button" class="wb-insp-menu-item" data-cattr="unresolved" role="menuitemradio" aria-checked="false"><span>仅未完成</span></button>
+                <button type="button" class="wb-insp-menu-item" data-cattr="timestamp" role="menuitemradio" aria-checked="false"><span>仅含时间戳</span></button>
+              </div>
+            </div>
+
+            <div class="wb-insp-drop-wrap">
+              <button type="button" id="commentSortBtn" class="wb-icon-mini" aria-haspopup="menu" aria-expanded="false" title="排序方式" aria-label="排序方式"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M11 18h2"/></svg></button>
+              <div id="commentSortMenu" class="wb-insp-popover wb-insp-popover-right hidden" role="menu" aria-label="批注排序">
+                <button type="button" class="wb-insp-menu-item" data-csort="timecode" role="menuitemradio" aria-checked="true"><span>时间码</span></button>
+                <button type="button" class="wb-insp-menu-item" data-csort="oldest" role="menuitemradio" aria-checked="false"><span>最早</span></button>
+                <button type="button" class="wb-insp-menu-item" data-csort="newest" role="menuitemradio" aria-checked="false"><span>最新</span></button>
+                <button type="button" class="wb-insp-menu-item" data-csort="confirmed" role="menuitemradio" aria-checked="false"><span>已完成优先</span></button>
+              </div>
+            </div>
+
+            <button type="button" id="commentSearchBtn" class="wb-icon-mini" aria-pressed="false" title="搜索批注" aria-label="搜索批注"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+
+            <div class="wb-insp-drop-wrap">
+              <button type="button" id="commentMoreBtn" class="wb-icon-mini" aria-haspopup="menu" aria-expanded="false" title="更多操作" aria-label="更多操作">⋯</button>
+              <div id="commentMoreMenu" class="wb-insp-popover wb-insp-popover-right hidden" role="menu" aria-label="批注更多操作">
+                <button type="button" id="pushToOriginBtn" class="wb-insp-menu-item" role="menuitem" title="将未解决批注与四维坐标发给原制作修改"><span>发给原制作修改</span></button>
+                <button type="button" id="pushToLeaderBtn" class="wb-insp-menu-item" role="menuitem" title="将未解决批注与四维坐标转交本组组长重派"><span>转交组长重派</span></button>
+                <button type="button" id="copyRevisionBtn" class="wb-insp-menu-item" role="menuitem" title="复制四维修改单"><span>复制修改单</span></button>
+                <button type="button" id="confirmAllCommentsBtn" class="wb-insp-menu-item" role="menuitem"><span>全部确认通过</span></button>
+              </div>
+            </div>
+            <span id="pushMenuToggleBtn" class="hidden" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div id="commentSearchBar" class="wb-insp-search-bar hidden">
+          <svg class="wb-svg wb-search-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="commentSearchInput" type="search" class="wb-insp-search-input" placeholder="搜索批注…" aria-label="搜索批注" />
+          <button type="button" id="commentSearchCancelBtn" class="wb-mini-btn">取消</button>
+        </div>
+
+        <!-- 纯注释面板 -->
+        <div id="commentsPane" class="wb-insp-pane">
+          <div id="commentList" class="wb-comment-list"></div>
+
+          <div class="wb-comment-dock">
+            <!-- 高仿 Frame.io V4 极简 2 行底栏 + 原地切换纯图标画笔条 -->
+            <div class="wb-comment-composer">
+              <div class="wb-composer-row1">
+                <span id="commentTimePill" class="wb-time-pill">00:00:00:00</span>
+                <button type="button" id="clearTimestampBtn" class="wb-ts-clear" title="移除时间戳" aria-label="移除时间戳">×</button>
+                <span id="composerDrawBadge" class="wb-composer-draw-badge hidden"><span id="composerDrawCount">0处</span></span>
+                <textarea id="commentInput" class="wb-comment-input" rows="1" placeholder="发表批注…"></textarea>
+              </div>
+
+              <div id="composerNormalBar" class="wb-composer-row2">
+                <div class="wb-comment-tools-left">
+                  <button type="button" id="toggleTimestampBtn" class="wb-icon-mini active" aria-pressed="true" title="绑定 / 移除时间戳" aria-label="绑定或移除时间戳"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/></svg></button>
+                  <button type="button" id="setRangeBtn" class="wb-icon-mini" title="设置区间起止" aria-label="设置区间起止"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6v12M20 6v12M4 12h16"/></svg></button>
+                  <button type="button" id="toggleDrawBarBtn" class="wb-icon-mini wb-draw-toggle-btn" aria-pressed="false" title="画笔标注（默认框选）" aria-label="画笔标注"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                </div>
+                <div class="wb-comment-tools-right">
+                  <button type="button" id="saveCommentBtn" class="wb-save-pill-btn" title="仅保存批注到列表 (Enter)">存批注</button>
+                  <button type="button" id="pushToMuseBtn" class="wb-push-pill-btn" title="保存批注并打包发给原制作 Muse">发给 Muse</button>
+                </div>
+              </div>
+
+              <!-- 原地互斥切换纯图标画笔条（零高度膨胀） -->
+              <div id="drawBar" class="wb-draw-bar hidden" role="toolbar" aria-label="画笔标注工具">
+                <button type="button" id="drawBackBtn" class="wb-draw-icon-btn" title="返回批注工具" aria-label="返回"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
+                <span class="wb-tb-sep"></span>
+                <div class="wb-draw-inline-group" role="group" aria-label="标注工具">
+                  <button type="button" class="wb-tool-btn active" data-tool="box" aria-pressed="true" title="框选 (R)" aria-label="框选"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+                  <button type="button" class="wb-draw-icon-btn" data-tool="arrow" aria-pressed="false" title="箭头 (A)" aria-label="箭头"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="9 5 19 5 19 15"/></svg></button>
+                  <button type="button" class="wb-draw-icon-btn" data-tool="pen" aria-pressed="false" title="画笔 (P)" aria-label="画笔"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                  <button type="button" class="wb-draw-icon-btn" data-tool="cross" aria-pressed="false" title="打叉 (X)" aria-label="打叉"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+                </div>
+                <span class="wb-tb-sep"></span>
+                <div class="wb-draw-inline-group" role="group" aria-label="画笔颜色">
+                  <button type="button" class="wb-color-btn active" data-color="red" aria-pressed="true" title="红：修错"><span class="wb-dot wb-dot-red"></span></button>
+                  <button type="button" class="wb-color-btn" data-color="yellow" aria-pressed="false" title="黄：运镜"><span class="wb-dot wb-dot-yellow"></span></button>
+                  <button type="button" class="wb-color-btn" data-color="green" aria-pressed="false" title="绿：保护"><span class="wb-dot wb-dot-green"></span></button>
+                </div>
+                <span class="wb-tb-sep"></span>
+                <div class="wb-draw-inline-group" role="group" aria-label="画布操作">
+                  <button type="button" id="undoDrawBtn" class="wb-draw-icon-btn" title="撤销上一笔 (Ctrl+Z)" aria-label="撤销"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>
+                  <button type="button" id="clearDrawBtn" class="wb-draw-icon-btn" title="清空当前标注" aria-label="清空"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div id="resizerInspChat" class="wb-col-resizer" role="separator" aria-orientation="vertical" title="拖动调节批注栏与 AI 栏宽度（双击恢复默认）"></div>
+
+      <!-- 右栏：可收起 Muse 助手协作抽屉 -->
+      <aside id="chatCol" class="wb-chat-col" aria-label="Muse 助手协作对话">
+        <div class="wb-chat-header">
+          <div class="wb-role-picker-wrap">
+            <button type="button" id="rolePickerBtn" class="wb-role-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+              <span id="rolePickerDot" class="wb-tok-dot"></span>
+              <span id="rolePickerLabel">AI 助手 · 未选择</span>
+              <span class="wb-caret">▾</span>
+            </button>
+            <div id="rolePickerMenu" class="wb-role-picker-menu hidden" role="listbox" aria-label="选择 AI 助手"></div>
+          </div>
+          <div class="wb-chat-tool-btns">
+            <button type="button" id="focusOrigTabBtn" class="wb-btn-xs" title="切换到对应容器原标签页">看原窗</button>
+            <button type="button" id="resetGroupSessionBtn" class="wb-btn-xs" title="为当前工作组开启全新隔离会话">新开会话</button>
+            <button type="button" id="clearThreadBtn" class="wb-btn-xs wb-btn-danger-ghost" title="清空当前对话显示">清空</button>
+          </div>
+        </div>
+
+        <div id="alertBanner" class="wb-alert-banner hidden" role="alert"></div>
+
+        <div id="chatStream" class="wb-chat-stream" aria-live="polite"></div>
+
+        <div class="wb-chat-composer-wrap">
+          <button type="button" id="scrollChatBottomBtn" class="wb-scroll-bottom-btn hidden" title="回到底部">↓ 回到底部</button>
+          <div id="mentionPopup" class="wb-mention-popup hidden" role="listbox" aria-label="选择 @ 提及成员"></div>
+          <div class="wb-chat-composer">
+            <div id="pendingImgs" class="wb-pending-imgs hidden"></div>
+            <textarea id="chatInput" class="wb-chat-input" rows="2" placeholder="给当前组长 / 组员发消息，输入 @ 选择成员…"></textarea>
+            <div class="wb-chat-foot">
+              <div class="wb-row">
+                <button type="button" id="pickImgBtn" class="wb-attach-circle" title="附加本地图片" aria-label="附加图片"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+                <input id="imgFileInput" type="file" accept="image/*" multiple class="hidden" />
+                <span id="museBusyStatus" class="wb-muse-busy hidden">Muse 正在执行中…</span>
+              </div>
+              <div class="wb-row">
+                <button type="button" id="stopMuseGenBtn" class="wb-stop-pill-btn hidden" title="立即打断当前生成">⏹ 停止</button>
+                <button type="button" id="sendChatBtn" class="wb-send-circle" title="发送消息 (Enter)" aria-label="发送消息"><svg class="wb-svg" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 设置弹窗：多分组与团队 / 一键配置 -->
+  <dialog id="settingsDialog" class="wb-dialog" closedby="any" aria-label="审片台设置">
+    <div class="wb-dialog-card">
+      <div class="wb-dialog-head">
+        <strong>审片台配置 · 多分组与团队</strong>
+        <button type="button" id="closeSettingsBtn" class="wb-icon-btn" aria-label="关闭">✕</button>
+      </div>
+
+      <div id="oneClickSetupResult" class="wb-token-progress hidden" role="status" aria-live="polite"></div>
+
+      <!-- 多分组与团队 -->
+      <div id="stabGroups" class="wb-stab-body">
+        <div class="wb-wg-toolbar">
+          <strong>工作分组（每组独立配本组组长与组员；单兵组只选本组组长即可）</strong>
+          <div class="wb-row">
+            <button type="button" id="importSidebarGroupsBtn" class="wb-btn-xs">从侧边栏导入分组</button>
+            <button type="button" id="addWorkGroupBtn" class="wb-btn-xs wb-btn-primary">+ 新建分组</button>
+          </div>
+        </div>
+
+        <div class="wb-groups-layout">
+          <div id="cfgWorkGroupList" class="wb-group-list" role="listbox" aria-label="工作分组列表"></div>
+          <div id="cfgGroupEditor" class="wb-group-editor">
+            <div class="wb-group-editor-head">
+              <input id="wgNameInput" type="text" class="wb-wg-name-input" placeholder="分组名称..." aria-label="分组名称" />
+              <div class="wb-row">
+                <button type="button" id="wgBindGroupTokensBtn" class="wb-btn-xs wb-btn-primary" title="为当前分组的组长与组员一键获取官方 Token 并自动同步凭证">⚡ 本组获取 Token</button>
+                <button type="button" id="deleteWorkGroupBtn" class="wb-btn-xs wb-btn-danger-ghost">删除分组</button>
+              </div>
+            </div>
+            <div class="wb-field wb-wg-skill-box">
+              <span class="wb-field-label-row">
+                <label for="wgSkillText">本组 Skill 文件（.md，仅存文件库，不自动注入对话）</label>
+                <span class="wb-row">
+                  <span id="wgSkillMeta" class="wb-muted">未配置</span>
+                  <button type="button" id="wgSkillImportBtn" class="wb-btn-xs">导入 .md</button>
+                  <button type="button" id="wgSkillClearBtn" class="wb-btn-xs wb-btn-danger-ghost">清空</button>
+                  <input id="wgSkillFileInput" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" class="hidden" />
+                </span>
+              </span>
+              <textarea id="wgSkillText" class="wb-wg-skill-input" rows="3" placeholder="可选：导入或编辑本组 .md Skill 文件（仅存文件库，按需读取）…"></textarea>
+            </div>
+            <div class="wb-field">
+              <span class="wb-field-label-row"><label for="wgLeaderSelect">★ 本组组长（单兵组只选组长即可）</label><span id="wgLeaderTokenBadge" class="wb-tok-badge">⚪ 未绑</span></span>
+              <div class="wb-leader-select-row">
+                <select id="wgLeaderSelect"></select>
+                <button type="button" id="wgLeaderBindBtn" class="wb-btn-xs wb-tok-action-btn" title="为当前选中的组长获取或刷新官方 SDK Token">获取 Token</button>
+              </div>
+            </div>
+            <div class="wb-member-picker-head">
+              <strong>勾选本组组员</strong>
+              <div class="wb-row">
+                <select id="cfgGroupFilter" aria-label="按侧边栏分组筛选"></select>
+                <input id="cfgAcctSearch" type="search" placeholder="搜索容器名..." />
+              </div>
+            </div>
+            <div id="wgMemberPickerList" class="wb-member-picker"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wb-dialog-foot">
+        <div class="wb-row">
+          <span id="cfgSaveStatus" class="wb-status-msg"></span>
+        </div>
+        <div class="wb-row">
+          <button type="button" id="cancelSettingsBtn" class="wb-btn">取消</button>
+          <button type="button" id="saveSettingsBtn" class="wb-btn wb-btn-primary">保存配置</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 图片放大灯箱 -->
+  <dialog id="lightboxDialog" class="wb-lightbox" closedby="any" aria-label="图片预览">
+    <div class="wb-lightbox-inner">
+      <button type="button" id="closeLightboxBtn" class="wb-btn-xs">关闭</button>
+      <img id="lightboxImg" alt="预览大图" />
+    </div>
+  </dialog>
+
+  <!-- 确认操作弹窗 -->
+  <dialog id="wbConfirmDialog" class="wb-dialog wb-confirm-dialog" closedby="any" aria-labelledby="wbConfirmTitle" aria-describedby="wbConfirmMsg">
+    <div class="wb-confirm-card">
+      <div class="wb-dialog-head">
+        <strong id="wbConfirmTitle">确认操作</strong>
+        <button type="button" id="wbConfirmCloseBtn" class="wb-icon-btn" aria-label="关闭">✕</button>
+      </div>
+      <div class="wb-confirm-body">
+        <p id="wbConfirmMsg" class="wb-confirm-msg"></p>
+      </div>
+      <div class="wb-dialog-foot wb-confirm-foot">
+        <button type="button" id="wbConfirmCancelBtn" class="wb-btn">取消</button>
+        <button type="button" id="wbConfirmOkBtn" class="wb-btn wb-btn-danger">确定</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="wbToast" class="wb-toast hidden" role="status"></div>
+
+  <script src="src/wb-player-draw.js"></script>
+  <script src="src/workbench.js"></script>
+</body>
+</html>

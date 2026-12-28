@@ -49,6 +49,9 @@ import { SessionMicGuard } from "./micPrompt";
 import { VoiceService } from "./voiceService";
 import { FirefoxBridgeService } from "./firefoxBridge";
 import { AutoApproverService } from "./autoApprover";
+import { KeePassService } from "./keepassService";
+import { CookieSyncService, makeClipboardOverwriteNoise } from "./cookieSyncService";
+import { clampIdleHibernateMinutes, DEFAULT_TOOL_IDLE_MINUTES, shouldHibernateToolWindow } from "../shared/idleHibernation";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
 import { MediaStore } from "./media";
@@ -623,6 +626,25 @@ async function boot(): Promise<void> {
     fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
     log: (l, s, m, d) => logger.log(l, s, m, d),
   });
+  const burnClipboard = () => {
+    try {
+      clipboard.writeText(makeClipboardOverwriteNoise());
+      clipboard.clear();
+    } catch {
+      /* clipboard may be unavailable in headless mode */
+    }
+  };
+  const keepassService = new KeePassService({
+    now: () => Date.now(),
+    copyText: (text) => clipboard.writeText(text),
+    burnClipboard,
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+  });
+  const cookieSyncService = new CookieSyncService({
+    burnClipboard,
+    readClipboard: () => clipboard.readText(),
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+  });
   // The work given to employees: each turn is a “Hỏi đáp” job that only the employee's own account may run.
   const tasks = new TaskService(
     employeeStore,
@@ -659,6 +681,39 @@ async function boot(): Promise<void> {
   );
   const toolWindows = new Map<string, BrowserWindow>();
   const toolWindowLabels = new Map<string, string>();
+  const toolWindowLastUse = new Map<string, number>();
+  let toolIdleMinutes = clampIdleHibernateMinutes(repo.getMeta("idle_hibernate_minutes") ?? DEFAULT_TOOL_IDLE_MINUTES);
+  let totalHibernatedCount = 0;
+  const hibernateToolWindows = (forceManual = false): number => {
+    const now = Date.now();
+    let closed = 0;
+    for (const [slot, tw] of [...toolWindows.entries()]) {
+      if (tw.isDestroyed()) {
+        toolWindows.delete(slot);
+        toolWindowLastUse.delete(slot);
+        continue;
+      }
+      const act = {
+        visible: tw.isVisible(),
+        focused: tw.isFocused(),
+        lastUse: toolWindowLastUse.get(slot) ?? 0,
+      };
+      if (shouldHibernateToolWindow(act, now, toolIdleMinutes, forceManual)) {
+        toolMicGuard.revoke(tw, { mute: true, lockWebrtc: true, reloadIfActive: false });
+        tw.destroy();
+        toolWindows.delete(slot);
+        toolWindowLastUse.delete(slot);
+        closed++;
+        totalHibernatedCount++;
+      }
+    }
+    if (closed > 0) logger.log("info", "browser", "hibernated idle tool windows", { closed, forceManual });
+    return closed;
+  };
+  const toolIdleTimer = setInterval(() => {
+    if (!quitting) hibernateToolWindows(false);
+  }, 60_000);
+  toolIdleTimer.unref?.();
   const toolSessionProxies = new Map<Session, string>();
   const toolPermissionWired = new WeakSet<Session>();
   const toolMicGuard = new SessionMicGuard();
@@ -782,6 +837,13 @@ async function boot(): Promise<void> {
       });
       createdWin.on("hide", () => {
         toolMicGuard.revoke(createdWin, { mute: true, lockWebrtc: true, reloadIfActive: true });
+        toolWindowLastUse.set(safeSlot, Date.now());
+      });
+      createdWin.on("focus", () => {
+        toolWindowLastUse.set(safeSlot, Date.now());
+      });
+      createdWin.on("blur", () => {
+        toolWindowLastUse.set(safeSlot, Date.now());
       });
       win.webContents.setWindowOpenHandler(({ url: popupUrl }) =>
         isOpenableUrl(popupUrl)
@@ -800,9 +862,12 @@ async function boot(): Promise<void> {
       win.on("closed", () => {
         toolMicGuard.forget(wcId);
         if (toolWindows.get(safeSlot) === win) toolWindows.delete(safeSlot);
+        toolWindowLastUse.delete(safeSlot);
       });
       toolWindows.set(safeSlot, win);
+      toolWindowLastUse.set(safeSlot, Date.now());
     }
+    toolWindowLastUse.set(safeSlot, Date.now());
     win.webContents.setAudioMuted(false);
     win.webContents.setWebRTCIPHandlingPolicy(
       webrtcPolicyForWindow({ hasDedicatedProxy: !!boundProxy, windowVisible: true }),
@@ -1300,6 +1365,8 @@ async function boot(): Promise<void> {
     void api.shutdown();
     void coord.stop();
     accounts.closeAll();
+    clearInterval(toolIdleTimer);
+    keepassService.lock();
     for (const tw of toolWindows.values()) {
       if (!tw.isDestroyed()) tw.destroy();
     }
@@ -1349,7 +1416,13 @@ async function boot(): Promise<void> {
               ? [{ name: "Tệp đính kèm", extensions: ["csv", "txt", "md", "json", "pdf", "png", "jpg", "jpeg", "webp", "mp4"] }]
               : kind === "employee"
                 ? [{ name: "Gói nhân viên", extensions: ["zip"] }]
-                : [{ name: "Danh sách proxy", extensions: ["txt", "csv"] }];
+                : kind === "kdbx"
+                  ? [{ name: "KeePass Database", extensions: ["kdbx", "xml"] }]
+                  : kind === "keyfile"
+                    ? [{ name: "KeePass Key File", extensions: ["key", "keyx", "xml", "*"] }]
+                    : kind === "backup"
+                      ? [{ name: "Encrypted Account Backup", extensions: ["json"] }]
+                      : [{ name: "Danh sách proxy", extensions: ["txt", "csv"] }];
       // Test mode: E2E scripts cannot drive the native dialog, so they name the employee package up front.
       if (TEST && kind === "employee" && process.env.NEW_MUSE_TEST_OPEN_FILE) return process.env.NEW_MUSE_TEST_OPEN_FILE;
       const r = await dialog.showOpenDialog(mainWindow!, { properties: ["openFile"], filters });
@@ -1370,6 +1443,70 @@ async function boot(): Promise<void> {
       if (TEST && process.env.NEW_MUSE_TEST_SAVE_DIR) return path.join(process.env.NEW_MUSE_TEST_SAVE_DIR, safe);
       const r = await dialog.showSaveDialog(mainWindow!, { defaultPath: path.join(app.getPath("documents"), safe), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
       return r.canceled ? null : r.filePath ?? null;
+    },
+    copyText: (text) => clipboard.writeText(text),
+    accountPartition: (targetKind, accountId) => {
+      if (targetKind === "muse") return `persist:acc-${accountId}`;
+      const ext = externalAccounts.getAccount(accountId);
+      if (!ext) return null;
+      return `persist:tool-${safeToolSlot(ext.sessionSlot)}`;
+    },
+    accountWebContents: (targetKind, accountId) => {
+      if (targetKind === "muse") return accounts.visibleWebContents(accountId);
+      const ext = externalAccounts.getAccount(accountId);
+      if (!ext) return null;
+      const tw = toolWindows.get(safeToolSlot(ext.sessionSlot));
+      return tw && !tw.isDestroyed() ? tw.webContents : null;
+    },
+    windowStats: () => {
+      const museOpen = accounts.openWindowCount();
+      let toolOpen = 0;
+      for (const tw of toolWindows.values()) {
+        if (!tw.isDestroyed()) toolOpen++;
+      }
+      return {
+        museOpen,
+        toolOpen,
+        totalOpen: museOpen + toolOpen,
+        idleMinutes: toolIdleMinutes,
+        hibernatedCount: totalHibernatedCount,
+      };
+    },
+    hibernateIdle: (includeToolWindows = true) => {
+      const mClosed = accounts.hibernateIdleNow();
+      totalHibernatedCount += mClosed;
+      const tClosed = includeToolWindows ? hibernateToolWindows(true) : 0;
+      const museOpen = accounts.openWindowCount();
+      let toolOpen = 0;
+      for (const tw of toolWindows.values()) {
+        if (!tw.isDestroyed()) toolOpen++;
+      }
+      return {
+        hibernated: mClosed + tClosed,
+        stats: {
+          museOpen,
+          toolOpen,
+          totalOpen: museOpen + toolOpen,
+          idleMinutes: toolIdleMinutes,
+          hibernatedCount: totalHibernatedCount,
+        },
+      };
+    },
+    setIdleMinutes: (minutes) => {
+      toolIdleMinutes = clampIdleHibernateMinutes(minutes);
+      repo.setMeta("idle_hibernate_minutes", String(toolIdleMinutes));
+      const museOpen = accounts.openWindowCount();
+      let toolOpen = 0;
+      for (const tw of toolWindows.values()) {
+        if (!tw.isDestroyed()) toolOpen++;
+      }
+      return {
+        museOpen,
+        toolOpen,
+        totalOpen: museOpen + toolOpen,
+        idleMinutes: toolIdleMinutes,
+        hibernatedCount: totalHibernatedCount,
+      };
     },
     // Build 3.0 "Install for Claude Code": test mode may name a scratch home so E2E never touches the real profile.
     homeDir: () => (TEST && process.env.NEW_MUSE_TEST_HOME ? process.env.NEW_MUSE_TEST_HOME : app.getPath("home")),
@@ -1516,6 +1653,8 @@ async function boot(): Promise<void> {
     voice: voiceService,
     firefoxBridge,
     autoApprover,
+    keepass: keepassService,
+    cookieSync: cookieSyncService,
     fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
   });
 

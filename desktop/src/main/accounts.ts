@@ -442,6 +442,44 @@ export class AccountManager implements AccountUi {
     }
   }
 
+  /** Number of live Muse/Vibes BrowserWindows currently allocated in RAM. */
+  openWindowCount(): number {
+    let n = 0;
+    for (const w of this.windows.values()) {
+      if (!w.isDestroyed()) n++;
+    }
+    return n;
+  }
+
+  /** Returns the account's live Muse WebContents when visible (for manual KeePass click-to-fill). */
+  visibleWebContents(accountId: string): WebContents | null {
+    const w = this.windows.get(slotKey(accountId, "muse"));
+    if (!w || w.isDestroyed() || !w.isVisible()) return null;
+    return w.webContents;
+  }
+
+  /** Manually hibernates all non-visible, non-busy Muse/Vibes pages immediately to free RAM (sessions stay intact). */
+  hibernateIdleNow(): number {
+    let closed = 0;
+    for (const [key, w] of [...this.windows]) {
+      if (w.isDestroyed()) continue;
+      const { accountId, site } = slotOf(key);
+      const inUse = (this.host.activeSite?.(accountId) ?? "muse") === site;
+      const visible =
+        w.isVisible() ||
+        w.getChildWindows().some((c) => !c.isDestroyed() && c.isVisible()) ||
+        (site === "muse" && this.extra.hasOpen(accountId));
+      const busy = (this.host.busy?.(accountId) ?? false) && inUse;
+      const loggingIn = this.loginWaiters.has(key);
+      const previewing = this.previews.has(accountId) && inUse;
+      if (visible || busy || loggingIn || previewing) continue;
+      this.throttled.delete(key);
+      this.dropWindow(key, w);
+      closed++;
+    }
+    return closed;
+  }
+
   adapter(accountId: string): MuseAdapter {
     let a = this.adapters.get(accountId);
     if (!a) {

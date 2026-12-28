@@ -1,4 +1,11 @@
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, Copy, Download, ExternalLink, FileText, ImageOff, Lightbulb, Search, Sparkles, TerminalSquare, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, Cookie, Copy, Download, ExternalLink, FileText, Flame, ImageOff, KeyRound, Lightbulb, Search, Shield, Sparkles, TerminalSquare, X } from "lucide-react";
+import {
+  COMPANION_FIREFOX_TAG,
+  COMPANION_FIREFOX_XPI_URL,
+  COMPANION_FIREFOX_ZIP_URL,
+  COMPANION_HELP_PAGE_URL,
+  COMPANION_PROMO_PAGE_URL,
+} from "@shared/firefoxBridge";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AGENTS,
@@ -119,6 +126,7 @@ export function Guide({ slug }: { slug?: string }) {
       </aside>
 
       <div ref={articleRef} className="scroll-area min-w-0 flex-1 pb-10" id="guide-article">
+        <CompanionGuideHub locale={locale} onOpenUrl={(url) => setAsk({ url })} />
         {article ? <Article d={article} locale={locale} onOpenLink={openLink} onWeb={(url) => setAsk({ url })} /> : <NotFoundArticle first={first} locale={locale} />}
       </div>
 
@@ -147,6 +155,121 @@ export function Guide({ slug }: { slug?: string }) {
         }}
       />
     </div>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ companion -Y & v1.0.19 quick hub
+
+function CompanionGuideHub({ locale, onOpenUrl }: { locale: Locale; onOpenUrl: (url: string) => void }) {
+  const isZh = locale === "zh";
+  const L = (zh: string, en: string) => (isZh ? zh : en);
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <section className="mb-6 rounded-2xl border border-orange-500/30 bg-surface/85 p-5 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Flame className="size-4 text-orange-500" aria-hidden />
+            <h2 className="text-base font-semibold text-ink">
+              {L(
+                `New-muse + 火狐多账户插件 -Y (v${COMPANION_FIREFOX_TAG}) 双端联动与安全中心`,
+                `New-muse + Firefox Companion -Y (v${COMPANION_FIREFOX_TAG}) Synergy & Security Guide`,
+              )}
+            </h2>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">
+            {L(
+              "用免费 Muse AI 员工写脚本/分镜，一键派单给配套火狐 -Y 多容器批量出图/出视频；支持单容器 Cookie 免密登录、双端账号互导、KeePass 纯内存填表与权限管理。",
+              "Draft scripts & prompts with free Muse AI employees, then 1-click dispatch to Firefox Companion -Y containers (Flow / Colab H3 / ChatGPT). Includes Cookie burn-sync, bidirectional account import/export, KeePass RAM autofill, and Permission Manager.",
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="primary" icon={<Download className="size-3.5" />} onClick={() => onOpenUrl(COMPANION_FIREFOX_ZIP_URL)}>
+            {L("下载火狐插件 -Y (.zip)", "Download Firefox -Y (.zip)")}
+          </Button>
+          <Button size="sm" icon={<Download className="size-3.5" />} onClick={() => onOpenUrl(COMPANION_FIREFOX_XPI_URL)}>
+            .xpi
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => navigate("/settings/firefox")}>
+            {L("火狐桥接设置", "Firefox Bridge")}
+          </Button>
+          <Button size="sm" variant="ghost" icon={<ExternalLink className="size-3.5" />} onClick={() => onOpenUrl(COMPANION_HELP_PAGE_URL)}>
+            {L("在线帮助页", "Online Help")}
+          </Button>
+          <Button size="sm" variant="ghost" icon={<ExternalLink className="size-3.5" />} onClick={() => onOpenUrl(COMPANION_PROMO_PAGE_URL)}>
+            {L("推广展示页", "Promo Page")}
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-ink hover:underline"
+        >
+          <ChevronRight className={cx("size-3.5 transition-transform", expanded && "rotate-90")} />
+          {expanded
+            ? L("收起双端联动与安全功能速查", "Hide quick walkthrough")
+            : L("展开 4 步联动教程：安装 -Y 插件 · Cookie 免密登录 · 双端互导 · KeePass & 权限管理", "Expand 4-step walkthrough: Install -Y · Cookie Login · Sync · KeePass & Permissions")}
+        </button>
+      </div>
+
+      {expanded && (
+        <div className="mt-3 grid grid-cols-1 gap-3 text-xs leading-relaxed text-ink-2 md:grid-cols-2">
+          <div className="rounded-xl border border-line bg-surface/60 p-3">
+            <div className="flex items-center gap-1.5 font-semibold text-ink">
+              <Flame className="size-3.5 text-orange-500" />
+              {L("1. 安装火狐 -Y 插件并连通本机桥接", "1. Install Firefox -Y & Connect Bridge")}
+            </div>
+            <p className="mt-1">
+              {L(
+                "点击上方「下载火狐插件 -Y」获取 .xpi，在 Firefox 打开 about:addons（从文件安装）或 about:debugging 载入；再打开 New-muse「设置 → 火狐桥接」核对 http://127.0.0.1:19774 即可连通。",
+                "Download the -Y .xpi above, install via about:addons or about:debugging in Firefox, then connect to http://127.0.0.1:19774 under New-muse Settings → Firefox Bridge.",
+              )}
+            </p>
+          </div>
+          <div className="rounded-xl border border-line bg-surface/60 p-3">
+            <div className="flex items-center gap-1.5 font-semibold text-ink">
+              <Cookie className="size-3.5 text-accent-ink" />
+              {L("2. 单容器 Cookie 免密登录 & 阅后即焚", "2. Single-Container Cookie Login & Burn-Sync")}
+            </div>
+            <p className="mt-1">
+              {L(
+                "在火狐 -Y 侧边栏右键任意容器 →「🍪 导入 Cookies 免密登录」粘贴 JSON 或 cookies.txt 即可登录；在 New-muse「账号配置 → Cookie 阅后即焚同步」导入后会自动乱码覆写并清空剪贴板。",
+                "Right-click any container in Firefox -Y sidebar → Import Cookies to sign in directly. In New-muse Accounts → Cookie Burn-Sync, clipboard contents are overwritten and cleared right after import.",
+              )}
+            </p>
+          </div>
+          <div className="rounded-xl border border-line bg-surface/60 p-3">
+            <div className="flex items-center gap-1.5 font-semibold text-ink">
+              <KeyRound className="size-3.5 text-accent-ink" />
+              {L("3. KeePass 纯内存填表 & 闲置休眠", "3. KeePass RAM Autofill & Idle Hibernation")}
+            </div>
+            <p className="mt-1">
+              {L(
+                "在「账号配置 → KeePass 填表库」离线解锁 .kdbx，主密码与密码永不落盘；按当前 HTTPS 精确域名手动点选填表。顶部可一键休眠闲置窗口，保留登录态同时大幅降低多开内存。",
+                "Unlock .kdbx purely in RAM under Accounts → KeePass Autofill (zero disk persistence, exact HTTPS domain match). Use Sleep Idle to reclaim RAM while preserving persistent logins.",
+              )}
+            </p>
+          </div>
+          <div className="rounded-xl border border-line bg-surface/60 p-3">
+            <div className="flex items-center gap-1.5 font-semibold text-ink">
+              <Shield className="size-3.5 text-ok-ink" />
+              {L("4. 双端权限管理 & 主号保护锁", "4. Dual Permission Controls & Account Lock")}
+            </div>
+            <p className="mt-1">
+              {L(
+                "New-muse 与火狐 -Y 均默认关闭自动审批、硬锁死付款/删除等高危操作；火狐 -Y 本机 Cookie 同步默认关闭，且支持为重要主号容器加锁保护，并可在 New-muse 设置页统一管控。",
+                "Both New-muse and Firefox -Y default Auto-Approve OFF and hard-lock payment/delete actions. Local Cookie sync defaults OFF and important containers can be write-locked.",
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

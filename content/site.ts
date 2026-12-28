@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.18",
+    date: "2026-12-28",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Merge Pro Creation Mode directly into the Studio Composer & Batch Editor (platform-adaptive model selector, Google Flow first/last frame vs 1–4 multi-reference slots with 1-click frame swap, aspect ratio, duration, resolution, and Colab H3 multi/mv modes); add a local loopback Firefox Multi-Account Manager Bridge (127.0.0.1:19774 with OS-Vault Bearer Token) enabling both Studio/Batches and free Muse AI employees (via 1-click dispatch buttons in direct & group chats) to drive low-RAM multi-container video generation; and add a hardened Native Auto-Approver & Domain Firewall (hard-locked manual confirmation on payments/deletes/publishing, editable domain whitelist/blacklist with consecutive-block alerts, compliant anti-loop smart follow-ups, and a 4-card daily audit log).",
+        vi: "Tích hợp Chế độ sáng tạo chuyên nghiệp ngay trong khung nhập Studio & Hàng loạt (chọn mô hình theo nền tảng, chế độ khung đầu/cuối với nút đổi chỗ hoặc 1–4 ảnh tham chiếu cho Google Flow, tỉ lệ, thời lượng, độ phân giải và Colab H3); thêm Cầu nối cục bộ 127.0.0.1 tới trình duyệt Firefox đa tài khoản (Token lưu mã hoá trong Vault) để cả Studio, Hàng loạt và nhân viên AI Muse miễn phí đều có thể đẩy trực tiếp sang Firefox tạo video tiết kiệm RAM; đồng thời bổ sung Bộ tự động phê duyệt & Tường lửa tên miền tích hợp (khoá cứng thủ công cho thanh toán/xoá/đăng công khai, danh sách trắng/đen kèm cảnh báo chặn liên tiếp, quy tắc tiếp sức chống lặp vô hạn và nhật ký kiểm toán theo ngày).",
+        zh: "将「专业创作模式」直接融合进工作台对话输入框与批量堆叠（切换 Google Flow / Nano Banana / Colab H3 / ChatGPT / 火狐引擎自动亮出对应模型、首尾帧含一键互换或 1~4 张多参考图槽位、画幅比例、时长与分辨率）；新增本机「火狐多账户管理」回环桥接（127.0.0.1:19774，Token 加密存系统保险箱），让工作台、批次及免费 Muse AI 员工单聊/群聊均可一键派单至火狐多容器低内存出片；并原生吸收加固版「智能自动审批与域名防火墙」（高危支付/删号/公开发布硬锁人工确认、黑白名单与连续拦截告警、合规防空转智能跟进规则表及今日汇总审计日志）。",
+        ja: "プロ制作パラメータ（Google Flowの最初/最終フレーム・複数参照画像・モデル・アスペクト比・Colab H3など）をスタジオ入力欄とバッチへ直接統合し、ローカルのFirefoxマルチアカウント管理ブリッジ（127.0.0.1:19774）および無料Muse AIスタッフからのワンクリック動画生成ディスパッチ、さらに強化されたネイティブ自動承認＆ドメインファイアウォールを追加しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.17",
     date: "2026-12-28",
     bytes: null,

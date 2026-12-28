@@ -40,7 +40,7 @@ export function staffHooks(staff: () => Staff | null): StaffHooks {
 }
 
 /** The task service's view of the app: a turn is one “Hỏi đáp” job that only the employee's account may run. */
-export function taskHost(coord: Coordinator, repo: Repo, base: Pick<TaskHost, "now" | "emit" | "log" | "notify">): TaskHost {
+export function taskHost(coord: Coordinator, repo: Repo, base: Pick<TaskHost, "now" | "emit" | "log" | "notify" | "evaluateAutoApprove">): TaskHost {
   return {
     ...base,
     account: (id) => coord.account(id),

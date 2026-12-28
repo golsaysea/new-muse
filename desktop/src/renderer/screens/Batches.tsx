@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlertTriangle, CheckCircle2, Download, FileText, FolderOpen, Globe, Image as ImageIcon, Layers, Pause, Play, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileText, Flame, FolderOpen, Globe, Image as ImageIcon, Layers, Pause, Play, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CSV_SAMPLE, summarize } from "@shared/batchParse";
 import { BATCH_MAX_JOBS, REPEAT_MAX } from "@shared/constants";
@@ -9,6 +9,7 @@ import {
   formatExternalAccountPref,
   parseExternalAccountPref,
 } from "@shared/externalAccounts";
+import { FIREFOX_PLATFORMS, FIREFOX_PLATFORM_META, type FirefoxPlatform } from "@shared/firefoxBridge";
 import { formatDateTime, formatNumber, formatElapsed } from "@shared/format";
 import type { Account, Batch, BatchRow, BatchSettings, CapabilityKey, Job, JobKind, JobMode } from "@shared/types";
 import { Avatar } from "../components/Avatar";
@@ -140,6 +141,11 @@ export function BatchEditor({ draft }: { draft?: Batch }) {
   const [name, setName] = useState(draft?.name ?? "");
   const [settings, setSettings] = useState<BatchSettings>(draft?.settings ?? { kind: "image", mode: "text", accountPref: "auto", repeat: 1 });
   const extTarget = useMemo(() => parseExternalAccountPref(settings.accountPref), [settings.accountPref]);
+  const ffPlatform: FirefoxPlatform | null = useMemo(() => {
+    if (!settings.accountPref.startsWith("ff:")) return null;
+    const id = settings.accountPref.slice(3) as FirefoxPlatform;
+    return (FIREFOX_PLATFORMS as readonly string[]).includes(id) ? id : null;
+  }, [settings.accountPref]);
   const [rows, setRows] = useState<BatchRow[]>(draft?.rows ?? []);
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState<string | undefined>();
@@ -187,6 +193,33 @@ export function BatchEditor({ draft }: { draft?: Batch }) {
   const save = async (start: boolean) => {
     setBusy(start ? "start" : "save");
     try {
+      if (ffPlatform && start) {
+        const prompts: string[] = [];
+        for (const r of rows) {
+          if (r.error || !r.prompt.trim()) continue;
+          const reps = Math.max(1, Math.min(REPEAT_MAX, r.repeat || 1));
+          for (let i = 0; i < reps; i++) prompts.push(r.prompt.trim());
+        }
+        const meta = FIREFOX_PLATFORM_META[ffPlatform];
+        await call("firefox.submit", {
+          platform: ffPlatform,
+          batchName: name.trim() || `Batch_${meta.shortLabel}`,
+          prompts,
+          params: { model: meta.defaultModel, aspect: meta.aspects[0] ?? "9:16" },
+        });
+        pushToast(
+          {
+            tone: "ok",
+            title: t("Đã gửi sang Firefox ({platform}) · {count} lượt", {
+              platform: meta.shortLabel,
+              count: prompts.length,
+            }),
+          },
+          3400,
+        );
+        navigate("/settings/firefox", { replace: true });
+        return;
+      }
       if (extTarget && start) {
         const prompts: string[] = [];
         for (const r of rows) {
@@ -227,7 +260,7 @@ export function BatchEditor({ draft }: { draft?: Batch }) {
     }
   };
 
-  const unsupported = (k: JobKind, m: JobMode) => !extTarget && caps && !caps[(k === "chat" ? "chat.text" : `${k}.${m}`) as CapabilityKey];
+  const unsupported = (k: JobKind, m: JobMode) => !ffPlatform && !extTarget && caps && !caps[(k === "chat" ? "chat.text" : `${k}.${m}`) as CapabilityKey];
   const garbled = text.includes("\uFFFD");
 
   return (
@@ -330,16 +363,34 @@ export function BatchEditor({ draft }: { draft?: Batch }) {
                     }
                     return extItems.length ? ([{ label: "", separator: true } as const, ...extItems]) : [];
                   })(),
+                  { label: "", separator: true } as const,
+                  ...FIREFOX_PLATFORMS.map((pid) => {
+                    const meta = FIREFOX_PLATFORM_META[pid];
+                    const pref = `ff:${pid}`;
+                    return {
+                      label: `Firefox · ${meta.shortLabel}`,
+                      detail: meta.defaultModel,
+                      icon: <Flame className="size-3.5 text-orange-500" />,
+                      checked: settings.accountPref === pref,
+                      onSelect: () => setSettings((s) => ({ ...s, accountPref: pref, kind: meta.kind === "image" ? "image" : "video" })),
+                    };
+                  }),
                 ]}
                 trigger={(p) => (
-                  <Button size="sm" icon={extTarget ? <Globe className="size-3.5 text-cyan-600" /> : undefined} {...p}>
-                    {extTarget
-                      ? (() => {
-                          const acc = extTarget.accountId ? externalAccounts.find((a) => a.id === extTarget.accountId) : null;
-                          const label = t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel);
-                          return acc ? `${label} · ${acc.alias}` : t("{platform} · Tự động", { platform: label });
-                        })()
-                      : (accounts.find((a) => a.id === settings.accountPref)?.alias ?? t("Tự động"))}
+                  <Button
+                    size="sm"
+                    icon={ffPlatform ? <Flame className="size-3.5 text-orange-500" /> : extTarget ? <Globe className="size-3.5 text-cyan-600" /> : undefined}
+                    {...p}
+                  >
+                    {ffPlatform
+                      ? `Firefox · ${FIREFOX_PLATFORM_META[ffPlatform].shortLabel}`
+                      : extTarget
+                        ? (() => {
+                            const acc = extTarget.accountId ? externalAccounts.find((a) => a.id === extTarget.accountId) : null;
+                            const label = t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel);
+                            return acc ? `${label} · ${acc.alias}` : t("{platform} · Tự động", { platform: label });
+                          })()
+                        : (accounts.find((a) => a.id === settings.accountPref)?.alias ?? t("Tự động"))}
                   </Button>
                 )}
               />

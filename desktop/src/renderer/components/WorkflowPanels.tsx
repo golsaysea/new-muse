@@ -30,6 +30,7 @@ import { classifyMuseAccountsForBind } from "@shared/employee/accounts";
 import { mergeDictatedText } from "@shared/voice";
 import { markReplySeenForAutoSpeak, speakReplyIfAuto } from "../lib/voice";
 import { AutoSpeakToggle, SpeakReplyButton, VoiceInputButton } from "./VoiceControls";
+import { FirefoxReplyDispatchBar } from "../screens/SettingsApproverFirefox";
 import type { Group } from "@shared/employee/groups";
 import type { EmployeeView, Task } from "@shared/employee/types";
 import { t } from "@shared/i18n";
@@ -2168,16 +2169,19 @@ export function EmployeeDirectChatPane({
                     {graph && mountedTools.length > 0 && turn.answer.text.trim().length > 0 && (
                       <BrowserReplyActions graphId={graph.id} replyText={turn.answer.text} tools={mountedTools} />
                     )}
-                    {onExtractToCanvas && turn.answer.text.trim().length > 0 && (
-                      <div className="mt-2 flex items-center justify-end border-t border-line/50 pt-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onExtractToCanvas(turn.answer!.text, pendingPrompt?.sourceNodeId ?? null)}
-                          className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
-                        >
-                          <Lightbulb className="size-3" />
-                          <span>{t("Tách thành nhánh sơ đồ")}</span>
-                        </button>
+                    {turn.answer.text.trim().length > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-line/50 pt-1.5">
+                        <FirefoxReplyDispatchBar replyText={turn.answer.text} />
+                        {onExtractToCanvas && (
+                          <button
+                            type="button"
+                            onClick={() => onExtractToCanvas(turn.answer!.text, pendingPrompt?.sourceNodeId ?? null)}
+                            className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
+                          >
+                            <Lightbulb className="size-3" />
+                            <span>{t("Tách thành nhánh sơ đồ")}</span>
+                          </button>
+                        )}
                       </div>
                     )}
                     {turn.answer.choices && turn.answer.choices.length > 0 && turn.no === detail.turns[detail.turns.length - 1]?.no && (

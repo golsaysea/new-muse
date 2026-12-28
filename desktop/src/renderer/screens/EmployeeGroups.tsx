@@ -47,6 +47,7 @@ import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBi
 import { mergeDictatedText } from "@shared/voice";
 import { markReplySeenForAutoSpeak, speakReplyIfAuto } from "../lib/voice";
 import { AutoSpeakToggle, SpeakReplyButton, VoiceInputButton } from "../components/VoiceControls";
+import { FirefoxReplyDispatchBar } from "./SettingsApproverFirefox";
 import { GroupMindMap } from "../components/GroupMindMap";
 import { ImportMindMapDialog, SendMindMapToMuseDialog } from "../components/MindMapMuseBridgeDialogs";
 import { WorkflowCanvas } from "../components/WorkflowCanvas";
@@ -2477,16 +2478,19 @@ function GroupSessionRoom({
               {!isUser && graph && mountedTools.length > 0 && m.content.trim().length > 0 && (
                 <BrowserReplyActions graphId={graph.id} replyText={m.content} tools={mountedTools} />
               )}
-              {!isUser && onExtractToCanvas && m.content.trim().length > 0 && (
-                <div className="mt-2 flex items-center justify-end border-t border-line/50 pt-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onExtractToCanvas(m.content)}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
-                  >
-                    <Lightbulb className="size-3" />
-                    <span>{t("Tách thành nhánh sơ đồ")}</span>
-                  </button>
+              {!isUser && m.content.trim().length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-line/50 pt-1.5">
+                  <FirefoxReplyDispatchBar replyText={m.content} />
+                  {onExtractToCanvas && (
+                    <button
+                      type="button"
+                      onClick={() => onExtractToCanvas(m.content)}
+                      className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-200"
+                    >
+                      <Lightbulb className="size-3" />
+                      <span>{t("Tách thành nhánh sơ đồ")}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>

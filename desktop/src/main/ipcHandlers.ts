@@ -27,6 +27,10 @@ import type { WorkflowService } from "./workflow/service";
 import type { ExternalAccountService } from "./externalAccounts";
 import type { ExternalAccountState, ExternalAspectRatio, ExternalJobKind, ExternalPlatform, ExternalTransport } from "../shared/externalAccounts";
 import type { VoiceService } from "./voiceService";
+import type { FirefoxBridgeService } from "./firefoxBridge";
+import type { AutoApproverService } from "./autoApprover";
+import type { AutoApproverConfig } from "../shared/autoApprover";
+import type { FirefoxPlatform, ProCreationParams } from "../shared/firefoxBridge";
 
 // Command dispatcher: schema-validated input → coordinator/services (AC-SEC-02). Unknown commands are rejected.
 
@@ -103,6 +107,10 @@ export class IpcDispatcher {
       externalAccounts?: ExternalAccountService | null;
       /** Build 6.11 — Privacy-first in-app voice input & Whisper transcription. */
       voice?: VoiceService | null;
+      /** Build 6.13 — Local loopback bridge to Firefox Multi-Account Manager. */
+      firefoxBridge?: FirefoxBridgeService | null;
+      /** Build 6.13 — Native Auto-Approver & Domain Firewall. */
+      autoApprover?: AutoApproverService | null;
       /** Optional fetch implementation for safe public URL image previews on Mind-Map cards. */
       fetchImpl?: typeof fetch;
     },
@@ -752,6 +760,64 @@ export class IpcDispatcher {
           accountId: (a.accountId as string | null | undefined) ?? null,
           language: a.language as "zh" | "en" | "auto" | undefined,
         });
+
+      // ---------- Build 6.13 — Firefox Local Engine Bridge
+      case "firefox.getConfig":
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        return this.opts.firefoxBridge.getConfig();
+      case "firefox.saveConfig":
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        return this.opts.firefoxBridge.saveConfig({
+          enabled: a.enabled as boolean | undefined,
+          url: a.url as string | undefined,
+          token: a.token as string | null | undefined,
+        });
+      case "firefox.status":
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        return this.opts.firefoxBridge.status();
+      case "firefox.submit":
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        return this.opts.firefoxBridge.submit({
+          platform: a.platform as FirefoxPlatform,
+          batchName: a.batchName as string | undefined,
+          prompts: Array.isArray(a.prompts) ? (a.prompts as string[]) : [],
+          referenceIds: Array.isArray(a.referenceIds) ? (a.referenceIds as string[]) : undefined,
+          params: a.params as Partial<ProCreationParams> | undefined,
+        });
+      case "firefox.listTasks":
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        return this.opts.firefoxBridge.listTasks(typeof a.limit === "number" ? a.limit : 30);
+      case "firefox.taskAction":
+        if (!this.opts.firefoxBridge) throw new CommandError("Cầu nối Firefox chưa sẵn sàng", "unavailable");
+        return this.opts.firefoxBridge.taskAction({
+          action: a.action as "pause" | "resume" | "cancel" | "retry",
+          taskId: a.taskId as string | undefined,
+          platform: a.platform as string | undefined,
+        });
+
+      // ---------- Build 6.13 — Native Auto-Approver & Domain Firewall
+      case "approver.get":
+        if (!this.opts.autoApprover) throw new CommandError("Bộ tự động phê duyệt chưa sẵn sàng", "unavailable");
+        return this.opts.autoApprover.snapshot();
+      case "approver.save":
+        if (!this.opts.autoApprover) throw new CommandError("Bộ tự động phê duyệt chưa sẵn sàng", "unavailable");
+        return this.opts.autoApprover.saveConfig((a.patch ?? {}) as Partial<AutoApproverConfig>);
+      case "approver.updateDomain":
+        if (!this.opts.autoApprover) throw new CommandError("Bộ tự động phê duyệt chưa sẵn sàng", "unavailable");
+        return this.opts.autoApprover.updateDomainList(
+          a.listType as "whitelist" | "blacklist",
+          String(a.domain ?? ""),
+          a.action as "add" | "remove",
+        );
+      case "approver.resetBlacklist":
+        if (!this.opts.autoApprover) throw new CommandError("Bộ tự động phê duyệt chưa sẵn sàng", "unavailable");
+        return this.opts.autoApprover.resetBlacklist();
+      case "approver.ackAlert":
+        if (!this.opts.autoApprover) throw new CommandError("Bộ tự động phê duyệt chưa sẵn sàng", "unavailable");
+        return this.opts.autoApprover.ackAlert();
+      case "approver.clearLogs":
+        if (!this.opts.autoApprover) throw new CommandError("Bộ tự động phê duyệt chưa sẵn sàng", "unavailable");
+        return this.opts.autoApprover.clearLogs();
 
       // ---------- test-only
       case "__test.freeze": {

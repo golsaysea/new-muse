@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { DEFAULT_PRO_PARAMS, type ProCreationParams } from "@shared/firefoxBridge";
 import type { JobKind, JobMode, Site } from "@shared/types";
 
 // Composer draft lives outside the Studio component so cards, library and lightbox can prefill it.
@@ -38,10 +39,24 @@ export interface Draft {
   /** Build 2.0 — Hỏi đáp: attachments (kept apart from image/video references) and the conversation to continue. */
   chatFiles: RefView[];
   conversation: DraftConversation | null;
+  /** Build 6.13 — Pro Creation parameters merged into Composer (Flow model/first-last frame/aspect/duration, Colab H3, etc.). */
+  proParams: ProCreationParams;
   focusTick: number;
 }
 
-let draft: Draft = { prompt: "", kind: "image", mode: "text", references: [], repeat: 1, accountPref: "auto", site: "muse", chatFiles: [], conversation: null, focusTick: 0 };
+let draft: Draft = {
+  prompt: "",
+  kind: "image",
+  mode: "text",
+  references: [],
+  repeat: 1,
+  accountPref: "auto",
+  site: "muse",
+  chatFiles: [],
+  conversation: null,
+  proParams: { ...DEFAULT_PRO_PARAMS },
+  focusTick: 0,
+};
 const subs = new Set<() => void>();
 
 export function getDraft(): Draft {

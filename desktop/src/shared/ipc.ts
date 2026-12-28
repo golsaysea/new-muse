@@ -548,6 +548,47 @@ export const COMMANDS = {
   "extJob.delete": z.object({ id }),
   "extJob.revealFile": z.object({ filePath: z.string().min(1).max(1_000) }),
   "extJob.openFile": z.object({ filePath: z.string().min(1).max(1_000) }),
+  // Build 6.13 (v1.0.18) — Firefox Multi-Account Manager local bridge (127.0.0.1:19774)
+  "firefox.getConfig": z.object({}),
+  "firefox.saveConfig": z.object({
+    enabled: z.boolean().optional(),
+    url: z.string().max(300).optional(),
+    token: z.string().max(4096).nullable().optional(),
+  }),
+  "firefox.status": z.object({}),
+  "firefox.submit": z.object({
+    platform: z.enum(["flow", "nanobanana", "gpt", "colab", "muses", "vids"]),
+    batchName: z.string().max(120).optional(),
+    prompts: z.array(z.string().min(1).max(32_000)).min(1).max(200),
+    referenceIds: z.array(id).max(10).optional(),
+    params: z
+      .object({
+        model: z.string().max(80).optional(),
+        aspect: z.enum(["9:16", "16:9", "1:1", "4:5"]).optional(),
+        footage: z.enum(["帧", "素材"]).optional(),
+        duration: z.enum(["5秒", "8秒"]).optional(),
+        resolution: z.enum(["720p", "360p"]).optional(),
+        copies: z.number().int().min(1).max(4).optional(),
+      })
+      .optional(),
+  }),
+  "firefox.listTasks": z.object({ limit: z.number().int().min(1).max(100).optional() }),
+  "firefox.taskAction": z.object({
+    action: z.enum(["pause", "resume", "cancel", "retry"]),
+    taskId: z.string().max(120).optional(),
+    platform: z.string().max(40).optional(),
+  }),
+  // Build 6.13 (v1.0.18) — Native Auto-Approver & Domain Firewall
+  "approver.get": z.object({}),
+  "approver.save": z.object({ patch: z.record(z.string(), z.unknown()) }),
+  "approver.updateDomain": z.object({
+    listType: z.enum(["whitelist", "blacklist"]),
+    domain: z.string().min(1).max(253),
+    action: z.enum(["add", "remove"]),
+  }),
+  "approver.resetBlacklist": z.object({}),
+  "approver.ackAlert": z.object({}),
+  "approver.clearLogs": z.object({}),
   "__test.freeze": z.object({ ms: z.number().int().min(1).max(30000) }),
   /**
    * Build 4.0 E2E: the next `times` calls of one command answer late and/or with an error, so the screens' slow and

@@ -1,4 +1,4 @@
-import { ArrowUp, FileText, Globe, Image as ImageIcon, ImagePlus, Layers, Loader2, MessageSquare, Paperclip, Sparkles, Users, Video, Wand2, X } from "lucide-react";
+import { ArrowLeftRight, ArrowUp, FileText, Flame, Globe, Image as ImageIcon, ImagePlus, Layers, Loader2, MessageSquare, Paperclip, Sparkles, Users, Video, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { hasWorkingAccount } from "@shared/capabilities";
 import {
@@ -7,6 +7,16 @@ import {
   formatExternalAccountPref,
   parseExternalAccountPref,
 } from "@shared/externalAccounts";
+import {
+  FIREFOX_PLATFORMS,
+  FIREFOX_PLATFORM_META,
+  formatProPromptPrefix,
+  type FirefoxPlatform,
+  type FlowFootageMode,
+  type ProAspectRatio,
+  type ProDuration,
+  type ProResolution,
+} from "@shared/firefoxBridge";
 import { CHAT_ATTACH_FILE_MAX, CHAT_ATTACH_MAX, CHAT_ATTACH_TOTAL_MAX, CHAT_PROMPT_MAX, validateChatPrompt } from "@shared/chat";
 import { PROMPT_COUNTER_FROM, PROMPT_MAX, REF_MAX_PER_JOB, REF_SOFT_MAX, REPEAT_MAX } from "@shared/constants";
 import { SHARED_CONTEXT_NOTE } from "@shared/execution";
@@ -142,6 +152,13 @@ export function Composer({ centered = false }: { centered?: boolean }) {
   const accounts = useUi((s) => s.snap?.accounts ?? []);
   const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
   const extTarget = useMemo(() => parseExternalAccountPref(d.accountPref), [d.accountPref]);
+  const ffPlatform: FirefoxPlatform | null = useMemo(() => {
+    if (!d.accountPref.startsWith("ff:")) return null;
+    const id = d.accountPref.slice(3) as FirefoxPlatform;
+    return (FIREFOX_PLATFORMS as readonly string[]).includes(id) ? id : null;
+  }, [d.accountPref]);
+  const isProPlatform = Boolean(ffPlatform || extTarget);
+  const patchPro = (patch: Partial<typeof d.proParams>) => setDraft({ proParams: { ...d.proParams, ...patch } });
   const [sending, setSending] = useState(false);
   const [lastSent, setLastSent] = useState<string | null>(null);
   const ta = useRef<HTMLTextAreaElement | null>(null);
@@ -173,8 +190,8 @@ export function Composer({ centered = false }: { centered?: boolean }) {
   // rev 6: Nơi tạo exists only for video; an image (and a chat) is always made on Muse.
   const site: Site = "muse";
   const key = capKey(d.kind, d.mode, site);
-  const supported = extTarget ? true : caps ? caps[key] : true;
-  const ready = hasWorkingAccount(accounts) || externalAccounts.some((a) => a.state !== "paused");
+  const supported = ffPlatform || extTarget ? true : caps ? caps[key] : true;
+  const ready = hasWorkingAccount(accounts) || externalAccounts.some((a) => a.state !== "paused") || Boolean(ffPlatform);
   const conv = chat ? d.conversation : null;
   const convBusy = useUi((s) => !!conv && !!s.snap?.busyConversations?.[conv.id]);
 
@@ -196,7 +213,7 @@ export function Composer({ centered = false }: { centered?: boolean }) {
     if (!d.prompt.trim()) return chat ? t("Nhập câu hỏi trước khi gửi") : t("Nhập mô tả trước khi gửi");
     if (!check.ok) return t("reason" in check ? check.reason : check.error);
     if (!supported) return chat ? t("Hỏi đáp chưa được kiểm trên phiên bản Muse hiện tại") : t("Chưa hỗ trợ trên phiên bản Muse hiện tại");
-    if (extTarget) return null;
+    if (ffPlatform || extTarget) return null;
     if (chat) return convBusy ? t(CONVERSATION_BUSY) : null;
     if (d.mode === "reference" && !d.references.length) return editVideo ? t("Thêm video MP4") : t("Thêm ảnh tham chiếu");
     if (editVideo && !d.references.some((r) => r.mime === "video/mp4")) return t("Thêm video MP4");
@@ -208,21 +225,50 @@ export function Composer({ centered = false }: { centered?: boolean }) {
     setSending(true);
     const sentPrompt = d.prompt;
     try {
-      if (extTarget) {
+      if (ffPlatform) {
+        const meta = FIREFOX_PLATFORM_META[ffPlatform];
+        const res = await call<{ ok: boolean; batchId: string | null; count: number }>(
+          "firefox.submit",
+          {
+            platform: ffPlatform,
+            batchName: `Studio_${meta.shortLabel}`,
+            prompts: [d.prompt],
+            referenceIds: d.references.map((r) => r.id),
+            params: { ...d.proParams, copies: d.repeat },
+          },
+          { quiet: true },
+        );
+        setLastSent(sentPrompt);
+        setDraft({ prompt: "" });
+        pushToast(
+          {
+            tone: "ok",
+            title: t("Đã gửi sang Firefox ({platform}) · {count} lượt", { platform: meta.shortLabel, count: res.count }),
+          },
+          3200,
+        );
+      } else if (extTarget) {
+        const meta = EXTERNAL_PLATFORM_META[extTarget.platform];
+        const usePrefix = !chat && (extTarget.platform === "google_flow" || d.references.length > 0);
+        const enrichedPrompt = usePrefix
+          ? `${formatProPromptPrefix(t(meta.shortLabel), d.proParams, d.references.length)}\n${d.prompt}`
+          : d.prompt;
         if (!chat && d.repeat > 1) {
           await call("extJob.startBatch", {
-            name: `${EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel} x${d.repeat}`,
+            name: `${meta.shortLabel} x${d.repeat}`,
             platform: extTarget.platform,
             accountPref: extTarget.accountId ?? "auto",
             kind: d.kind,
-            prompts: Array.from({ length: d.repeat }, () => d.prompt),
+            aspectRatio: d.proParams.aspect,
+            prompts: Array.from({ length: d.repeat }, () => enrichedPrompt),
           });
         } else {
           await call("extJob.create", {
             platform: extTarget.platform,
             accountPref: extTarget.accountId ?? "auto",
             kind: d.kind,
-            prompt: d.prompt,
+            aspectRatio: d.proParams.aspect,
+            prompt: enrichedPrompt,
           });
         }
         setLastSent(sentPrompt);
@@ -230,7 +276,7 @@ export function Composer({ centered = false }: { centered?: boolean }) {
         pushToast(
           {
             tone: "ok",
-            title: t("Đã gửi lượt tới {platform}", { platform: t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel) }),
+            title: t("Đã gửi lượt tới {platform}", { platform: t(meta.shortLabel) }),
           },
           2600,
         );
@@ -321,6 +367,35 @@ export function Composer({ centered = false }: { centered?: boolean }) {
     }
     return out;
   }, [externalAccounts, d.accountPref]);
+  const firefoxMenuItems = useMemo(() => {
+    const out: Parameters<typeof Menu>[0]["items"] = FIREFOX_PLATFORMS.map((pid) => {
+      const meta = FIREFOX_PLATFORM_META[pid];
+      const pref = `ff:${pid}`;
+      return {
+        label: `Firefox · ${meta.shortLabel}`,
+        detail: `${meta.defaultModel} · ${t("Cầu nối nội bộ 127.0.0.1")}`,
+        icon: <Flame className="size-4 text-orange-500" />,
+        checked: d.accountPref === pref,
+        onSelect: () => {
+          setDraft({
+            accountPref: pref,
+            kind: meta.kind,
+            proParams: {
+              ...d.proParams,
+              model: meta.defaultModel,
+              aspect: meta.aspects[0] ?? "9:16",
+            },
+          });
+        },
+      };
+    });
+    out.push({
+      label: t("Cấu hình cầu nối Firefox…"),
+      icon: <Globe className="size-3.5 text-ink-2" />,
+      onSelect: () => navigate("/settings/firefox"),
+    });
+    return out;
+  }, [d.accountPref, d.proParams]);
   const len = d.prompt.length;
   const max = chat ? CHAT_PROMPT_MAX : PROMPT_MAX;
   const counterFrom = chat ? CHAT_COUNTER_FROM : PROMPT_COUNTER_FROM;
@@ -363,26 +438,158 @@ export function Composer({ centered = false }: { centered?: boolean }) {
         )}
         {!chat && d.references.length > 0 && (
           <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
-            {d.references.map((r, i) => (
-              <div key={r.id} className="relative">
-                {r.mime === "video/mp4" ? <video src={r.url} controls preload="metadata" aria-label={t("Video tham chiếu {i}: {name}", { i: i + 1, name: r.name })} className="h-24 w-40 rounded-md object-cover ring-1 ring-line" /> : <img src={r.url} alt={t("Ảnh tham chiếu {i}: {name}", { i: i + 1, name: r.name })} className="size-16 rounded-[12px] object-cover ring-1 ring-line" />}
-                <button
-                  type="button"
-                  aria-label={t("Bỏ ảnh tham chiếu {i}", { i: i + 1 })}
-                  title={t("Bỏ ảnh tham chiếu")}
-                  onClick={() => {
-                    const next = d.references.filter((x) => x.id !== r.id);
-                    setDraft({ references: next, ...(next.length ? {} : { mode: "text" as JobMode }) });
-                  }}
-                  className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-ink text-on-ink shadow"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </div>
-            ))}
+            {d.references.map((r, i) => {
+              const isFlowFrame = (ffPlatform === "flow" || extTarget?.platform === "google_flow") && d.proParams.footage === "帧";
+              const slotBadge = isFlowFrame
+                ? i === 0
+                  ? t("Khung đầu")
+                  : i === 1
+                    ? t("Khung cuối")
+                    : `#${i + 1}`
+                : isProPlatform
+                  ? `#${i + 1}`
+                  : null;
+              return (
+                <div key={r.id} className="relative">
+                  {r.mime === "video/mp4" ? (
+                    <video src={r.url} controls preload="metadata" aria-label={t("Video tham chiếu {i}: {name}", { i: i + 1, name: r.name })} className="h-24 w-40 rounded-md object-cover ring-1 ring-line" />
+                  ) : (
+                    <img src={r.url} alt={t("Ảnh tham chiếu {i}: {name}", { i: i + 1, name: r.name })} className="size-16 rounded-[12px] object-cover ring-1 ring-line" />
+                  )}
+                  {slotBadge && (
+                    <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-ink/80 px-1 py-0.5 text-[10px] font-semibold text-on-ink">
+                      {slotBadge}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={t("Bỏ ảnh tham chiếu {i}", { i: i + 1 })}
+                    title={t("Bỏ ảnh tham chiếu")}
+                    onClick={() => {
+                      const next = d.references.filter((x) => x.id !== r.id);
+                      setDraft({ references: next, ...(next.length ? {} : { mode: "text" as JobMode }) });
+                    }}
+                    className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-ink text-on-ink shadow"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+            {(ffPlatform === "flow" || extTarget?.platform === "google_flow") && d.proParams.footage === "帧" && d.references.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = [...d.references];
+                  const first = next[0]!;
+                  next[0] = next[1]!;
+                  next[1] = first;
+                  setDraft({ references: next });
+                }}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 hover:text-ink"
+                title={t("Đổi chỗ khung đầu & khung cuối")}
+              >
+                <ArrowLeftRight className="size-3" aria-hidden />
+                <span>{t("Đổi đầu/cuối")}</span>
+              </button>
+            )}
             <span className="truncate text-sm text-ink-2">{editVideo ? t("{referencesCount} tệp tham chiếu", { referencesCount: d.references.length }) : t("{referencesCount} ảnh tham chiếu", { referencesCount: d.references.length })}</span>
           </div>
         )}
+        {isProPlatform && !chat && (() => {
+          const isFlow = ffPlatform === "flow" || extTarget?.platform === "google_flow";
+          const isColab = ffPlatform === "colab";
+          const models = ffPlatform
+            ? FIREFOX_PLATFORM_META[ffPlatform].models
+            : isFlow
+              ? ["Omni 1.2 Flash", "Veo 3.1 - Lite"]
+              : extTarget?.platform === "chatgpt"
+                ? ["gpt-image-1", "GPT-4o"]
+                : ["Auto"];
+          const aspects: readonly ProAspectRatio[] = ffPlatform
+            ? FIREFOX_PLATFORM_META[ffPlatform].aspects
+            : isFlow
+              ? ["9:16", "16:9"]
+              : ["9:16", "16:9", "1:1", "4:5"];
+          return (
+            <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-[14px] border border-line/70 bg-ink/3 px-2.5 py-1.5 text-xs">
+              <span className="inline-flex items-center gap-1 font-semibold text-ink-2">
+                {ffPlatform ? <Flame className="size-3.5 text-orange-500" aria-hidden /> : <Globe className="size-3.5 text-cyan-600" aria-hidden />}
+                <span>{t("Chế độ chuyên nghiệp")}</span>
+              </span>
+              <select
+                aria-label={t("Chọn mô hình")}
+                value={models.includes(d.proParams.model) ? d.proParams.model : models[0]}
+                onChange={(e) => patchPro({ model: e.target.value })}
+                className="h-7 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink focus:outline-none"
+              >
+                {models.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              {isFlow && (
+                <div className="inline-flex h-7 items-center rounded-full bg-surface p-0.5 ring-1 ring-line">
+                  {(
+                    [
+                      ["帧", t("Khung đầu/cuối")],
+                      ["素材", t("Đa ảnh (1-4)")],
+                    ] as [FlowFootageMode, string][]
+                  ).map(([val, lbl]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => patchPro({ footage: val })}
+                      className={cx("h-full rounded-full px-2 text-[11px] font-medium transition-colors", d.proParams.footage === val ? "bg-ink text-on-ink" : "text-ink-2 hover:text-ink")}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <select
+                aria-label={t("Tỉ lệ khung hình")}
+                value={aspects.includes(d.proParams.aspect) ? d.proParams.aspect : aspects[0]}
+                onChange={(e) => patchPro({ aspect: e.target.value as ProAspectRatio })}
+                className="h-7 rounded-full border border-line bg-surface px-2 text-xs font-medium text-ink focus:outline-none"
+              >
+                {aspects.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+              {isFlow && (
+                <>
+                  <select
+                    aria-label={t("Thời lượng")}
+                    value={d.proParams.duration}
+                    onChange={(e) => patchPro({ duration: e.target.value as ProDuration })}
+                    className="h-7 rounded-full border border-line bg-surface px-2 text-xs font-medium text-ink focus:outline-none"
+                  >
+                    <option value="8秒">8s</option>
+                    <option value="5秒">5s</option>
+                  </select>
+                  <select
+                    aria-label={t("Độ phân giải")}
+                    value={d.proParams.resolution}
+                    onChange={(e) => patchPro({ resolution: e.target.value as ProResolution })}
+                    className="h-7 rounded-full border border-line bg-surface px-2 text-xs font-medium text-ink focus:outline-none"
+                  >
+                    <option value="720p">720p</option>
+                    <option value="360p">360p</option>
+                  </select>
+                </>
+              )}
+              {isColab && (
+                <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] text-ink-2 ring-1 ring-line">
+                  {t("Hỗ trợ tối đa 9 ảnh tham chiếu")}
+                </span>
+              )}
+            </div>
+          );
+        })()}
         <label htmlFor="composer-input" className="sr-only">
           {chat ? t("Câu hỏi cho Muse") : t("Mô tả ảnh hoặc video")}
         </label>
@@ -493,10 +700,14 @@ export function Composer({ centered = false }: { centered?: boolean }) {
                   return { label: a.alias, detail: label, icon: <Avatar account={a} size={18} showStatus={false} />, checked: d.accountPref === a.id, onSelect: () => setDraft({ accountPref: a.id }), hint: off ? t("{label} — lượt sẽ chờ tài khoản này", { label }) : undefined };
                 }),
                 ...(externalMenuItems.length ? [{ label: "", separator: true } as const, ...externalMenuItems] : []),
+                { label: "", separator: true } as const,
+                ...firefoxMenuItems,
               ]}
               trigger={(p) => (
-                <button type="button" {...p} className="inline-flex h-10 max-w-[220px] items-center gap-1.5 rounded-full bg-ink/5 px-3.5 text-sm font-medium text-ink hover:bg-ink/8">
-                  {extTarget ? (
+                <button type="button" {...p} className="inline-flex h-10 max-w-[235px] items-center gap-1.5 rounded-full bg-ink/5 px-3.5 text-sm font-medium text-ink hover:bg-ink/8">
+                  {ffPlatform ? (
+                    <Flame className="size-4 shrink-0 text-orange-500" aria-hidden />
+                  ) : extTarget ? (
                     <Globe className="size-4 shrink-0 text-cyan-600" aria-hidden />
                   ) : prefAccount ? (
                     <Avatar account={prefAccount} size={20} showStatus={false} />
@@ -504,13 +715,15 @@ export function Composer({ centered = false }: { centered?: boolean }) {
                     <Users className="size-4" aria-hidden />
                   )}
                   <span className="truncate">
-                    {extTarget
-                      ? prefExternalAcc
-                        ? `${t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel)} · ${prefExternalAcc.alias}`
-                        : t("{platform} · Tự động", { platform: t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel) })
-                      : prefAccount
-                        ? prefAccount.alias
-                        : t("Tự động")}
+                    {ffPlatform
+                      ? `Firefox · ${FIREFOX_PLATFORM_META[ffPlatform].shortLabel}`
+                      : extTarget
+                        ? prefExternalAcc
+                          ? `${t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel)} · ${prefExternalAcc.alias}`
+                          : t("{platform} · Tự động", { platform: t(EXTERNAL_PLATFORM_META[extTarget.platform].shortLabel) })
+                        : prefAccount
+                          ? prefAccount.alias
+                          : t("Tự động")}
                   </span>
                 </button>
               )}

@@ -53,6 +53,14 @@ export interface TaskHost {
   log(level: "info" | "warn" | "error", scope: string, msg: string, data?: Record<string, unknown>): void;
   /** Runs a function soon, outside the caller's stack (job changes arrive in the middle of the coordinator's work). */
   defer?(fn: () => void): void;
+  /** Build 6.13 — optional native Auto-Approver & Domain Firewall evaluator on completed Muse turns. */
+  evaluateAutoApprove?(ctx: {
+    taskCode: string;
+    employeeName: string;
+    text: string;
+    choices: readonly import("../../shared/museChoices").MuseChoice[];
+    sameConversation: boolean;
+  }): string | null;
 }
 
 /** Who gives a task or acts on it: an API key or connected app; null = the person at the app. */
@@ -772,7 +780,18 @@ export class TaskService {
     const now = this.now();
     const files = this.host.assets(job.id).filter((a) => !a.trashedAt).length;
     this.sentLogged.delete(job.id);
-    const message = autonomousFollowup({ enabled: !!task.autonomous, count: task.autoReplyCount ?? 0, request: task.prompt, choices: job.choices ?? [], sameConversation: !!job.conversationId && job.accountId === task.accountId });
+    const sameConversation = !!job.conversationId && job.accountId === task.accountId;
+    const autonomousMsg = autonomousFollowup({ enabled: !!task.autonomous, count: task.autoReplyCount ?? 0, request: task.prompt, choices: job.choices ?? [], sameConversation });
+    const message =
+      autonomousMsg ??
+      this.host.evaluateAutoApprove?.({
+        taskCode: task.code,
+        employeeName: task.employeeName,
+        text: job.resultText ?? "",
+        choices: job.choices ?? [],
+        sameConversation,
+      }) ??
+      null;
     this.store.tx(() => {
       this.store.updateTurn(task.seq, turn.no, { state: "done", endedAt: now, error: null });
       this.store.addEvent(task.seq, "answered", { files: files || null }, now);

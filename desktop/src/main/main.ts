@@ -47,6 +47,8 @@ import { isOpenableUrl } from "../shared/extraPages";
 import { allowPermissionCheck, decidePermissionRequest, isAudioOnlyMicPermission, webrtcPolicyForWindow } from "../shared/browserPermissions";
 import { SessionMicGuard } from "./micPrompt";
 import { VoiceService } from "./voiceService";
+import { FirefoxBridgeService } from "./firefoxBridge";
+import { AutoApproverService } from "./autoApprover";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
 import { MediaStore } from "./media";
@@ -611,8 +613,28 @@ async function boot(): Promise<void> {
     notify: (n) => notify(n),
     log: (l, s, m, d) => logger.log(l, s, m, d),
   });
+  const autoApprover = new AutoApproverService(repo, {
+    now: () => Date.now(),
+    emit,
+    notify: (n) => notify(n),
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+  });
+  const firefoxBridge = new FirefoxBridgeService(repo, vault, {
+    fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+  });
   // The work given to employees: each turn is a “Hỏi đáp” job that only the employee's own account may run.
-  const tasks = new TaskService(employeeStore, employees, taskHost(coord, repo, { now: () => Date.now(), emit, notify: (n) => notify(n), log: (l, s, m, d) => logger.log(l, s, m, d) }));
+  const tasks = new TaskService(
+    employeeStore,
+    employees,
+    taskHost(coord, repo, {
+      now: () => Date.now(),
+      emit,
+      notify: (n) => notify(n),
+      log: (l, s, m, d) => logger.log(l, s, m, d),
+      evaluateAutoApprove: (ctx) => autoApprover.evaluateEmployeeTurn(ctx),
+    }),
+  );
   const groups = new GroupService(employeeStore, employees, tasks, { now: () => Date.now(), emit, notify: (n) => notify(n), log: (l, s, m, d) => logger.log(l, s, m, d) });
   staff = { employees, tasks, groups };
   const portal = new PortalService(new PortalStore(repo), employeeStore, groups, vault, {
@@ -1492,6 +1514,8 @@ async function boot(): Promise<void> {
     browsers: browserBridge,
     externalAccounts,
     voice: voiceService,
+    firefoxBridge,
+    autoApprover,
     fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
   });
 

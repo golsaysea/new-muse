@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.17 — 2026-12-28
+
+- Streamline navigation into 2 core hubs with sleek top secondary tab bars — Workspace (Mind Map | Account Setup) and Automation Workbench (Create & Ask | Queue | Batch | Library) — while keeping full backwards compatibility for all routes and Ctrl+1..8 shortcuts; and unify Multi-Platform accounts (ChatGPT, Google Flow, Arena AI, Hedra, Social/Web) across the entire Automation Workbench with rich Markdown + TTS chat replies, unified Queue counts/filtering, unified Library media gallery with 1-click open/reveal, and a combined multi-platform sidebar account roster.
+
 ## 1.0.16 — 2026-12-28
 
 - Add privacy-first voice input and local AI speech playback across all 4 in-app chat surfaces (Studio Composer & Answers, Mind-Map Direct Employee Chat, Group Multi-Employee Chat, and Task Detail Replies): click the Voice button for free OS native dictation (Win+H, supporting mixed Chinese & English) or optional in-app Whisper API transcription using your saved External Account API key — always asking explicit confirmation before enabling the microphone and revoking/releasing it immediately on stop; plus offline 1-click Speak buttons and an opt-in Auto-Speak toggle (off by default) on AI replies.

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { getLocale, localeTag, setLocale, type Locale } from "@shared/i18n";
 import type { Snapshot } from "@shared/types";
-import { Sidebar, SystemBanners, TitleBar, Toasts } from "./components/Chrome";
+import { HubTopBar, Sidebar, SystemBanners, TitleBar, Toasts } from "./components/Chrome";
 import { Confirm } from "./components/Overlay";
 import { Button, Spinner } from "./components/ui";
 import { cx } from "./lib/ui";
@@ -204,6 +204,7 @@ export function App() {
       <main className="relative z-10 flex min-w-0 flex-1 flex-col pt-11" id="main">
         <SystemBanners />
         {!onboarding && <BridgeBanner />}
+        {!onboarding && <HubTopBar />}
         {/* Lost engine: data stays visible but dimmed and inert, so no write can be attempted (spec §2.6, AC-APP-05). */}
         <div className={cx("min-h-0 flex-1", !connected && "pointer-events-none opacity-60")} inert={!connected} aria-busy={!connected}>
           {view}

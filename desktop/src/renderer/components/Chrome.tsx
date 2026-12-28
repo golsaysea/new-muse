@@ -1,10 +1,12 @@
-import { AlertTriangle, BookOpen, CheckCircle2, Clock3, HardDrive, Home, IdCard, Images, Info, Layers, Plug, RefreshCw, Settings as SettingsIcon, Users, X, Wrench, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BookOpen, CheckCircle2, Clock3, Globe, HardDrive, Home, IdCard, Images, Info, Layers, Network, Plug, RefreshCw, Settings as SettingsIcon, Sparkles, Users, Workflow, X, Wrench, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { EXTERNAL_PLATFORM_META } from "@shared/externalAccounts";
 import { formatBytes, formatNumber } from "@shared/format";
+import { activeSubTabForPath, countActiveExternalJobs, hubForPath, SIDEBAR_HUBS, subTabsForHub, type HubId } from "@shared/navigation";
 import logo from "../assets/logo.png";
 import { call } from "../lib/api";
 import { IS_MAC } from "../lib/platform";
-import { NAV, navigate, useRoute } from "../lib/router";
+import { navigate, useRoute } from "../lib/router";
 import { dismissToast, setState, useUi } from "../lib/store";
 import { accountStatus, cx } from "../lib/ui";
 import { Avatar } from "./Avatar";
@@ -15,16 +17,20 @@ import { Button, IconButton } from "./ui";
 import { useUpdateDot } from "../screens/SettingsUpdate";
 import { t, tc } from "@shared/i18n";
 
-/** By route, not by position: an item can be added anywhere in the list without shifting the others' icons. */
-const NAV_ICON: Record<(typeof NAV)[number]["route"], LucideIcon> = {
-  "/studio": Home,
-  "/queue": Clock3,
-  "/batch": Layers,
-  "/library": Images,
-  "/accounts": Users,
-  "/employees": IdCard,
-  "/settings/general": SettingsIcon,
-  "/guide": BookOpen,
+const HUB_ICON: Record<HubId, LucideIcon> = {
+  workspace: Network,
+  workbench: Sparkles,
+  settings: SettingsIcon,
+  guide: BookOpen,
+};
+
+const SUBTAB_ICON: Record<string, LucideIcon> = {
+  mindmap: Workflow,
+  accounts: Users,
+  studio: Home,
+  queue: Clock3,
+  batch: Layers,
+  library: Images,
 };
 
 export function TitleBar() {
@@ -35,15 +41,22 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const r = useRoute();
   const counts = useUi((s) => s.snap?.counts);
   const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
+  const externalJobs = useUi((s) => s.snap?.externalJobs ?? []);
   const engine = useUi((s) => s.snap?.engine);
   const connected = useUi((s) => s.connected);
   const [hover, setHover] = useState<string | null>(null);
   const updateDot = useUpdateDot();
   // An employee that has work waiting but no account to do it on is the one thing here that needs the person.
   const staffDot = useUi((s) => (s.snap?.employees ?? []).some((e) => e.openTasks > 0 && (e.status === "needs_account" || e.accountTrouble !== null)));
-  const shown = accounts.slice(0, 6);
-  const more = accounts.length - shown.length;
-  const active = (route: string) => r.path === route || r.path.startsWith(route.replace("/general", "") + "/") || (route === "/settings/general" && r.path.startsWith("/settings"));
+  const extActiveCount = countActiveExternalJobs(externalJobs);
+  const totalUnfinished = (counts?.unfinished ?? 0) + extActiveCount;
+  const reviewOrFailDot = Boolean(counts && (counts.review > 0 || counts.failedUnseen > 0)) || externalJobs.some((j) => j.state === "waiting_browser");
+  const currentHub = hubForPath(r.path);
+  const shown = accounts.slice(0, 5);
+  const shownExt = externalAccounts.slice(0, Math.max(0, 6 - shown.length));
+  const totalAccCount = accounts.length + externalAccounts.length;
+  const more = totalAccCount - shown.length - shownExt.length;
   return (
     <nav aria-label={t("Điều hướng chính")} className={cx("glass relative z-20 m-3 mr-0 flex shrink-0 flex-col rounded-lg transition-[width] duration-200", IS_MAC ? "pt-9" : "pt-3", collapsed ? "w-[72px] items-center" : "w-[264px]")}>
       <div className={cx("drag flex h-12 items-center gap-2.5", collapsed ? "justify-center" : "px-5")}>
@@ -62,20 +75,21 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         )}
       </div>
       <ul className={cx("mt-3 flex flex-col gap-1", collapsed ? "items-center px-2" : "px-3")}>
-        {NAV.map((n) => {
-          const Icon = NAV_ICON[n.route];
-          const on = active(n.route);
-          const badge = n.route === "/queue" && counts && counts.unfinished > 0 ? counts.unfinished : 0;
-          const dot = n.route === "/queue" && counts && (counts.review > 0 || counts.failedUnseen > 0);
+        {SIDEBAR_HUBS.map((hub) => {
+          const Icon = HUB_ICON[hub.id];
+          const on = currentHub === hub.id;
+          const badge = hub.id === "workbench" && totalUnfinished > 0 ? totalUnfinished : 0;
+          const dot = hub.id === "workbench" && reviewOrFailDot;
+          const label = hub.id === "settings" || hub.id === "guide" ? tc("nav", hub.label) : t(hub.label);
           return (
-            <li key={n.route} className={collapsed ? "" : "w-full"}>
+            <li key={hub.id} className={collapsed ? "" : "w-full"}>
               <button
                 type="button"
-                onClick={() => navigate(n.route)}
+                onClick={() => navigate(hub.route)}
                 aria-current={on ? "page" : undefined}
-                aria-label={collapsed ? tc("nav", n.label) : undefined}
-                aria-keyshortcuts={`Control+${n.key}`}
-                title={collapsed ? `${tc("nav", n.label)} (Ctrl+${n.key})` : `Ctrl+${n.key}`}
+                aria-label={collapsed ? label : undefined}
+                aria-keyshortcuts={`Control+${hub.shortcut}`}
+                title={collapsed ? `${label} (Ctrl+${hub.shortcut})` : `Ctrl+${hub.shortcut}`}
                 className={cx(
                   "relative flex h-11 items-center gap-3 rounded-[14px] text-base transition-colors duration-150",
                   collapsed ? "w-11 justify-center" : "w-full px-3.5",
@@ -83,15 +97,15 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
                 )}
               >
                 <Icon className="size-[19px] shrink-0" aria-hidden />
-                {!collapsed && <span className="flex-1 text-left">{tc("nav", n.label)}</span>}
+                {!collapsed && <span className="flex-1 text-left">{label}</span>}
                 {badge > 0 && !collapsed && (
                   <span className="min-w-6 rounded-full bg-ink/8 px-2 py-0.5 text-center text-xs font-semibold text-ink" aria-label={t("{badge} lượt chưa xong", { badge })}>
                     {badge > 999 ? "999+" : formatNumber(badge)}
                   </span>
                 )}
                 {dot && <span className={cx("rounded-full bg-attention", collapsed ? "absolute right-1.5 top-1.5 size-2" : "size-2")} aria-label={t("Có lượt cần anh xem")} />}
-                {n.route === "/employees" && staffDot && <span className={cx("rounded-full bg-attention", collapsed ? "absolute right-1.5 top-1.5 size-2" : "size-2")} aria-label={t("Có nhân viên đang chờ tài khoản")} />}
-                {n.route.startsWith("/settings") && updateDot && <span className={cx("rounded-full bg-accent", collapsed ? "absolute right-1.5 top-1.5 size-2" : "size-2")} aria-label={t("Có bản mới")} />}
+                {hub.id === "workspace" && staffDot && <span className={cx("rounded-full bg-attention", collapsed ? "absolute right-1.5 top-1.5 size-2" : "size-2")} aria-label={t("Có nhân viên đang chờ tài khoản")} />}
+                {hub.id === "settings" && updateDot && <span className={cx("rounded-full bg-accent", collapsed ? "absolute right-1.5 top-1.5 size-2" : "size-2")} aria-label={t("Có bản mới")} />}
               </button>
             </li>
           );
@@ -99,8 +113,13 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       </ul>
       <div className={cx("mt-5 h-px bg-line", collapsed ? "mx-3 w-10" : "mx-5")} />
       <div className={cx("scroll-area mt-4 min-h-0 flex-1 overflow-x-hidden", collapsed ? "px-2" : "px-3")}>
-        {!collapsed && <div className="mb-2 px-2 text-sm font-medium text-ink-2">{tc("nav", "Tài khoản")}</div>}
-        {accounts.length === 0 && !collapsed && (
+        {!collapsed && (
+          <div className="mb-2 flex items-center justify-between px-2 text-sm font-medium text-ink-2">
+            <span>{tc("nav", "Tài khoản")}</span>
+            {totalAccCount > 0 && <span className="font-mono text-xs text-ink-3">{formatNumber(totalAccCount)}</span>}
+          </div>
+        )}
+        {totalAccCount === 0 && !collapsed && (
           <button type="button" onClick={() => navigate("/accounts")} className="w-full rounded-[14px] px-2 py-2 text-left text-sm text-ink-2 hover:bg-surface/60">
             {t("Chưa có tài khoản — bấm để thêm")}
           </button>
@@ -133,6 +152,34 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
                     {a.stateNote && <div className="mt-1 text-ink-2">{t(a.stateNote)}</div>}
                   </div>
                 )}
+              </li>
+            );
+          })}
+          {shownExt.map((ea) => {
+            const meta = EXTERNAL_PLATFORM_META[ea.platform];
+            const ready = ea.state === "ready";
+            const paused = ea.state === "paused";
+            return (
+              <li key={`ext-${ea.id}`} className="relative w-full">
+                <button
+                  type="button"
+                  onClick={() => navigate(`/accounts?platform=${ea.platform}&focus=${ea.id}`)}
+                  className={cx("flex w-full items-center gap-3 rounded-[14px] py-1.5 text-left hover:bg-surface/60", collapsed ? "justify-center px-0" : "px-2")}
+                  title={`${ea.alias} · ${t(meta.shortLabel)}`}
+                >
+                  <span className={cx("relative flex shrink-0 items-center justify-center rounded-full bg-cyan-500/12 text-cyan-700 dark:text-cyan-300", collapsed ? "size-10" : "size-11")}>
+                    <Globe className="size-5" aria-hidden />
+                    <span className={cx("absolute bottom-0 right-0 size-2.5 rounded-full ring-2 ring-surface", ready ? "bg-ok" : paused ? "bg-ink-3" : "bg-attention")} />
+                  </span>
+                  {!collapsed && (
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-ink">{ea.alias}</span>
+                      <span className="block truncate text-xs text-ink-2">
+                        {t(meta.shortLabel)} · {ea.transport === "api" ? "API" : t("Trình duyệt")}
+                      </span>
+                    </span>
+                  )}
+                </button>
               </li>
             );
           })}
@@ -169,6 +216,65 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       )}
       <SidebarCredit collapsed={collapsed} />
     </nav>
+  );
+}
+
+/** Build 6.12 — Sleek secondary top navigation bar for the 2 core hubs (Workspace & Automation Workbench). */
+export function HubTopBar() {
+  const r = useRoute();
+  const counts = useUi((s) => s.snap?.counts);
+  const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
+  const externalJobs = useUi((s) => s.snap?.externalJobs ?? []);
+  const hub = hubForPath(r.path);
+  const tabs = subTabsForHub(hub);
+  if (tabs.length === 0) return null;
+
+  const activeId = activeSubTabForPath(r.path);
+  const extActive = countActiveExternalJobs(externalJobs);
+  const queueBadge = (counts?.unfinished ?? 0) + extActive;
+  const queueDot = Boolean(counts && (counts.review > 0 || counts.failedUnseen > 0)) || externalJobs.some((j) => j.state === "waiting_browser");
+  const totalAccounts = accounts.length + externalAccounts.length;
+  const hubTitle = SIDEBAR_HUBS.find((h) => h.id === hub)?.label ?? "";
+
+  return (
+    <div className="shrink-0 px-6 pt-1 pb-2">
+      <div className="glass inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full px-2 py-1.5 shadow-xs">
+        <span className="hidden px-2.5 text-xs font-semibold text-ink-3 sm:inline">{t(hubTitle)}</span>
+        <span className="hidden h-4 w-px bg-line sm:inline-block" aria-hidden />
+        <div role="tablist" aria-label={t(hubTitle)} className="flex flex-wrap items-center gap-1">
+          {tabs.map((tab) => {
+            const Icon = SUBTAB_ICON[tab.id] ?? Home;
+            const on = activeId === tab.id;
+            const label = tab.id === "queue" || tab.id === "batch" || tab.id === "library" ? tc("nav", tab.label) : t(tab.label);
+            const badge = tab.id === "queue" && queueBadge > 0 ? queueBadge : tab.id === "accounts" && totalAccounts > 0 ? totalAccounts : 0;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                title={`${label} (Ctrl+${tab.shortcut})`}
+                onClick={() => navigate(tab.route)}
+                className={cx(
+                  "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
+                  on ? "bg-ink text-on-ink shadow-xs" : "text-ink-2 hover:bg-ink/6 hover:text-ink",
+                )}
+              >
+                <Icon className="size-3.5 shrink-0" aria-hidden />
+                <span>{label}</span>
+                {badge > 0 && (
+                  <span className={cx("rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none", on ? "bg-on-ink/20 text-on-ink" : "bg-ink/8 text-ink-2")}>
+                    {badge > 999 ? "999+" : formatNumber(badge)}
+                  </span>
+                )}
+                {tab.id === "queue" && queueDot && <span className="size-1.5 rounded-full bg-attention" aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
 

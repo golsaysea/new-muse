@@ -1168,6 +1168,21 @@ const workflow: Catalog = {
   "Tự động đọc to khi nhân viên trả lời (mặc định tắt)": "Auto-read new employee replies aloud (off by default)",
   "Tự đọc: Bật": "Auto-Speak: On",
   "Tự đọc": "Auto-Speak",
+
+  // Build 6.12 (v1.0.17) — 2-Hub Navigation Consolidation & Unified Multi-Platform Automation Workbench
+  "Không gian đội ngũ": "Workspace",
+  "Bàn làm việc tự động": "Automation Workbench",
+  "Sơ đồ tư duy": "Mind Map",
+  "Cấu hình tài khoản": "Account Setup",
+  "Tạo & Hỏi đáp": "Create & Ask",
+  "Trình duyệt": "Browser",
+  "Mở tệp": "Open File",
+  "Thêm tài khoản Muse hoặc ChatGPT / Flow để bắt đầu — lượt gửi trước vẫn được giữ trong hàng chờ":
+    "Add a Muse, ChatGPT, or Flow account to get started — anything you submit now stays queued",
+  "Hàng chờ đa nền tảng (ChatGPT / Flow / Arena AI / Hedra)":
+    "Multi-Platform Queue (ChatGPT / Flow / Arena AI / Hedra)",
+  "Tác phẩm đa nền tảng (ChatGPT / Flow / Arena AI / Hedra) · {n}":
+    "Multi-Platform Outputs (ChatGPT / Flow / Arena AI / Hedra) · {n}",
 };
 
 export default workflow;

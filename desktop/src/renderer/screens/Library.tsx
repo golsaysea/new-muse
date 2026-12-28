@@ -3,7 +3,9 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertTriangle, ArrowRightToLine, ChevronLeft, ChevronRight, Copy, ExternalLink, Film, FolderOpen, Heart, Image as ImageIcon, Images, Layers, Play, RefreshCw, Search, Trash2, Wand2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { EXTERNAL_PLATFORM_META } from "@shared/externalAccounts";
 import { formatBytes, formatDateTime, formatElapsed, formatNumber, formatTime } from "@shared/format";
+import { collectExternalMediaItems } from "@shared/navigation";
 import type { Asset, Batch, JobKind, Page } from "@shared/types";
 import { Confirm, Menu, useLayer, useOverlayPresence } from "../components/Overlay";
 import { Button, Empty, IconButton, SectionTitle, SitePill, Spinner } from "../components/ui";
@@ -41,7 +43,19 @@ export function Library() {
   const searchRef = useRef<HTMLInputElement | null>(null);
   const width = useWindowWidth();
   const batches = useUi((s) => s.snap?.batches ?? []);
+  const externalJobs = useUi((s) => s.snap?.externalJobs ?? []);
   const caps = useUi((s) => s.snap?.capabilities);
+  const extMedia = useMemo(
+    () => (fav || (batchId && batchId !== "__standalone") ? [] : collectExternalMediaItems(externalJobs, { kind, search: q, accountAlias: account })),
+    [externalJobs, kind, q, account, fav, batchId],
+  );
+  const allAccountFacets = useMemo(() => {
+    const set = new Set<string>(facets.accounts);
+    for (const j of externalJobs) {
+      if (j.accountAlias && j.files.some((f) => f.kind === "image" || f.kind === "video")) set.add(j.accountAlias);
+    }
+    return [...set];
+  }, [facets.accounts, externalJobs]);
 
   useEffect(() => {
     Object.assign(memory, { kind, batchId, account, fav, search });
@@ -155,7 +169,7 @@ export function Library() {
   return (
     <div className="flex h-full flex-col px-8 pt-6">
       <SectionTitle
-        sub={t("{total} tác phẩm", { total: formatNumber(total) })}
+        sub={t("{total} tác phẩm", { total: formatNumber(total + extMedia.length) })}
         actions={
           <Button
             size="sm"
@@ -201,7 +215,7 @@ export function Library() {
         />
         <Menu
           label={t("Lọc theo tài khoản")}
-          items={[{ label: t("Mọi tài khoản"), checked: !account, onSelect: () => setAccount("") }, ...facets.accounts.map((a) => ({ label: a, checked: account === a, onSelect: () => setAccount(a) }))]}
+          items={[{ label: t("Mọi tài khoản"), checked: !account, onSelect: () => setAccount("") }, ...allAccountFacets.map((a) => ({ label: a, checked: account === a, onSelect: () => setAccount(a) }))]}
           trigger={(p) => (
             <Button size="sm" {...p}>
               {account || t("Mọi tài khoản")}
@@ -223,7 +237,64 @@ export function Library() {
           memory.scroll = e.currentTarget.scrollTop;
         }}
       >
-        {items.length === 0 && !loading ? (
+        {extMedia.length > 0 && (
+          <section className="mb-5">
+            <div className="mb-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-ink-2">
+              <span>{t("Tác phẩm đa nền tảng (ChatGPT / Flow / Arena AI / Hedra) · {n}", { n: formatNumber(extMedia.length) })}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {extMedia.map((item) => {
+                const meta = EXTERNAL_PLATFORM_META[item.platform];
+                return (
+                  <div key={item.id} className="group flex flex-col overflow-hidden rounded-md bg-surface ring-1 ring-line">
+                    <div className="relative aspect-square overflow-hidden bg-canvas-deep">
+                      {item.file.kind === "video" && item.file.previewUrl ? (
+                        <video src={item.file.previewUrl} controls preload="metadata" className="size-full object-cover" />
+                      ) : item.file.previewUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => void call("extJob.openFile", { filePath: item.file.path }, { quiet: true })}
+                          className="block size-full"
+                          title={item.prompt}
+                        >
+                          <img src={item.file.previewUrl} alt={item.file.name} loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+                        </button>
+                      ) : null}
+                      <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-ink/75 px-2 py-0.5 text-[10px] font-semibold text-on-ink">
+                        {t(meta.shortLabel)}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-1 p-2.5 text-xs">
+                      <p className="line-clamp-2 font-medium text-ink" title={item.prompt}>
+                        {item.prompt || item.file.name}
+                      </p>
+                      <div className="flex items-center justify-between gap-1 text-[11px] text-ink-2">
+                        <span className="truncate">{item.accountAlias}</span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void call("extJob.openFile", { filePath: item.file.path }, { quiet: true })}
+                            className="font-medium text-accent-ink hover:underline"
+                          >
+                            {t("Mở")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void call("extJob.revealFile", { filePath: item.file.path }, { quiet: true })}
+                            className="hover:text-ink hover:underline"
+                          >
+                            {t("Thư mục")}
+                          </button>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+        {items.length === 0 && extMedia.length === 0 && !loading ? (
           <Empty icon={<Images className="size-6" />} title={total === 0 && !q && kind === "all" && !batchId && !fav ? t("Chưa có tác phẩm nào") : t("Không có tác phẩm khớp bộ lọc")} body={total === 0 && !q ? t("Tạo tác phẩm đầu tiên ở Studio — ảnh và video tải về sẽ hiện ở đây.") : undefined} action={<Button variant="primary" onClick={() => navigate("/studio")}>{t("Mở Studio")}</Button>} />
         ) : (
           <div style={{ height: v.getTotalSize(), position: "relative" }}>

@@ -1168,6 +1168,21 @@ const workflow: Catalog = {
   "Tự động đọc to khi nhân viên trả lời (mặc định tắt)": "收到 AI 员工新回复时自动朗读（默认关闭）",
   "Tự đọc: Bật": "自动朗读：开",
   "Tự đọc": "自动朗读",
+
+  // Build 6.12 (v1.0.17) — 侧边栏双核心合并重构与全平台统一自动化工作台
+  "Không gian đội ngũ": "工作室",
+  "Bàn làm việc tự động": "自动化工作台",
+  "Sơ đồ tư duy": "思维导图",
+  "Cấu hình tài khoản": "账号配置",
+  "Tạo & Hỏi đáp": "生成与问答",
+  "Trình duyệt": "浏览器",
+  "Mở tệp": "打开文件",
+  "Thêm tài khoản Muse hoặc ChatGPT / Flow để bắt đầu — lượt gửi trước vẫn được giữ trong hàng chờ":
+    "添加 Muse、ChatGPT 或 Flow 账号即可开始 — 现在提交的任务也会保留在队列中",
+  "Hàng chờ đa nền tảng (ChatGPT / Flow / Arena AI / Hedra)":
+    "多平台队列（ChatGPT / Flow / Arena AI / Hedra）",
+  "Tác phẩm đa nền tảng (ChatGPT / Flow / Arena AI / Hedra) · {n}":
+    "多平台作品（ChatGPT / Flow / Arena AI / Hedra）· {n}",
 };
 
 export default workflow;

@@ -547,6 +547,7 @@ export const COMMANDS = {
   "extJob.retry": z.object({ id }),
   "extJob.delete": z.object({ id }),
   "extJob.revealFile": z.object({ filePath: z.string().min(1).max(1_000) }),
+  "extJob.openFile": z.object({ filePath: z.string().min(1).max(1_000) }),
   "__test.freeze": z.object({ ms: z.number().int().min(1).max(30000) }),
   /**
    * Build 4.0 E2E: the next `times` calls of one command answer late and/or with an error, so the screens' slow and

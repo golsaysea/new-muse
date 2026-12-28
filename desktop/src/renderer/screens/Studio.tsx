@@ -26,6 +26,7 @@ const SUGGESTIONS = [
 
 export function Studio() {
   const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const externalAccounts = useUi((s) => s.snap?.externalAccounts ?? []);
   const externalJobs = useUi((s) => s.snap?.externalJobs ?? []);
   const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a] as [string, Account])), [accounts]);
   const chains = useUi((s) => s.snap?.chains);
@@ -83,6 +84,11 @@ export function Studio() {
           markReplySeenForAutoSpeak(`job-${j.id}`);
         }
       }
+      for (const ej of externalJobs) {
+        if (ej.state === "completed" && ej.outputText) {
+          markReplySeenForAutoSpeak(`ext-job-${ej.id}`);
+        }
+      }
       voiceInitRef.current = true;
       return;
     }
@@ -91,7 +97,12 @@ export function Studio() {
         speakReplyIfAuto(`job-${j.id}`, j.resultText);
       }
     }
-  }, [items, list.loading]);
+    for (const ej of externalJobs) {
+      if (ej.state === "completed" && ej.outputText) {
+        speakReplyIfAuto(`ext-job-${ej.id}`, ej.outputText);
+      }
+    }
+  }, [items, externalJobs, list.loading]);
 
   const dropProps = {
     onDragOver: (e: React.DragEvent) => {
@@ -128,9 +139,13 @@ export function Studio() {
         <div className="flex w-full max-w-[760px] flex-col items-center">
           <h1 className="text-center text-2xl font-semibold tracking-tight text-ink">{t("Hôm nay anh muốn tạo gì?")}</h1>
           <p className="mt-3 text-center text-md text-ink-2">
-            {accounts.filter((a) => a.state === "ready" || a.state === "busy").length > 0
-              ? t("{itemsCount} tài khoản sẵn sàng · ảnh ~25 giây, video ~1 phút", { itemsCount: accounts.filter((a) => a.state === "ready" || a.state === "busy").length })
-              : t("Thêm tài khoản Muse để bắt đầu — lượt gửi trước vẫn được giữ trong hàng chờ")}
+            {accounts.filter((a) => a.state === "ready" || a.state === "busy").length + externalAccounts.filter((a) => a.state !== "paused").length > 0
+              ? t("{itemsCount} tài khoản sẵn sàng · ảnh ~25 giây, video ~1 phút", {
+                  itemsCount:
+                    accounts.filter((a) => a.state === "ready" || a.state === "busy").length +
+                    externalAccounts.filter((a) => a.state !== "paused").length,
+                })
+              : t("Thêm tài khoản Muse hoặc ChatGPT / Flow để bắt đầu — lượt gửi trước vẫn được giữ trong hàng chờ")}
           </p>
           <div className="mt-8 w-full">
             <Composer centered />

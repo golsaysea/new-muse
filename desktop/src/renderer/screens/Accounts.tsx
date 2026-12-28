@@ -34,6 +34,13 @@ export function Accounts() {
   const pendingBinds = useUi((s) => s.pendingBinds);
   const proxies = useUi((s) => s.snap?.proxies ?? []);
   const [platformTab, setPlatformTab] = useState<"muse" | ExternalPlatform>("muse");
+  const routePlatform = new URLSearchParams(r.path.split("?")[1] ?? "").get("platform");
+  useEffect(() => {
+    if (routePlatform === "muse") setPlatformTab("muse");
+    else if (routePlatform && EXTERNAL_PLATFORMS.includes(routePlatform as ExternalPlatform)) {
+      setPlatformTab(routePlatform as ExternalPlatform);
+    }
+  }, [routePlatform]);
   const [extDialog, setExtDialog] = useState<{ platform: ExternalPlatform; initial: ExternalAccount | null } | null>(null);
   const [adding, setAdding] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);

@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.17",
+    date: "2026-12-28",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Streamline navigation into 2 core hubs with sleek top secondary tab bars — Workspace (Mind Map | Account Setup) and Automation Workbench (Create & Ask | Queue | Batch | Library) — while keeping full backwards compatibility for all routes and Ctrl+1..8 shortcuts; and unify Multi-Platform accounts (ChatGPT, Google Flow, Arena AI, Hedra, Social/Web) across the entire Automation Workbench with rich Markdown + TTS chat replies, unified Queue counts/filtering, unified Library media gallery with 1-click open/reveal, and a combined multi-platform sidebar account roster.",
+        vi: "Tinh gọn thanh điều hướng thành 2 trung tâm chính kèm thanh chuyển tab cấp 2 trên đầu — Không gian đội ngũ (Sơ đồ tư duy | Cấu hình tài khoản) và Bàn làm việc tự động (Tạo & Hỏi đáp | Hàng chờ | Hàng loạt | Thư viện) — vẫn giữ trọn mọi đường dẫn và phím tắt Ctrl+1..8; đồng thời hợp nhất toàn bộ tài khoản đa nền tảng (ChatGPT, Google Flow, Arena AI, Hedra, Web) vào Bàn làm việc tự động với câu trả lời Markdown kèm đọc to giọng nói, bộ đếm & lọc Hàng chờ thống nhất, bộ sưu tập tác phẩm đa nền tảng ngay trong Thư viện và danh sách tài khoản tổng hợp ở thanh bên.",
+        zh: "侧边栏导航精简重构为「工作室（思维导图｜账号配置）」与「自动化工作台（生成与问答｜队列｜批次｜素材库）」两大核心中心 + 顶部二级切换栏（完整兼容所有旧路径与 Ctrl+1~8 快捷键）；同时把 ChatGPT、Google Flow、Arena AI、Hedra 等多平台账号全面融合进自动化工作台：支持富文本问答与离线语音朗读、多平台队列计数与统一筛选、素材库一键浏览与打开多平台图文/视频成品，以及侧边栏多平台账号总览。",
+        ja: "サイドバーを「ワークスペース（マインドマップ｜アカウント設定）」と「自動化ワークベンチ（作成・質問｜キュー｜バッチ｜ライブラリ）」の2大ハブ＋上部サブタブに統合し、ChatGPT・Google Flow・Arena AI・Hedraなどのマルチプラットフォームアカウントを質問・キュー・バッチ・ライブラリ全体へシームレスに統合しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.16",
     date: "2026-12-28",
     bytes: null,

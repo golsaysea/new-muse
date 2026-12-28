@@ -1,7 +1,9 @@
 import {
   Check,
+  Copy,
   Cpu,
   Download,
+  ExternalLink,
   FolderOpen,
   Globe,
   KeyRound,
@@ -32,6 +34,8 @@ import { Button, Empty, Field, Pill, Segmented, Spinner, TextInput } from "./ui"
 import { call } from "../lib/api";
 import { pushToast, useUi } from "../lib/store";
 import { cx } from "../lib/ui";
+import { AnswerBody, copyText } from "../screens/ChatResult";
+import { SpeakReplyButton } from "./VoiceControls";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -551,28 +555,60 @@ export function ExternalJobsStrip({
                   <X className="size-3.5" />
                 </button>
               </div>
-              <p className="mt-1.5 line-clamp-2 whitespace-pre-wrap text-ink">{job.prompt}</p>
-              {job.outputText && <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[11px] text-ink-2">{job.outputText}</p>}
+              <p className="mt-1.5 whitespace-pre-wrap text-sm font-medium text-ink">{job.prompt}</p>
+              {job.outputText && (
+                <div className="mt-2 rounded-md border border-line/70 bg-surface/80 p-3">
+                  <AnswerBody text={job.outputText} clamp={false} className="text-sm leading-6" />
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line/50 pt-1.5">
+                    <SpeakReplyButton compact id={`ext-job-${job.id}`} text={job.outputText} />
+                    <button
+                      type="button"
+                      onClick={() => copyText(job.outputText, t("Đã chép câu trả lời"))}
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-ink-2 hover:bg-ink/8 hover:text-ink"
+                    >
+                      <Copy className="size-3" aria-hidden />
+                      <span>{t("Chép")}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
               {job.error && <p className="mt-1 text-[11px] text-danger-ink">{job.error}</p>}
 
               {job.files.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {job.files.map((f) => (
-                    <div key={f.path} className="flex items-center gap-2 rounded border border-line bg-surface p-1.5">
+                    <div key={f.path} className="flex items-center gap-2 rounded-md border border-line bg-surface p-1.5">
                       {f.kind === "image" && f.previewUrl ? (
-                        <img src={f.previewUrl} alt={f.name} className="size-12 rounded object-cover" />
-                      ) : f.kind === "video" && f.previewUrl ? (
-                        <video src={f.previewUrl} className="h-12 w-20 rounded object-cover" controls preload="metadata" />
-                      ) : null}
-                      <div className="min-w-0">
-                        <div className="max-w-[160px] truncate font-medium text-ink">{f.name}</div>
                         <button
                           type="button"
-                          onClick={() => void call("extJob.revealFile", { filePath: f.path }, { quiet: true })}
-                          className="text-[10px] font-medium text-accent-ink hover:underline"
+                          onClick={() => void call("extJob.openFile", { filePath: f.path }, { quiet: true })}
+                          className="shrink-0 overflow-hidden rounded"
+                          title={t("Mở tệp")}
                         >
-                          {t("Mở thư mục")}
+                          <img src={f.previewUrl} alt={f.name} className="size-16 rounded object-cover transition-transform hover:scale-105" />
                         </button>
+                      ) : f.kind === "video" && f.previewUrl ? (
+                        <video src={f.previewUrl} className="h-16 w-28 rounded object-cover" controls preload="metadata" />
+                      ) : null}
+                      <div className="min-w-0">
+                        <div className="max-w-[180px] truncate font-medium text-ink">{f.name}</div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void call("extJob.openFile", { filePath: f.path }, { quiet: true })}
+                            className="inline-flex items-center gap-0.5 text-[10px] font-medium text-accent-ink hover:underline"
+                          >
+                            <ExternalLink className="size-2.5" aria-hidden />
+                            <span>{t("Mở")}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void call("extJob.revealFile", { filePath: f.path }, { quiet: true })}
+                            className="text-[10px] font-medium text-ink-2 hover:text-ink hover:underline"
+                          >
+                            {t("Mở thư mục")}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}

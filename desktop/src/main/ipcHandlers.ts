@@ -723,6 +723,16 @@ export class IpcDispatcher {
         this.sh.showItemInFolder(p);
         return null;
       }
+      case "extJob.openFile": {
+        const p = String(a.filePath);
+        if (!fs.existsSync(p)) throw new CommandError("Không tìm thấy tệp trên máy", "not_found");
+        if (!canOpenFile(path.basename(p))) {
+          this.sh.showItemInFolder(p);
+          return null;
+        }
+        await this.sh.openPath(p);
+        return null;
+      }
 
       // ---------- Build 6.11 — In-app voice input & Whisper transcription
       case "voice.status":

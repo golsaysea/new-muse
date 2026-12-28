@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allowedActions } from "@shared/jobMachine";
 import { isTaskTurnRequest } from "@shared/employee/tasks";
 import { formatNumber } from "@shared/format";
+import { matchesExternalQueueFilter } from "@shared/navigation";
 import type { Account, Job, JobKind, JobState } from "@shared/types";
+import { ExternalJobsStrip } from "../components/ExternalAccountsPanel";
 import { Confirm } from "../components/Overlay";
 import { Button, Empty, SectionTitle, Spinner } from "../components/ui";
 import { call } from "../lib/api";
@@ -46,7 +48,12 @@ export function Queue() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmCancel, setConfirmCancel] = useState(false);
   const accounts = useUi((s) => s.snap?.accounts ?? []);
+  const externalJobs = useUi((s) => s.snap?.externalJobs ?? []);
   const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a] as [string, Account])), [accounts]);
+  const filteredExternalJobs = useMemo(
+    () => externalJobs.filter((j) => matchesExternalQueueFilter(j, filter, q)),
+    [externalJobs, filter, q],
+  );
   const searchRef = useRef<HTMLInputElement | null>(null);
   const parent = useRef<HTMLDivElement | null>(null);
   const width = useWindowWidth();
@@ -188,9 +195,10 @@ export function Queue() {
 
   const countOf = (key: string) => {
     const fx = FILTERS.find((x) => x.key === key)!;
-    if (fx.kind === "chat") return counts.chat ?? 0;
-    if (!fx.states.length) return counts.all ?? 0;
-    return fx.states.reduce((s, st) => s + (counts[st] ?? 0), 0);
+    const extCount = externalJobs.filter((j) => matchesExternalQueueFilter(j, key, q)).length;
+    if (fx.kind === "chat") return (counts.chat ?? 0) + extCount;
+    if (!fx.states.length) return (counts.all ?? 0) + extCount;
+    return fx.states.reduce((s, st) => s + (counts[st] ?? 0), 0) + extCount;
   };
 
   const selJobs = list.items.filter((j) => selected.has(j.id));
@@ -215,7 +223,7 @@ export function Queue() {
 
   return (
     <div className="flex h-full flex-col px-8 pt-6">
-      <SectionTitle sub={t("{all} lượt · {value} đang chạy · {value2} đang chờ", { all: formatNumber(counts.all ?? 0), value: formatNumber(countOf("running")), value2: formatNumber(countOf("waiting")) })}>{t("Hàng chờ")}</SectionTitle>
+      <SectionTitle sub={t("{all} lượt · {value} đang chạy · {value2} đang chờ", { all: formatNumber(countOf("all")), value: formatNumber(countOf("running")), value2: formatNumber(countOf("waiting")) })}>{t("Hàng chờ")}</SectionTitle>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label={t("Lọc theo trạng thái")} className="flex flex-wrap gap-1.5">
           {FILTERS.map((x) => (
@@ -253,6 +261,15 @@ export function Queue() {
           )}
         </div>
       </div>
+      {filteredExternalJobs.length > 0 && (
+        <div className="mt-4">
+          <ExternalJobsStrip
+            jobs={filteredExternalJobs}
+            title={t("Hàng chờ đa nền tảng (ChatGPT / Flow / Arena AI / Hedra)")}
+            maxItems={20}
+          />
+        </div>
+      )}
       {activeChains.length > 0 && (
         <section className="mt-4" aria-label={t("Chuỗi kéo dài đang chạy")}>
           <div className="mb-2 flex items-center gap-2 text-sm font-medium text-ink-2">
@@ -318,7 +335,7 @@ export function Queue() {
           aria-rowcount={list.total}
           aria-busy={list.loading}
         >
-          {list.items.length === 0 && !list.loading ? (
+          {list.items.length === 0 && filteredExternalJobs.length === 0 && !list.loading ? (
             <Empty
               title={filter === "all" && !q ? t("Chưa có lượt nào") : t("Không có lượt nào ở trạng thái này")}
               body={filter === "all" && !q ? t("Gửi lượt đầu tiên ở Studio hoặc tạo một lô.") : undefined}

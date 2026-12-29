@@ -1,7 +1,7 @@
 {
   "product": "New-muse",
-  "version": "1.0.19",
-  "date": "2026-12-28",
+  "version": "1.0.20",
+  "date": "2026-12-29",
   "url": null,
   "sha256": null,
   "bytes": null,
@@ -12,8 +12,8 @@
   },
   "notes": [
     {
-      "zh": "New-muse v1.0.19 × 火狐配套插件 v1.15.0-y：KeePass 纯内存离线填表、单域名 Cookie 阅后即焚同步、闲置账号窗口休眠瘦身、火狐 -Y 单容器 Cookie 免密登录与权限管理、双端账号配置互导，以及全新双语推广主页与在线帮助中心。",
-      "en": "New-muse v1.0.19 + Firefox Companion v1.15.0-y: pure in-memory KeePass (.kdbx) autofill, single-domain Cookie burn-after-reading sync, idle account window hibernation, companion Firefox -Y extension with per-container Cookie login, Permission Manager & live bidirectional New-muse sync, plus upgraded Promo & Help Center pages."
+      "zh": "New-muse v1.0.20 × 火狐配套插件 v1.15.0-y：自动化工作台置顶、思维导图工作室新增类 PureRef 独立灵感包 (.nmpack) 与可编辑表格节点（支持 Excel/谷歌表格粘贴与连线 AI）、全局 AI 头像右键原地直聊与控制（不跳页）、以及 3 视图精简折叠账号池。",
+      "en": "New-muse v1.0.20 + Firefox Companion v1.15.0-y: Automation Workbench first, Mind-Map Studio with editable Table nodes & PureRef-style .nmpack.zip inspiration packs, global right-click AI avatar direct chat & in-place browser control, and 3-mode collapsible Accounts view."
     }
   ],
   "page": "https://golsaysea.github.io/new-muse/#download",

@@ -1432,7 +1432,9 @@ async function boot(): Promise<void> {
       const filters =
         kind === "mindmap"
           ? [{ name: "Mind Map (XMind / FreeMind / OPML / Markdown / JSON)", extensions: ["xmind", "mm", "opml", "md", "markdown", "txt", "json"] }]
-          : [{ name: "Images (PNG / JPG / WebP)", extensions: ["png", "jpg", "jpeg", "webp"] }];
+          : kind === "pack"
+            ? [{ name: "New-muse Inspiration Pack (.nmpack.zip / .zip)", extensions: ["zip", "nmpack"] }]
+            : [{ name: "Images (PNG / JPG / WebP)", extensions: ["png", "jpg", "jpeg", "webp"] }];
       const props: ("openFile" | "multiSelections")[] = kind === "images" ? ["openFile", "multiSelections"] : ["openFile"];
       const r = await dialog.showOpenDialog(mainWindow!, { properties: props, filters });
       return r.canceled ? [] : r.filePaths;

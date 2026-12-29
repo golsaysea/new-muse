@@ -47,7 +47,7 @@ export interface ShellOps {
   quit(force: boolean): { needsConfirm: boolean; running: number };
   quitInfo(): { running: number };
   openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee" | "kdbx" | "keyfile" | "backup"): Promise<string | null>;
-  pickFilesDialog?(kind: "mindmap" | "images"): Promise<string[]>;
+  pickFilesDialog?(kind: "mindmap" | "images" | "pack"): Promise<string[]>;
   pickExecutable?(): Promise<string | null>;
   saveFileDialog(defaultName: string, ext: "csv" | "zip" | "md" | "opml" | "json"): Promise<string | null>;
   copyText?(text: string): void;

@@ -21,6 +21,7 @@ import {
   Search,
   Send,
   Settings2,
+  Table2,
   Trash2,
   Unlink,
   X,
@@ -33,7 +34,7 @@ import { AutoSpeakToggle, SpeakReplyButton, VoiceInputButton } from "./VoiceCont
 import { FirefoxReplyDispatchBar } from "../screens/SettingsApproverFirefox";
 import type { Group } from "@shared/employee/groups";
 import type { EmployeeView, Task } from "@shared/employee/types";
-import { t } from "@shared/i18n";
+import { getLocale, t } from "@shared/i18n";
 import {
   BROWSER_FIRST_PROVIDERS,
   buildMountedBrowserContextPrompt,
@@ -41,10 +42,14 @@ import {
   DEFAULT_TOOL_BASE_URL,
   DEFAULT_TOOL_MODEL,
   DEFAULT_TOOL_WEB_URL,
+  defaultTableData,
   extractBrowserActionsFromReply,
   getMountedBrowserTools,
+  parseDelimitedTable,
+  sanitizeTableData,
   WORKFLOW_MAX_LOOPS_MAX,
   WORKFLOW_MAX_LOOPS_MIN,
+  type WorkflowTableData,
   type BrowserBridgeAction,
   type BrowserBridgeExecuteResult,
   type BrowserEnvironmentInfo,
@@ -229,6 +234,10 @@ function NodeInspector({
   const [ideaStage, setIdeaStage] = useState<WorkflowIdeaStage>(node.config.ideaStage ?? "spark");
   const [sourceUrl, setSourceUrl] = useState(node.config.sourceUrl ?? "");
   const [attachments, setAttachments] = useState<WorkflowNodeAttachment[]>(node.config.attachments ?? []);
+  const [tableData, setTableData] = useState<WorkflowTableData>(() =>
+    sanitizeTableData(node.config.tableData ?? defaultTableData(getLocale() === "zh")),
+  );
+  const [tablePasteRaw, setTablePasteRaw] = useState("");
   const [pickingImages, setPickingImages] = useState(false);
   const [sourceType, setSourceType] = useState<WorkflowInputSource>(node.config.sourceType ?? "manual");
   const [endpoint, setEndpoint] = useState(node.config.endpoint ?? "");
@@ -443,6 +452,8 @@ function NodeInspector({
         config.collapsed = !!node.config.collapsed;
         if (sourceUrl.trim()) config.sourceUrl = sourceUrl.trim();
         config.attachments = attachments;
+      } else if (node.kind === "table") {
+        config.tableData = sanitizeTableData(tableData);
       } else if (node.kind === "tool") {
         config.provider = provider;
         config.toolMode = toolMode;
@@ -1499,6 +1510,141 @@ function NodeInspector({
           </div>
         </div>
       )}
+
+      {node.kind === "table" && (() => {
+        const isZh = getLocale() === "zh";
+        const L = (zh: string, en: string) => (isZh ? zh : en);
+        const updateCol = (ci: number, val: string) => {
+          const nextCols = [...tableData.columns];
+          nextCols[ci] = val;
+          setTableData({ ...tableData, columns: nextCols });
+        };
+        const updateCell = (ri: number, ci: number, val: string) => {
+          const nextRows = tableData.rows.map((r, idx) => (idx === ri ? r.map((c, j) => (j === ci ? val : c)) : r));
+          setTableData({ ...tableData, rows: nextRows });
+        };
+        const addRow = () => {
+          setTableData({ ...tableData, rows: [...tableData.rows, tableData.columns.map(() => "")] });
+        };
+        const removeRow = (ri: number) => {
+          setTableData({ ...tableData, rows: tableData.rows.filter((_, idx) => idx !== ri) });
+        };
+        const addCol = () => {
+          const nextCols = [...tableData.columns, `${L("列", "Col")} ${tableData.columns.length + 1}`];
+          const nextRows = tableData.rows.map((r) => [...r, ""]);
+          setTableData({ columns: nextCols, rows: nextRows });
+        };
+        const removeCol = (ci: number) => {
+          if (tableData.columns.length <= 1) return;
+          setTableData({
+            columns: tableData.columns.filter((_, idx) => idx !== ci),
+            rows: tableData.rows.map((r) => r.filter((_, idx) => idx !== ci)),
+          });
+        };
+        const applyPastedTable = () => {
+          if (!tablePasteRaw.trim()) return;
+          setTableData(parseDelimitedTable(tablePasteRaw));
+          setTablePasteRaw("");
+          pushToast({ tone: "ok", title: L("已解析粘贴内容，请点击上方「保存」生效", "Parsed table data — click Save above to apply") }, 3000);
+        };
+        const exportCsv = async () => {
+          try {
+            const res = await call<{ saved: boolean }>("workflow.exportTableCsv", { graphId: graph.id, nodeId: node.id }, { quiet: true });
+            if (res?.saved) pushToast({ tone: "ok", title: L("已导出 CSV 表格文件", "Exported CSV file") }, 2500);
+          } catch (e) {
+            pushToast({ tone: "danger", title: errText(e) }, 4000);
+          }
+        };
+        return (
+          <div className="flex flex-col gap-3 rounded-xl border border-teal-500/35 bg-teal-500/5 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-800 dark:text-teal-200">
+                <Table2 className="size-3.5" />
+                <span>{L(`表格编辑 (${tableData.rows.length} 行 · ${tableData.columns.length} 列)`, `Table Editor (${tableData.rows.length} rows, ${tableData.columns.length} cols)`)}</span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" icon={<Plus className="size-3" />} onClick={addRow}>
+                  {L("+ 行", "+ Row")}
+                </Button>
+                <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" icon={<Plus className="size-3" />} onClick={addCol}>
+                  {L("+ 列", "+ Col")}
+                </Button>
+                <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" icon={<Download className="size-3" />} onClick={() => void exportCsv()}>
+                  CSV
+                </Button>
+              </div>
+            </div>
+
+            <div className="scroll-area max-h-64 overflow-auto rounded-lg border border-line bg-surface">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-teal-500/10">
+                    {tableData.columns.map((col, ci) => (
+                      <th key={ci} className="min-w-[96px] border-b border-r border-line p-1">
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            value={col}
+                            onChange={(e) => updateCol(ci, e.target.value)}
+                            className="w-full bg-transparent px-1 py-0.5 font-semibold text-ink focus:bg-surface focus:outline-none"
+                          />
+                          {tableData.columns.length > 1 && (
+                            <button type="button" onClick={() => removeCol(ci)} className="text-ink-3 hover:text-danger-ink" title={L("删除此列", "Delete column")}>
+                              <X className="size-3" />
+                            </button>
+                          )}
+                        </div>
+                      </th>
+                    ))}
+                    <th className="w-7 border-b border-line p-1" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {tableData.rows.map((row, ri) => (
+                    <tr key={ri} className="border-b border-line/60 last:border-b-0">
+                      {tableData.columns.map((_c, ci) => (
+                        <td key={ci} className="border-r border-line/60 p-1">
+                          <input
+                            type="text"
+                            value={row[ci] ?? ""}
+                            onChange={(e) => updateCell(ri, ci, e.target.value)}
+                            className="w-full bg-transparent px-1 py-0.5 text-ink focus:bg-ink/4 focus:outline-none"
+                          />
+                        </td>
+                      ))}
+                      <td className="p-1 text-center">
+                        <button type="button" onClick={() => removeRow(ri)} className="text-ink-3 hover:text-danger-ink" title={L("删除此行", "Delete row")}>
+                          <Trash2 className="size-3" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <textarea
+                rows={2}
+                value={tablePasteRaw}
+                onChange={(e) => setTablePasteRaw(e.target.value)}
+                placeholder={L("可从 Excel / 谷歌表格复制后粘贴到这里，点下方按钮一键覆盖表格…", "Paste TSV/CSV from Excel or Google Sheets here to populate table…")}
+                className="w-full rounded-lg border border-line bg-surface p-2 text-xs text-ink"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                <Button size="sm" disabled={!tablePasteRaw.trim()} onClick={applyPastedTable}>
+                  {L("解析粘贴表格", "Apply Pasted Table")}
+                </Button>
+                {onSendMindMapToMuse && (
+                  <Button size="sm" variant="primary" icon={<Send className="size-3.5" />} onClick={() => onSendMindMapToMuse("branch", node.id)}>
+                    {L("连线发送表格给 Muse AI", "Send Table to Muse AI")}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <Field label={node.kind === "idea" ? t("Nội dung ý tưởng / dàn ý chi tiết") : t("Ghi chú hiển thị trên thẻ")} htmlFor="wf-node-note">
         <TextArea id="wf-node-note" rows={node.kind === "idea" ? 6 : 2} value={note} onChange={(e) => setNote(e.target.value)} />

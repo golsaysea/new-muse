@@ -10,6 +10,7 @@ import { navigate, useRoute } from "../lib/router";
 import { dismissToast, setState, useUi } from "../lib/store";
 import { accountStatus, cx } from "../lib/ui";
 import { Avatar } from "./Avatar";
+import { openAvatarContextMenu } from "./QuickAccountPopovers";
 import { LanguageSwitch, LanguageToggle } from "./LanguageSwitch";
 import { SidebarCredit } from "./MakerCredit";
 import { useOverlays } from "./Overlay";
@@ -132,6 +133,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
                 <button
                   type="button"
                   onClick={() => navigate(`/accounts?focus=${a.id}`)}
+                  onContextMenu={(e) => openAvatarContextMenu(e, { kind: "muse", account: a })}
                   className={cx("flex w-full items-center gap-3 rounded-[14px] py-1.5 text-left hover:bg-surface/60", collapsed ? "justify-center px-0" : "px-2")}
                   aria-label={`${a.alias} — ${st.label}`}
                 >
@@ -164,6 +166,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
                 <button
                   type="button"
                   onClick={() => navigate(`/accounts?platform=${ea.platform}&focus=${ea.id}`)}
+                  onContextMenu={(e) => openAvatarContextMenu(e, { kind: "external", account: ea })}
                   className={cx("flex w-full items-center gap-3 rounded-[14px] py-1.5 text-left hover:bg-surface/60", collapsed ? "justify-center px-0" : "px-2")}
                   title={`${ea.alias} · ${t(meta.shortLabel)}`}
                 >

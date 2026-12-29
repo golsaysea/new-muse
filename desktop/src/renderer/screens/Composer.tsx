@@ -26,6 +26,7 @@ import { capKey } from "@shared/scheduler";
 import type { CapabilityKey, JobKind, JobMode, Site } from "@shared/types";
 import { validatePrompt } from "@shared/validate";
 import { Avatar } from "../components/Avatar";
+import { openAvatarContextMenu } from "../components/QuickAccountPopovers";
 import { Menu } from "../components/Overlay";
 import { IconButton } from "../components/ui";
 import { call } from "../lib/api";
@@ -682,7 +683,13 @@ export function Composer({ centered = false }: { centered?: boolean }) {
           )}
           {conv ? (
             // R85 — a continued conversation stays on the account that owns it.
-            <span className="inline-flex h-10 max-w-[200px] items-center gap-1.5 rounded-full bg-ink/5 px-3.5 text-sm font-medium text-ink" title={t("Hội thoại chỉ chạy trên tài khoản đã tạo ra nó")}>
+            <span
+              onContextMenu={(e) => {
+                if (prefAccount) openAvatarContextMenu(e, { kind: "muse", account: prefAccount });
+              }}
+              className="inline-flex h-10 max-w-[200px] cursor-context-menu items-center gap-1.5 rounded-full bg-ink/5 px-3.5 text-sm font-medium text-ink"
+              title={t("Hội thoại chỉ chạy trên tài khoản đã tạo ra nó")}
+            >
               {prefAccount ? <Avatar account={prefAccount} size={20} showStatus={false} /> : <Users className="size-4" aria-hidden />}
               <span className="truncate">{prefAccount?.alias ?? conv.alias ?? t("Tài khoản của hội thoại")}</span>
             </span>
@@ -704,7 +711,15 @@ export function Composer({ centered = false }: { centered?: boolean }) {
                 ...firefoxMenuItems,
               ]}
               trigger={(p) => (
-                <button type="button" {...p} className="inline-flex h-10 max-w-[235px] items-center gap-1.5 rounded-full bg-ink/5 px-3.5 text-sm font-medium text-ink hover:bg-ink/8">
+                <button
+                  type="button"
+                  {...p}
+                  onContextMenu={(e) => {
+                    if (prefExternalAcc) openAvatarContextMenu(e, { kind: "external", account: prefExternalAcc });
+                    else if (prefAccount) openAvatarContextMenu(e, { kind: "muse", account: prefAccount });
+                  }}
+                  className="inline-flex h-10 max-w-[235px] items-center gap-1.5 rounded-full bg-ink/5 px-3.5 text-sm font-medium text-ink hover:bg-ink/8"
+                >
                   {ffPlatform ? (
                     <Flame className="size-4 shrink-0 text-orange-500" aria-hidden />
                   ) : extTarget ? (

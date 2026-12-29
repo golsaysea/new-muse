@@ -14,7 +14,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 [Tiếng Việt](docs/README-vi.md)
 
 ![license MIT](https://img.shields.io/badge/license-MIT-1B6B4B?style=flat-square)
-![version 1.0.19 · Holiday Edition](https://img.shields.io/badge/version-1.0.19%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![version 1.0.20 · Holiday Edition](https://img.shields.io/badge/version-1.0.20%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![macOS arm64 + x64](https://img.shields.io/badge/macOS-arm64%20%2B%20x64-1B6B4B?style=flat-square)
 ![Linux x64 experimental](https://img.shields.io/badge/Linux%20x64-experimental-5F5A52?style=flat-square)
@@ -23,7 +23,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 
 > New-muse is an independent open-source derivative of [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), not affiliated with Meta or Muse. It runs locally on your own computer with zero telemetry and automatic GitHub Releases update checks verified by SHA-256. Following Muse's terms is your responsibility.
 
-**1.0.19 + Firefox Companion -Y (`v1.15.0-y`):** Pure in-memory KeePass (`.kdbx`) offline unlock & exact-domain autofill, single-domain Cookie burn-after-reading sync & Firefox-compatible encrypted backups, idle window hibernation, independently maintained companion Firefox Multi-Account Extension `-Y` (per-container Cookie login, Permission Manager & account protection locks, bidirectional New-muse ↔ Firefox sync), plus upgraded bilingual Promo Site & Online Help Center (`help.html`). Build from source in `desktop/`, or download installers & Firefox `-Y` under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.20 + Firefox Companion -Y (`v1.15.0-y`):** Automation Workbench first + Mind-Map Studio with native editable Table nodes & PureRef-style `.nmpack.zip` inspiration packs, global right-click AI avatar direct chat & in-place browser control (zero jumps to Accounts), 3-mode collapsible Accounts view (Compact / List / Expanded), plus KeePass RAM autofill, Cookie burn-sync, idle hibernation, and Firefox `-Y` bidirectional sync. Build from source in `desktop/`, or download installers & Firefox `-Y` under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## One task, start to finish
 

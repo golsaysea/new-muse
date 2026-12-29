@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.20",
+    date: "2026-12-29",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Reorder the main sidebar to place Automation Workbench first and rename the second hub to Mind-Map Studio; add global right-click AI avatar context menus (direct floating chat on the current screen + in-place browser control window with a bottom-right release bar, eliminating unwanted redirects to Accounts); overhaul Accounts with 2nd-level status sub-filters and 3 local view modes (compact collapsible cards by default showing name, active status, assignment, proxy and daily count with 1-click Expand Details, plus compact List and full Expanded preview); and add native editable Table nodes (with Excel/Google Sheets Ctrl+V paste, CSV export, and Markdown dispatch to Muse AI) plus PureRef-style standalone .nmpack.zip inspiration packs & image-folder import on the Mind-Map canvas.",
+        vi: "Đưa Bàn làm việc tự động lên vị trí đầu tiên và đổi tên mục thứ hai thành Studio Sơ đồ tư duy; bổ sung menu chuột phải trên ảnh đại diện AI để chat trực tiếp và mở cửa sổ điều khiển ngay tại trang hiện tại (không còn bị chuyển sang trang Tài khoản); tinh gọn trang Tài khoản với bộ lọc cấp 2 và 3 chế độ hiển thị (thẻ rút gọn có nút Mở rộng chi tiết làm mặc định, danh sách gọn và thẻ đầy đủ); đồng thời bổ sung nút Bảng tính chỉnh sửa trực tiếp (dán từ Excel/Google Sheets, xuất CSV, gửi thẳng cho Muse AI) cùng gói cảm hứng độc lập .nmpack.zip kiểu PureRef trên sơ đồ tư duy.",
+        zh: "将「自动化工作台」调整至左侧首位并将工作室更名为「思维导图工作室」；全局新增 AI 头像右键菜单（当前页浮窗直接对话 + 原地弹出控制窗与右下角收回浮条，彻底告别点控制时强制跳转账号设置）；账号配置新增二级状态分类筛选与 3 种视图模式（默认精简折叠卡片只露名称/状态/用途/代理/今日任务，点「展开详情」按需展开，另支持紧凑列表与大图预览）；并在思维导图工作室原生新增可编辑「表格节点」（支持 Excel/谷歌表格 Ctrl+V 一键粘贴建表、导出 CSV、连线转 Markdown 喂给 Muse AI）及类 PureRef 独立灵感包（`.nmpack.zip` 打包/展开与图片文件夹导入）。",
+        ja: "自動化ワークベンチをサイドバー先頭に配置し、マインドマップスタジオへ改称。AIアバター右クリックによる現在画面での直接チャット＆画面遷移なしのコントロール窓操作、アカウント一覧の2段階フィルタ＆3表示モード（省スペース折りたたみカード既定・コンパクトリスト・詳細プレビュー）、さらにマインドマップ上での編集可能テーブルノード（Excel/Sheets貼付・CSV出力・Muse AI送信）およびPureRef風の独立インスピレーションパック(.nmpack.zip)を追加しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.19",
     date: "2026-12-28",
     bytes: null,

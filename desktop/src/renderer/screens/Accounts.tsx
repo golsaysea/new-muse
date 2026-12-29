@@ -1,4 +1,4 @@
-import { AppWindow, Check, Eye, Gauge, Globe, IdCard, LogIn, MonitorPlay, MoreHorizontal, Pause, Pencil, Play, Plus, RefreshCw, Shield, ShieldCheck, Trash2, Unplug, Upload, Users, Zap } from "lucide-react";
+import { AppWindow, Check, ChevronDown, ChevronUp, Eye, Gauge, Globe, IdCard, LayoutGrid, LayoutList, LogIn, Maximize2, MessageSquare, MonitorPlay, MoreHorizontal, Pause, Pencil, Play, Plus, RefreshCw, Shield, ShieldCheck, Trash2, Unplug, Upload, Users, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAPABILITY_LABEL } from "@shared/capabilities";
 import { QUOTA_TIER_CHIP, quotaView } from "@shared/quota";
@@ -11,6 +11,7 @@ import { Avatar } from "../components/Avatar";
 import { BulkAccountImportDialog, SafeLoginQueuePanel } from "../components/BulkAccountDialog";
 import { ExternalAccountDialog, ExternalAccountsGrid } from "../components/ExternalAccountsPanel";
 import { AccountSecurityBar } from "../components/AccountSecurityBar";
+import { openAvatarContextMenu, openQuickDirectChat } from "../components/QuickAccountPopovers";
 import { EXTERNAL_PLATFORMS, EXTERNAL_PLATFORM_META, type ExternalAccount, type ExternalPlatform } from "@shared/externalAccounts";
 import { Band } from "../components/EmployeeBits";
 import { ProxyPicker, SYSTEM_PROXY_SENTINEL } from "../components/ProxyPicker";
@@ -24,7 +25,7 @@ import { pushToast, useUi, type LoginProgressView } from "../lib/store";
 import { accountStatus, AVATARS, avatarNames, cx } from "../lib/ui";
 import { QuotaPanel } from "./QuotaPanel";
 import { ExecutionBlock } from "./Execution";
-import { t, tc } from "@shared/i18n";
+import { getLocale, t, tc } from "@shared/i18n";
 
 // S07 roster · S07a add · S07b preview · S07c takeover/login · S07d remove (AC-ACC-*).
 
@@ -35,6 +36,34 @@ export function Accounts() {
   const pendingBinds = useUi((s) => s.pendingBinds);
   const proxies = useUi((s) => s.snap?.proxies ?? []);
   const [platformTab, setPlatformTab] = useState<"muse" | ExternalPlatform>("muse");
+  const isZh = getLocale() === "zh";
+  const L = (zh: string, en: string) => (isZh ? zh : en);
+  const [subFilter, setSubFilter] = useState<"all" | "ready" | "busy" | "needs_login" | "bound" | "idle_pool">("all");
+  const [viewMode, setViewMode] = useState<"compact" | "list" | "full">(() => {
+    try {
+      const saved = localStorage.getItem("new-muse-accounts-view");
+      if (saved === "compact" || saved === "list" || saved === "full") return saved;
+    } catch {
+      /* ignore */
+    }
+    return "compact";
+  });
+  const chooseViewMode = (m: "compact" | "list" | "full") => {
+    setViewMode(m);
+    try {
+      localStorage.setItem("new-muse-accounts-view", m);
+    } catch {
+      /* ignore */
+    }
+  };
+  const employees = useEmployees();
+  const employeeByAccountId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const emp of employees) {
+      if (emp.accountId) map.set(emp.accountId, emp.name);
+    }
+    return map;
+  }, [employees]);
   const routePlatform = new URLSearchParams(r.path.split("?")[1] ?? "").get("platform");
   useEffect(() => {
     if (routePlatform === "muse") setPlatformTab("muse");
@@ -83,8 +112,21 @@ export function Accounts() {
 
   const startTakeover = (a: Account) => {
     if (a.state === "busy" && a.currentJobId) setTakeoverAsk(a);
-    else void act("account.takeoverStart", { id: a.id, mode: "now" }).then(() => navigate(`/accounts/${a.id}/takeover`));
+    else {
+      void act("account.takeoverStart", { id: a.id, mode: "now" }, L(`已原地打开「${a.alias}」控制窗`, `Opened "${a.alias}" control window in place`));
+    }
   };
+
+  const filteredMuseAccounts = useMemo(() => {
+    return accounts.filter((a) => {
+      if (subFilter === "ready") return a.state === "ready";
+      if (subFilter === "busy") return a.state === "busy";
+      if (subFilter === "needs_login") return a.state === "new" || a.state === "needs_login" || a.state === "checkpoint" || a.state === "proxy_error";
+      if (subFilter === "bound") return employeeByAccountId.has(a.id);
+      if (subFilter === "idle_pool") return !employeeByAccountId.has(a.id);
+      return true;
+    });
+  }, [accounts, subFilter, employeeByAccountId]);
 
   const activeExternalAccounts = useMemo(
     () => (platformTab === "muse" ? [] : externalAccounts.filter((a) => a.platform === platformTab)),
@@ -213,13 +255,106 @@ export function Accounts() {
                 }
               />
             ) : (
-              <div className="mt-6 grid grid-cols-1 gap-4 pb-8 xl:grid-cols-2 2xl:grid-cols-3">
-                {accounts.map((a) => (
-                  <div key={a.id} ref={(el) => void (el ? cardRefs.current.set(a.id, el) : cardRefs.current.delete(a.id))}>
-                    <AccountCard account={a} proxy={proxies.find((p) => p.id === a.proxyId) ?? null} sharedWith={a.proxyId ? proxyUsers(a.proxyId, accounts, a.id).map((u) => u.alias) : []} highlight={focus === a.id} onRename={() => setRename(a)} onProxy={() => setChangeProxy(a)} onRemove={() => setRemove(a)} onTakeover={() => startTakeover(a)} />
+              <>
+                {/* 2nd-Level Sub-Category Filter + Local View Mode Switcher (Compact / List / Full Preview) */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    {(
+                      [
+                        ["all", L("全部", "All"), accounts.length],
+                        ["ready", L("就绪可用", "Ready"), accounts.filter((a) => a.state === "ready").length],
+                        ["busy", L("忙碌中", "Busy"), accounts.filter((a) => a.state === "busy").length],
+                        ["needs_login", L("需登录/异常", "Needs Login"), accounts.filter((a) => a.state === "new" || a.state === "needs_login" || a.state === "checkpoint" || a.state === "proxy_error").length],
+                        ["bound", L("已绑员工", "Assigned"), accounts.filter((a) => employeeByAccountId.has(a.id)).length],
+                        ["idle_pool", L("空闲账号池", "Free Pool"), accounts.filter((a) => !employeeByAccountId.has(a.id)).length],
+                      ] as const
+                    ).map(([key, label, count]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setSubFilter(key)}
+                        className={cx(
+                          "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors",
+                          subFilter === key
+                            ? "border-ink/30 bg-ink text-on-ink font-medium"
+                            : "border-line bg-surface/65 text-ink-2 hover:bg-surface hover:text-ink",
+                        )}
+                      >
+                        <span>{label}</span>
+                        <span className={cx("font-mono text-[10px]", subFilter === key ? "opacity-80" : "text-ink-3")}>{formatNumber(count)}</span>
+                      </button>
+                    ))}
                   </div>
-                ))}
-              </div>
+                  <div className="inline-flex items-center rounded-full border border-line bg-surface/80 p-0.5 text-xs" role="group" aria-label={L("视图模式", "View Mode")}>
+                    <button
+                      type="button"
+                      onClick={() => chooseViewMode("compact")}
+                      className={cx("inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-medium transition-colors", viewMode === "compact" ? "bg-ink text-on-ink" : "text-ink-2 hover:text-ink")}
+                    >
+                      <LayoutGrid className="size-3.5" />
+                      <span>{L("精简卡片", "Compact")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => chooseViewMode("list")}
+                      className={cx("inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-medium transition-colors", viewMode === "list" ? "bg-ink text-on-ink" : "text-ink-2 hover:text-ink")}
+                    >
+                      <LayoutList className="size-3.5" />
+                      <span>{L("紧凑列表", "List")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => chooseViewMode("full")}
+                      className={cx("inline-flex h-7 items-center gap-1 rounded-full px-2.5 font-medium transition-colors", viewMode === "full" ? "bg-ink text-on-ink" : "text-ink-2 hover:text-ink")}
+                    >
+                      <Maximize2 className="size-3.5" />
+                      <span>{L("大图预览", "Expanded")}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {filteredMuseAccounts.length === 0 ? (
+                  <p className="mt-8 text-center text-sm text-ink-2">{L("当前二级分类下暂无账号", "No accounts in this category")}</p>
+                ) : viewMode === "list" ? (
+                  <div className="mt-4 flex flex-col gap-1.5 pb-8">
+                    {filteredMuseAccounts.map((a) => (
+                      <div key={a.id} ref={(el) => void (el ? cardRefs.current.set(a.id, el) : cardRefs.current.delete(a.id))}>
+                        <AccountCard
+                          account={a}
+                          employeeName={employeeByAccountId.get(a.id) ?? null}
+                          viewMode="list"
+                          proxy={proxies.find((p) => p.id === a.proxyId) ?? null}
+                          sharedWith={a.proxyId ? proxyUsers(a.proxyId, accounts, a.id).map((u) => u.alias) : []}
+                          highlight={focus === a.id}
+                          onRename={() => setRename(a)}
+                          onProxy={() => setChangeProxy(a)}
+                          onRemove={() => setRemove(a)}
+                          onTakeover={() => startTakeover(a)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={cx("mt-4 grid grid-cols-1 gap-3 pb-8", viewMode === "compact" ? "md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "xl:grid-cols-2 2xl:grid-cols-3 gap-4")}>
+                    {filteredMuseAccounts.map((a) => (
+                      <div key={a.id} ref={(el) => void (el ? cardRefs.current.set(a.id, el) : cardRefs.current.delete(a.id))}>
+                        <AccountCard
+                          account={a}
+                          employeeName={employeeByAccountId.get(a.id) ?? null}
+                          viewMode={viewMode}
+                          proxy={proxies.find((p) => p.id === a.proxyId) ?? null}
+                          sharedWith={a.proxyId ? proxyUsers(a.proxyId, accounts, a.id).map((u) => u.alias) : []}
+                          highlight={focus === a.id}
+                          onRename={() => setRename(a)}
+                          onProxy={() => setChangeProxy(a)}
+                          onRemove={() => setRemove(a)}
+                          onTakeover={() => startTakeover(a)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </>
         ) : (
@@ -292,138 +427,268 @@ export function Accounts() {
   );
 }
 
-function AccountCard({ account: a, proxy, sharedWith, highlight, onRename, onProxy, onRemove, onTakeover }: { account: Account; proxy: Proxy | null; sharedWith: string[]; highlight: boolean; onRename: () => void; onProxy: () => void; onRemove: () => void; onTakeover: () => void }) {
+function AccountCard({
+  account: a,
+  employeeName,
+  viewMode,
+  proxy,
+  sharedWith,
+  highlight,
+  onRename,
+  onProxy,
+  onRemove,
+  onTakeover,
+}: {
+  account: Account;
+  employeeName: string | null;
+  viewMode: "compact" | "list" | "full";
+  proxy: Proxy | null;
+  sharedWith: string[];
+  highlight: boolean;
+  onRename: () => void;
+  onProxy: () => void;
+  onRemove: () => void;
+  onTakeover: () => void;
+}) {
+  const isZh = getLocale() === "zh";
+  const L = (zh: string, en: string) => (isZh ? zh : en);
   const st = accountStatus(a);
   const sysNet = useUi((s) => !!s.snap?.settings?.allowSystemNetwork);
   const hasRoute = !!a.proxyId || sysNet;
   const [checking, setChecking] = useState(false);
   const [ip, setIp] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(viewMode === "full");
+  useEffect(() => {
+    setExpanded(viewMode === "full");
+  }, [viewMode]);
   const needsLogin = a.state === "new" || a.state === "needs_login";
   const caps = (Object.keys(CAPABILITY_LABEL) as CapabilityKey[]).filter((k) => !k.startsWith("vibes.") && a.capabilities[k]);
   const qv = quotaView(a.quota, Date.now());
   const quotaChip = a.state !== "limit_reached" && !qv.stale ? QUOTA_TIER_CHIP[qv.tier] : undefined;
-  return (
-    <article className={cx("glass-card flex flex-col gap-4 rounded-lg p-5 transition-shadow", highlight && "ring-2 ring-accent")} aria-label={`${a.alias} — ${st.label}`}>
-      <header className="flex items-start gap-4">
-        <Avatar account={a} size={64} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h2 className="truncate text-lg font-semibold text-ink">{a.alias}</h2>
+  const usingSummary =
+    a.state === "busy" && a.currentJobId
+      ? L("正在执行任务", "Running job")
+      : employeeName
+        ? L(`员工：${employeeName}`, `Employee: ${employeeName}`)
+        : L("空闲账号池", "Free pool");
+  const proxySummary = proxy
+    ? `${proxy.label}${proxy.country ? ` · ${proxy.country}` : ""}`
+    : sysNet
+      ? L("系统网络(VPN)", "System VPN")
+      : L("未设代理", "No proxy");
+
+  const menuEl = (
+    <Menu
+      label={t("Thao tác cho {alias}", { alias: a.alias })}
+      align="end"
+      width={250}
+      items={[
+        {
+          label: L("当前页直接对话", "Quick Chat Here"),
+          icon: <MessageSquare className="size-4" />,
+          onSelect: () => openQuickDirectChat({ kind: "muse", account: a }),
+        },
+        {
+          label: t("Kiểm phiên đăng nhập"),
+          icon: <ShieldCheck className="size-4" />,
+          onSelect: async () => {
+            setChecking(true);
+            const r = await act<Account>("account.checkSession", { id: a.id });
+            setChecking(false);
+            if (r) pushToast({ tone: r.state === "ready" ? "ok" : "attention", title: `${r.alias}: ${accountStatus(r).label}` }, 3500);
+          },
+        },
+        { label: t("Đọc hạn mức Muse"), icon: <Gauge className="size-4" />, onSelect: () => void act("account.readQuota", { id: a.id }, t("Đã cập nhật hạn mức")) },
+        {
+          label: t("Xem IP ra của proxy"),
+          icon: <Globe className="size-4" />,
+          onSelect: async () => {
+            const r = await act<{ ip: string | null; country: string | null }>("account.exitIp", { id: a.id });
+            if (r) setIp(`${r.ip ?? "?"}${r.country ? ` · ${r.country}` : ""}`);
+          },
+        },
+        { label: "", separator: true },
+        a.state === "paused" ? { label: t("Tiếp tục nhận việc"), icon: <Play className="size-4" />, onSelect: () => void act("account.resume", { id: a.id }) } : { label: t("Tạm dừng nhận việc"), icon: <Pause className="size-4" />, onSelect: () => void act("account.pause", { id: a.id }) },
+        { label: t("Đổi proxy"), icon: <Unplug className="size-4" />, onSelect: onProxy },
+        { label: t("Đổi tên / avatar"), icon: <Pencil className="size-4" />, onSelect: onRename },
+        { label: "", separator: true },
+        { label: t("Xoá tài khoản"), icon: <Trash2 className="size-4" />, danger: true, onSelect: onRemove },
+      ]}
+      trigger={(p) => (
+        <IconButton label={t("Thao tác cho {alias}", { alias: a.alias })} size="sm" {...p}>
+          {checking ? <Spinner /> : <MoreHorizontal className="size-4" />}
+        </IconButton>
+      )}
+    />
+  );
+
+  if (viewMode === "list") {
+    return (
+      <article
+        onContextMenu={(e) => openAvatarContextMenu(e, { kind: "muse", account: a })}
+        className={cx("glass-card rounded-xl px-3.5 py-2.5 transition-shadow", highlight && "ring-2 ring-accent")}
+        aria-label={`${a.alias} — ${st.label}`}
+      >
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex min-w-[160px] items-center gap-2.5">
+            <Avatar account={a} size={32} />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold text-ink">{a.alias}</div>
+              {a.lastActiveAt && <div className="text-[11px] text-ink-3">{formatTime(a.lastActiveAt)}</div>}
+            </div>
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Pill tone={st.tone}>{st.label}</Pill>
             {quotaChip && <Pill tone="attention">{t(quotaChip)}</Pill>}
-            {a.lastActiveAt && <span className="text-xs text-ink-2">{t("Hoạt động {lastActiveAt}", { lastActiveAt: formatTime(a.lastActiveAt) })}</span>}
           </div>
-          {a.stateNote && <p className="mt-1.5 line-clamp-2 text-sm text-ink-2">{t(a.stateNote)}</p>}
+          <span className="truncate rounded-full bg-ink/5 px-2.5 py-0.5 text-[11px] font-medium text-ink-2">{usingSummary}</span>
+          <span className="hidden truncate text-ink-2 md:inline">{proxySummary}</span>
+          <span className="font-mono text-ink-2">{L(`今日 ${formatNumber(a.todayCount)}`, `Today ${formatNumber(a.todayCount)}`)}</span>
+          <div className="ml-auto flex items-center gap-1.5">
+            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" icon={<MessageSquare className="size-3.5" />} onClick={() => openQuickDirectChat({ kind: "muse", account: a })}>
+              {L("直聊", "Chat")}
+            </Button>
+            <Button size="sm" className="h-7 px-2 text-xs" icon={<MonitorPlay className="size-3.5" />} onClick={onTakeover} disabled={!hasRoute}>
+              {L("控制", "Control")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              icon={expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? L("收起", "Hide") : L("详情", "Details")}
+            </Button>
+            {menuEl}
+          </div>
         </div>
-        <Menu
-          label={t("Thao tác cho {alias}", { alias: a.alias })}
-          align="end"
-          width={250}
-          items={[
-            {
-              label: t("Kiểm phiên đăng nhập"),
-              icon: <ShieldCheck className="size-4" />,
-              onSelect: async () => {
-                setChecking(true);
-                const r = await act<Account>("account.checkSession", { id: a.id });
-                setChecking(false);
-                if (r) pushToast({ tone: r.state === "ready" ? "ok" : "attention", title: `${r.alias}: ${accountStatus(r).label}` }, 3500);
-              },
-            },
-            { label: t("Đọc hạn mức Muse"), icon: <Gauge className="size-4" />, onSelect: () => void act("account.readQuota", { id: a.id }, t("Đã cập nhật hạn mức")) },
-            {
-              label: t("Xem IP ra của proxy"),
-              icon: <Globe className="size-4" />,
-              onSelect: async () => {
-                const r = await act<{ ip: string | null; country: string | null }>("account.exitIp", { id: a.id });
-                if (r) setIp(`${r.ip ?? "?"}${r.country ? ` · ${r.country}` : ""}`);
-              },
-            },
-            { label: "", separator: true },
-            a.state === "paused" ? { label: t("Tiếp tục nhận việc"), icon: <Play className="size-4" />, onSelect: () => void act("account.resume", { id: a.id }) } : { label: t("Tạm dừng nhận việc"), icon: <Pause className="size-4" />, onSelect: () => void act("account.pause", { id: a.id }) },
-            { label: t("Đổi proxy"), icon: <Unplug className="size-4" />, onSelect: onProxy },
-            { label: t("Đổi tên / avatar"), icon: <Pencil className="size-4" />, onSelect: onRename },
-            { label: "", separator: true },
-            { label: t("Xoá tài khoản"), icon: <Trash2 className="size-4" />, danger: true, onSelect: onRemove },
-          ]}
-          trigger={(p) => (
-            <IconButton label={t("Thao tác cho {alias}", { alias: a.alias })} size="sm" {...p}>
-              {checking ? <Spinner /> : <MoreHorizontal className="size-4" />}
-            </IconButton>
-          )}
-        />
+        {expanded && (
+          <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
+            <QuotaPanel account={a} />
+            <ExecutionBlock account={a} />
+            <StaffBlock account={a} />
+            {caps.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {caps.map((k) => (
+                  <span key={k} className="rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink-2">
+                    {t(CAPABILITY_LABEL[k])}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  return (
+    <article
+      onContextMenu={(e) => openAvatarContextMenu(e, { kind: "muse", account: a })}
+      className={cx("glass-card flex flex-col rounded-lg transition-shadow", viewMode === "compact" ? "gap-3 p-3.5" : "gap-4 p-5", highlight && "ring-2 ring-accent")}
+      aria-label={`${a.alias} — ${st.label}`}
+    >
+      <header className="flex items-start gap-3">
+        <Avatar account={a} size={viewMode === "compact" ? 42 : 60} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h2 className={cx("truncate font-semibold text-ink", viewMode === "compact" ? "text-base" : "text-lg")}>{a.alias}</h2>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <Pill tone={st.tone}>{st.label}</Pill>
+            <span className="truncate rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-2">{usingSummary}</span>
+            {quotaChip && expanded && <Pill tone="attention">{t(quotaChip)}</Pill>}
+            {a.lastActiveAt && <span className="text-[11px] text-ink-3">{formatTime(a.lastActiveAt)}</span>}
+          </div>
+          {a.stateNote && <p className="mt-1 line-clamp-1 text-xs text-ink-2">{t(a.stateNote)}</p>}
+        </div>
+        {menuEl}
       </header>
-      <dl className="grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-[12px] bg-ink/4 px-3 py-2">
-          <dt className="text-xs text-ink-2">{t("Proxy")}</dt>
+      <dl className={cx("grid grid-cols-2 gap-2", viewMode === "compact" ? "text-xs" : "gap-3 text-sm")}>
+        <div className="rounded-[10px] bg-ink/4 px-2.5 py-1.5">
+          <dt className="text-[11px] text-ink-2">{t("Proxy")}</dt>
           <dd className="mt-0.5 flex items-center gap-1.5 truncate text-ink">
             {proxy ? (
               <>
                 <span className={cx("size-2 shrink-0 rounded-full", proxy.health === "healthy" ? "bg-ok" : proxy.health === "failed" ? "bg-danger" : "bg-neutral")} aria-hidden />
-                {proxy.label} · {proxy.country ?? "?"}
-                {proxy.latencyMs ? <span className="font-mono text-xs text-ink-2"> {formatLatency(proxy.latencyMs)}</span> : null}
+                <span className="truncate">{proxySummary}</span>
               </>
             ) : sysNet ? (
               <>
                 <span className="size-2 shrink-0 rounded-full bg-ok" aria-hidden />
-                {t("Mạng hệ thống (VPN)")}
+                <span className="truncate">{t("Mạng hệ thống (VPN)")}</span>
               </>
             ) : (
               <span className="text-danger-ink">{t("Chưa có proxy")}</span>
             )}
           </dd>
-          {proxy && sharedWith.length > 0 && (
-            <dd className="mt-0.5 truncate text-xs text-ink-2" title={sharedWith.join(", ")}>
+          {expanded && proxy && sharedWith.length > 0 && (
+            <dd className="mt-0.5 truncate text-[11px] text-ink-2" title={sharedWith.join(", ")}>
               {t("dùng chung với {names}", { names: namesSummary(sharedWith) })}
             </dd>
           )}
-          {ip && <dd className="mt-0.5 font-mono text-xs text-ink-2">{t("IP ra {ip}", { ip })}</dd>}
+          {ip && <dd className="mt-0.5 font-mono text-[11px] text-ink-2">{t("IP ra {ip}", { ip })}</dd>}
         </div>
-        <div className="rounded-[12px] bg-ink/4 px-3 py-2">
-          <dt className="text-xs text-ink-2">{t("Hôm nay")}</dt>
-          <dd className="mt-0.5 text-ink">{t("{todayCount} lượt", { todayCount: formatNumber(a.todayCount) })}</dd>
+        <div className="rounded-[10px] bg-ink/4 px-2.5 py-1.5">
+          <dt className="text-[11px] text-ink-2">{t("Hôm nay")}</dt>
+          <dd className="mt-0.5 font-medium text-ink">{t("{todayCount} lượt", { todayCount: formatNumber(a.todayCount) })}</dd>
         </div>
       </dl>
-      <QuotaPanel account={a} />
-      <ExecutionBlock account={a} />
-      <StaffBlock account={a} />
-      {caps.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {caps.map((k) => (
-            <span key={k} className="rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink-2">
-              {t(CAPABILITY_LABEL[k])}
-            </span>
-          ))}
+
+      {expanded && (
+        <div className="flex flex-col gap-3 border-t border-line/70 pt-3">
+          <QuotaPanel account={a} />
+          <ExecutionBlock account={a} />
+          <StaffBlock account={a} />
+          {caps.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {caps.map((k) => (
+                <span key={k} className="rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink-2">
+                  {t(CAPABILITY_LABEL[k])}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      <footer className="flex flex-wrap gap-2">
+
+      <footer className="flex flex-wrap items-center gap-1.5">
         {needsLogin ? (
-          <Button variant="primary" size="sm" icon={<LogIn className="size-4" />} onClick={() => void act("account.openLogin", { id: a.id }).then((r) => r && navigate(`/accounts/${a.id}/takeover?login=1`))} disabled={!hasRoute} title={!hasRoute ? t("Gán proxy trước") : undefined}>
+          <Button variant="primary" size="sm" icon={<LogIn className="size-3.5" />} onClick={() => void act("account.openLogin", { id: a.id }, L(`已原地打开「${a.alias}」登录窗`, `Opened "${a.alias}" login window`))} disabled={!hasRoute} title={!hasRoute ? t("Gán proxy trước") : undefined}>
             {t("Đăng nhập")}
           </Button>
         ) : a.state === "proxy_error" ? (
-          <Button variant="primary" size="sm" icon={<Unplug className="size-4" />} onClick={onProxy}>
+          <Button variant="primary" size="sm" icon={<Unplug className="size-3.5" />} onClick={onProxy}>
             {t("Đổi proxy")}
           </Button>
         ) : a.state === "paused" ? (
-          <Button variant="primary" size="sm" icon={<Play className="size-4" />} onClick={() => void act("account.resume", { id: a.id })}>
+          <Button variant="primary" size="sm" icon={<Play className="size-3.5" />} onClick={() => void act("account.resume", { id: a.id })}>
             {t("Tiếp tục")}
           </Button>
-        ) : a.state === "logging_in" || a.state === "takeover" ? (
-          <Button variant="primary" size="sm" icon={<MonitorPlay className="size-4" />} onClick={() => navigate(`/accounts/${a.id}/takeover`)}>
-            {t("Mở phiên điều khiển")}
-          </Button>
         ) : null}
-        <Button size="sm" icon={<Eye className="size-4" />} onClick={() => navigate(`/accounts/${a.id}/preview`)}>
-          {t("Xem màn hình")}
+        <Button size="sm" variant="ghost" icon={<MessageSquare className="size-3.5" />} onClick={() => openQuickDirectChat({ kind: "muse", account: a })}>
+          {L("直聊", "Chat")}
         </Button>
         {a.state !== "takeover" && a.state !== "logging_in" && (
-          <Button size="sm" icon={<MonitorPlay className="size-4" />} onClick={onTakeover} disabled={!hasRoute}>
+          <Button size="sm" icon={<MonitorPlay className="size-3.5" />} onClick={onTakeover} disabled={!hasRoute}>
             {t("Điều khiển")}
           </Button>
         )}
+        {expanded && (
+          <Button size="sm" variant="ghost" icon={<Eye className="size-3.5" />} onClick={() => navigate(`/accounts/${a.id}/preview`)}>
+            {t("Xem màn hình")}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto"
+          icon={expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? L("收起详情", "Less") : L("展开详情", "Details")}
+        </Button>
         {a.state === "checkpoint" && <span className="self-center text-xs text-attention-ink">{t("Mở Điều khiển để tự xác minh trên Muse")}</span>}
       </footer>
     </article>

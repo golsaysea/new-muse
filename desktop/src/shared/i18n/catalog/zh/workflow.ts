@@ -1170,7 +1170,7 @@ const workflow: Catalog = {
   "Tự đọc": "自动朗读",
 
   // Build 6.12 (v1.0.17) — 侧边栏双核心合并重构与全平台统一自动化工作台
-  "Không gian đội ngũ": "工作室",
+  "Không gian đội ngũ": "思维导图工作室",
   "Bàn làm việc tự động": "自动化工作台",
   "Sơ đồ tư duy": "思维导图",
   "Cấu hình tài khoản": "账号配置",
@@ -1292,6 +1292,9 @@ const workflow: Catalog = {
   "Gửi thẳng nội dung gợi ý này sang cầu nối Firefox Flow để tạo video":
     "把这位 Muse 员工写的提示词直接发给本机火狐 Flow 队列生成视频",
   "Gửi Firefox tạo video": "发火狐生视频",
+
+  // v1.0.20 — Mind-Map Table Node
+  "Bảng dữ liệu": "数据表格",
 };
 
 export default workflow;

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  buildMindMapPackManifest,
   DEFAULT_WORKFLOW_GRAPH_ID,
   exportMindMapToJson,
   exportMindMapToMarkdown,
@@ -9,11 +10,13 @@ import {
   layoutMindMapTree,
   parseFreeMindXml,
   parseMarkdownMindMap,
+  parseMindMapPackManifest,
   parseNewMuseMindMapJson,
   parseOpmlXml,
   parseXMindContentJson,
   resolveBrowserSlotId,
   safeExternalHttpUrl,
+  tableToCsv,
   type ParsedMindMapImport,
   type WorkflowEdgeKind,
   type WorkflowIdeaColor,
@@ -27,7 +30,7 @@ import {
 } from "../../shared/workflow";
 import { CommandError } from "../commandError";
 import type { Services } from "../services";
-import { readZip } from "../zip";
+import { makeZip, readZip } from "../zip";
 import type { BrowserBridge } from "./browserBridge";
 import type { WorkflowEngine } from "./engine";
 import type { WorkflowService } from "./service";
@@ -82,8 +85,8 @@ function extractMetaImageAndTitle(html: string, baseUrl: string): { imageUrl: st
 
 export interface WorkflowShell {
   pickDirectory(): Promise<string | null>;
-  openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee"): Promise<string | null>;
-  pickFilesDialog?(kind: "mindmap" | "images"): Promise<string[]>;
+  openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee" | "kdbx" | "keyfile" | "backup"): Promise<string | null>;
+  pickFilesDialog?(kind: "mindmap" | "images" | "pack"): Promise<string[]>;
   saveFileDialog?(defaultName: string, ext: "csv" | "zip" | "md" | "opml" | "json"): Promise<string | null>;
   pickExecutable?(): Promise<string | null>;
 }
@@ -556,6 +559,203 @@ export class WorkflowIpc {
         const dest = await this.sh.saveFileDialog(`${base}.${format}`, format);
         if (!dest) return { saved: false, path: null };
         fs.writeFileSync(dest, content, "utf8");
+        return { saved: true, path: dest };
+      }
+
+      case "workflow.exportPack": {
+        const graph = w.getGraph(graphId);
+        const wantedIds = Array.isArray(a.nodeIds) && a.nodeIds.length > 0 ? new Set(a.nodeIds.map(String)) : null;
+        const targetNodes = wantedIds ? graph.nodes.filter((n) => wantedIds.has(n.id)) : graph.nodes;
+        const targetEdges = graph.edges.filter((e) => !wantedIds || (wantedIds.has(e.fromNodeId) && wantedIds.has(e.toNodeId)));
+        const packName = (typeof a.packName === "string" && a.packName.trim()) || graph.name || "mindmap-pack";
+        const zipEntries: { name: string; data: Uint8Array }[] = [];
+        const addedMedia = new Map<string, string>();
+        let mediaSeq = 0;
+
+        const manifest = buildMindMapPackManifest(packName, targetNodes, targetEdges, (refId, fileName) => {
+          if (addedMedia.has(refId)) return addedMedia.get(refId)!;
+          const ref = this.services?.getReference(refId);
+          if (!ref || !ref.path || !fs.existsSync(ref.path)) return null;
+          try {
+            const bytes = fs.readFileSync(ref.path);
+            const ext = path.extname(fileName || ref.path) || ".png";
+            const archivePath = `media/img_${++mediaSeq}${ext.toLowerCase()}`;
+            zipEntries.push({ name: archivePath, data: bytes });
+            addedMedia.set(refId, archivePath);
+            return archivePath;
+          } catch {
+            return null;
+          }
+        });
+
+        if (manifest.nodes.length === 0) {
+          throw new CommandError("当前没有可打包的灵感卡、图片或表格节点", "validation");
+        }
+        zipEntries.unshift({
+          name: "pack.json",
+          data: Buffer.from(JSON.stringify(manifest, null, 2), "utf8"),
+        });
+
+        const safeBase = packName.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "-").trim() || "mindmap-pack";
+        if (!this.sh.saveFileDialog) return { saved: false, path: null, nodeCount: manifest.nodes.length, imageCount: addedMedia.size };
+        const dest = await this.sh.saveFileDialog(`${safeBase}.nmpack.zip`, "zip");
+        if (!dest) return { saved: false, path: null };
+        const zipBuf = makeZip(zipEntries);
+        fs.writeFileSync(dest, zipBuf);
+        return { saved: true, path: dest, nodeCount: manifest.nodes.length, imageCount: addedMedia.size };
+      }
+
+      case "workflow.importPack": {
+        const mode = a.mode === "folder" ? "folder" : "pack";
+        const startX = typeof a.startX === "number" ? a.startX : 120;
+        const startY = typeof a.startY === "number" ? a.startY : 120;
+
+        if (mode === "folder") {
+          const dirPath = await this.sh.pickDirectory();
+          if (!dirPath) return { canceled: true };
+          const entries = fs
+            .readdirSync(dirPath, { withFileTypes: true })
+            .filter((e) => e.isFile() && IMAGE_PACK_EXT.has(path.extname(e.name).toLowerCase()))
+            .sort((x, y) => x.name.localeCompare(y.name))
+            .slice(0, 24);
+          if (entries.length === 0) {
+            throw new CommandError("所选文件夹内没有 PNG / JPG / WebP 图片文件", "validation");
+          }
+          const attachments: WorkflowNodeAttachment[] = [];
+          if (this.services) {
+            for (const entry of entries) {
+              try {
+                const ref = await this.services.addReferencePath(path.join(dirPath, entry.name));
+                attachments.push({ refId: ref.id, name: ref.name, mime: ref.mime });
+              } catch {
+                /* skip unreadable image */
+              }
+            }
+          }
+          const folderTitle = path.basename(dirPath) || "PureRef Pack";
+          const created = w.createNode({
+            graphId,
+            kind: "idea",
+            title: folderTitle,
+            x: startX,
+            y: startY,
+            w: 320,
+            h: 220,
+            config: {
+              ideaColor: "violet",
+              ideaStage: "spark",
+              note: `Imported ${attachments.length} reference images from folder`,
+              attachments,
+            },
+          });
+          return { canceled: false, mode: "folder", name: folderTitle, nodeCount: 1, imageCount: attachments.length, nodeIds: [created.node.id] };
+        }
+
+        // Open standalone `.nmpack.zip` inspiration pack
+        if (!this.sh.pickFilesDialog) throw new CommandError("无法打开文件选择框", "unavailable");
+        const files = await this.sh.pickFilesDialog("pack");
+        const filePath = files[0];
+        if (!filePath) return { canceled: true };
+        const st = fs.statSync(filePath);
+        if (st.size > 120 * 1024 * 1024) throw new CommandError("灵感包体积超过 120 MB 上限", "validation");
+        const zipEntries = readZip(fs.readFileSync(filePath), {
+          maxEntries: 500,
+          maxFileBytes: 40 * 1024 * 1024,
+          maxTotalBytes: 120 * 1024 * 1024,
+        });
+        const packEntry = zipEntries.find((e) => !e.dir && e.name.replace(/^\/+/, "").toLowerCase() === "pack.json");
+        if (!packEntry) throw new CommandError("所选 ZIP 不是有效的 New-muse 灵感包（缺少 pack.json）", "validation");
+
+        const manifest = parseMindMapPackManifest(Buffer.from(packEntry.data).toString("utf8"));
+        const mediaMap = new Map<string, Uint8Array>();
+        for (const ent of zipEntries) {
+          if (!ent.dir) mediaMap.set(ent.name.replace(/^\/+/, "").toLowerCase(), ent.data);
+        }
+
+        const tempToReal = new Map<string, string>();
+        let imageCount = 0;
+        const createdIds: string[] = [];
+
+        for (const pn of manifest.nodes) {
+          const attachments: WorkflowNodeAttachment[] = [];
+          if (this.services && pn.mediaFiles?.length) {
+            for (const mf of pn.mediaFiles) {
+              const bytes = mediaMap.get(mf.archivePath.toLowerCase());
+              if (!bytes) continue;
+              try {
+                const ref = await this.services.addReferenceBytes(bytes, mf.name);
+                attachments.push({ refId: ref.id, name: ref.name, mime: ref.mime, ...(mf.sourceUrl ? { sourceUrl: mf.sourceUrl } : {}) });
+                imageCount++;
+              } catch {
+                /* skip corrupt image */
+              }
+            }
+          }
+          const created = w.createNode({
+            graphId,
+            kind: pn.kind,
+            title: pn.title,
+            x: startX + pn.x,
+            y: startY + pn.y,
+            w: pn.w,
+            h: pn.h,
+            config: {
+              ...(pn.note ? { note: pn.note } : {}),
+              ...(pn.content ? { content: pn.content } : {}),
+              ...(pn.ideaColor ? { ideaColor: pn.ideaColor } : {}),
+              ...(pn.ideaStage ? { ideaStage: pn.ideaStage } : {}),
+              ...(pn.sourceUrl ? { sourceUrl: pn.sourceUrl } : {}),
+              ...(pn.tableData ? { tableData: pn.tableData } : {}),
+              ...(attachments.length > 0 ? { attachments } : {}),
+            },
+          });
+          tempToReal.set(pn.tempId, created.node.id);
+          createdIds.push(created.node.id);
+        }
+
+        let edgeCount = 0;
+        for (const pe of manifest.edges) {
+          const fromNodeId = tempToReal.get(pe.fromTempId);
+          const toNodeId = tempToReal.get(pe.toTempId);
+          if (!fromNodeId || !toNodeId) continue;
+          try {
+            w.createEdge({
+              graphId,
+              fromNodeId,
+              fromPort: pe.fromPort,
+              toNodeId,
+              toPort: pe.toPort,
+              kind: pe.kind,
+              label: pe.label,
+            });
+            edgeCount++;
+          } catch {
+            /* skip incompatible edge */
+          }
+        }
+        return {
+          canceled: false,
+          mode: "pack",
+          name: manifest.name,
+          nodeCount: createdIds.length,
+          edgeCount,
+          imageCount,
+          nodeIds: createdIds,
+        };
+      }
+
+      case "workflow.exportTableCsv": {
+        const graph = w.getGraph(graphId);
+        const node = graph.nodes.find((n) => n.id === String(a.nodeId));
+        if (!node || node.kind !== "table" || !node.config.tableData) {
+          throw new CommandError("找不到目标表格节点", "not_found");
+        }
+        const csv = tableToCsv(node.config.tableData, true);
+        const safeBase = node.title.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "-").trim() || "table";
+        if (!this.sh.saveFileDialog) return { saved: false, path: null, csv };
+        const dest = await this.sh.saveFileDialog(`${safeBase}.csv`, "csv");
+        if (!dest) return { saved: false, path: null };
+        fs.writeFileSync(dest, csv, "utf8");
         return { saved: true, path: dest };
       }
     }

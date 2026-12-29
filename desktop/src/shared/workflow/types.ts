@@ -22,7 +22,7 @@ export const WORKFLOW_DEFAULT_COOLDOWN_SEC = 60;
 export const WORKFLOW_MAX_RUN_STEPS = 40;
 export const WORKFLOW_DEDUP_WINDOW_MS = 5 * 60 * 1000;
 
-export type WorkflowNodeKind = "employee" | "group" | "input" | "output" | "asset" | "router" | "tool" | "idea";
+export type WorkflowNodeKind = "employee" | "group" | "input" | "output" | "asset" | "router" | "tool" | "idea" | "table";
 
 export type WorkflowIdeaColor = "amber" | "sky" | "violet" | "emerald" | "rose" | "slate";
 export type WorkflowIdeaStage = "spark" | "hook" | "script" | "review" | "ready";
@@ -117,6 +117,8 @@ export interface WorkflowNodeConfig {
   attachments?: WorkflowNodeAttachment[];
   /** Optional web source link (e.g. Pinterest pin, Google Sheet, inspiration URL). */
   sourceUrl?: string;
+  /** Structured spreadsheet/table data for Mind-Map Table nodes (`kind === "table"`). */
+  tableData?: { columns: string[]; rows: string[][] };
   /** Tone override for visual grouping */
   tone?: "crimson" | "pine" | "amber" | "sky" | "violet" | "teal";
   /** Optional subtitle / note displayed on node card */

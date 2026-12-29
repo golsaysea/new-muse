@@ -1170,7 +1170,7 @@ const workflow: Catalog = {
   "Tự đọc": "Auto-Speak",
 
   // Build 6.12 (v1.0.17) — 2-Hub Navigation Consolidation & Unified Multi-Platform Automation Workbench
-  "Không gian đội ngũ": "Workspace",
+  "Không gian đội ngũ": "Mind-Map Studio",
   "Bàn làm việc tự động": "Automation Workbench",
   "Sơ đồ tư duy": "Mind Map",
   "Cấu hình tài khoản": "Account Setup",
@@ -1292,6 +1292,9 @@ const workflow: Catalog = {
   "Gửi thẳng nội dung gợi ý này sang cầu nối Firefox Flow để tạo video":
     "Send this Muse-authored prompt straight to Firefox Flow for video generation",
   "Gửi Firefox tạo video": "Send to Firefox Video",
+
+  // v1.0.20 — Mind-Map Table Node
+  "Bảng dữ liệu": "Data Table",
 };
 
 export default workflow;

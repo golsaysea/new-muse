@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.20 — 2026-12-29
+
+- Reorder the main sidebar to place Automation Workbench first and rename the second hub to Mind-Map Studio; add global right-click AI avatar context menus (direct floating chat on the current screen + in-place browser control window with a bottom-right release bar, eliminating unwanted redirects to Accounts); overhaul Accounts with 2nd-level status sub-filters and 3 local view modes (compact collapsible cards by default showing name, active status, assignment, proxy and daily count with 1-click Expand Details, plus compact List and full Expanded preview); and add native editable Table nodes (with Excel/Google Sheets Ctrl+V paste, CSV export, and Markdown dispatch to Muse AI) plus PureRef-style standalone .nmpack.zip inspiration packs & image-folder import on the Mind-Map canvas.
+
 ## 1.0.19 — 2026-12-28
 
 - Add pure in-memory KeePass (.kdbx 3.1/4.x & XML) offline unlock with exact-HTTPS-domain manual click-to-fill and 2FA TOTP copy; add single-domain Cookie JSON / Netscape burn-after-reading import & export (overwriting and clearing the clipboard immediately) plus PBKDF2+AES-GCM encrypted backups compatible with Firefox; add idle account window auto-hibernation & 1-click RAM reclaim across Muse and external browser windows; bundle an independently maintained companion Firefox Multi-Account Extension -Y (v1.15.0-y, English workflow default) with per-container Cookie login, Permission Manager & account protection locks, and live bidirectional New-muse <-> Firefox account/cookie/permission interop; and launch an upgraded bilingual Promo landing page and dedicated Online Help Center (help.html).

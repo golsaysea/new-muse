@@ -20,15 +20,15 @@ export interface SubTabItem {
 }
 
 /**
- * Top-level sidebar hubs (4 clean items instead of 8 flat routes):
- * 1. Workspace (Mind Map + Account Config)
- * 2. Automation Workbench (Create & Ask + Queue + Batch + Library)
+ * Top-level sidebar hubs (4 clean items):
+ * 1. Automation Workbench (Create & Ask + Queue + Batch + Library)
+ * 2. Mind-Map Studio (Mind Map + Account Config)
  * 3. Settings
  * 4. Guide
  */
 export const SIDEBAR_HUBS: readonly HubNavItem[] = [
-  { id: "workspace", route: "/employees", label: "Không gian đội ngũ", shortcut: "8" },
   { id: "workbench", route: "/studio", label: "Bàn làm việc tự động", shortcut: "1" },
+  { id: "workspace", route: "/employees", label: "Không gian đội ngũ", shortcut: "8" },
   { id: "settings", route: "/settings/general", label: "Cài đặt", shortcut: "6" },
   { id: "guide", route: "/guide", label: "Hướng dẫn", shortcut: "7" },
 ];

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { getLocale, localeTag, setLocale, type Locale } from "@shared/i18n";
 import type { Snapshot } from "@shared/types";
 import { HubTopBar, Sidebar, SystemBanners, TitleBar, Toasts } from "./components/Chrome";
+import { GlobalQuickOverlays } from "./components/QuickAccountPopovers";
 import { Confirm } from "./components/Overlay";
 import { Button, Spinner } from "./components/ui";
 import { cx } from "./lib/ui";
@@ -215,6 +216,7 @@ export function App() {
         <JobDrawer />
         <Lightbox />
         <ExtendSheet />
+        <GlobalQuickOverlays />
       </div>
       <Toasts />
       <Confirm

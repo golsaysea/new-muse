@@ -327,7 +327,7 @@ export const COMMANDS = {
   }),
   "workflow.createNode": z.object({
     graphId: id.optional(),
-    kind: z.enum(["employee", "group", "input", "output", "asset", "router", "tool", "idea"]),
+    kind: z.enum(["employee", "group", "input", "output", "asset", "router", "tool", "idea", "table"]),
     title: z.string().max(120).optional(),
     refId: id.nullable().optional(),
     parentNodeId: id.nullable().optional(),
@@ -485,6 +485,21 @@ export const COMMANDS = {
   "workflow.exportMindMap": z.object({
     graphId: id.optional(),
     format: z.enum(["md", "opml", "json"]).optional(),
+  }),
+  "workflow.exportPack": z.object({
+    graphId: id.optional(),
+    nodeIds: z.array(id).max(300).optional(),
+    packName: z.string().max(120).optional(),
+  }),
+  "workflow.importPack": z.object({
+    graphId: id.optional(),
+    mode: z.enum(["pack", "folder"]).optional(),
+    startX: z.number().optional(),
+    startY: z.number().optional(),
+  }),
+  "workflow.exportTableCsv": z.object({
+    graphId: id.optional(),
+    nodeId: id,
   }),
   // Build 6.8 (v1.0.12) — Multi-platform External Account Pool & Jobs (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web)
   "extAccount.list": z.object({ platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "social"]).optional() }),

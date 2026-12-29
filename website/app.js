@@ -38,7 +38,7 @@
       nav_privacy: "安全承诺",
       snow_on: "雪花: 开",
       snow_off: "雪花: 关",
-      eyebrow: "New-muse v1.0.19 × 火狐配套插件 v1.15.0-y · 开源零遥测",
+      eyebrow: "New-muse v1.0.20 × 火狐配套插件 v1.15.0-y · 开源零遥测",
       hero_title: "用思维导图搭建 AI 团队，联动火狐多容器低成本批量出片",
       hero_lead:
         "把免费 Muse AI 员工编排成可视化部门与自循环产线，通过本机安全桥接直连配套「火狐多账户管理-Y」插件：一键互导账号、单容器 Cookie 免密登录、KeePass 纯内存填表、Flow 首尾帧专业批量生成，全程零遥测、零云端锁死。",
@@ -58,8 +58,8 @@
       slot3_s: "低内存多容器 · Cookie 免密登录 · Flow / Colab H3 / ChatGPT",
       sec_feat_title: "一套打通“选题 → 脚本 → 生图 → 出视频 → 安全托管”的完整工作站",
       sec_feat_sub: "专为高频短视频与多账号创作团队打造，同时面向英语语系创作流深度优化。",
-      f1_t: "节点式思维导图 & AI 部门群聊",
-      f1_b: "自由创建想法节点、粘贴参考图与群组编排，像立体公司部门一样给 AI 员工开会派单，支持跨组自循环流水线。",
+      f1_t: "思维导图工作室：灵感包 (.nmpack) + 表格节点 + AI 群聊",
+      f1_b: "自由创建想法节点、类 PureRef 视觉灵感图板包与可编辑结构化表格（支持 Excel/谷歌表格粘贴与 CSV 导出），右键任意 AI 头像即可当前页直聊或原地弹出控制窗，不切页。",
       f2_t: "对话与专业创作模式无缝合并",
       f2_b: "无需来回切界面：选 Google Flow 自动出现 Omni 1.2 / Veo 3.1、首尾帧互换、多图素材与画幅时长；切 Colab H3 自动支持 9 参考图。",
       f3_t: "免费 Muse 驱动火狐低成本出片",
@@ -87,7 +87,7 @@
       copied_btn: "已复制",
       sec_dl_title: "下载 New-muse 与配套火狐插件 (-Y)",
       sec_dl_sub: "两个组件全部由 GitHub Actions 自动测试、构建并附带 SHA-256 校验值公开发布。",
-      dl_desk_t: "New-muse 桌面端 (v1.0.19)",
+      dl_desk_t: "New-muse 桌面端 (v1.0.20)",
       dl_rel_loading: "正在读取版本清单 ./releases/latest.json…",
       btn_win_exe: "Windows 安装版 (.exe)",
       btn_win_zip: "Windows 绿色版 (.zip)",
@@ -124,10 +124,10 @@
       help_eyebrow: "零基础全流程操作指南",
       help_h1: "New-muse × 火狐多账户管理-Y 双端联动帮助中心",
       help_lead: "从零安装到双端互通、Cookie 免密登录、免费 Muse 员工驱动火狐批量出片，以及 KeePass 与双端权限防火墙配置，照着做 5 分钟即可跑通整套流程。",
-      h_s1_t: "1. 安装 New-muse 桌面端 (v1.0.19)",
-      h_s1_1: "在官网下载页或 GitHub Releases 下载 Windows 安装版 New-muse-1.0.19-Setup-win-x64.exe（或绿色版 .zip / macOS .dmg）。",
+      h_s1_t: "1. 安装 New-muse 桌面端 (v1.0.20)",
+      h_s1_1: "在官网下载页或 GitHub Releases 下载 Windows 安装版 New-muse-1.0.20-Setup-win-x64.exe（或绿色版 .zip / macOS .dmg）。",
       h_s1_2: "双击安装即可，升级安装会自动保留你原来的账号数据、思维导图与本地密钥，不会覆盖丢失。",
-      h_s1_3: "打开软件后，左侧仅保留两个核心主区：工作室（思维导图 | 账号配置）与 自动化工作台（生成与问答 | 队列 | 批次 | 素材库）。",
+      h_s1_3: "打开软件后，左侧首位为「自动化工作台」，下方为「思维导图工作室」（支持表格节点、PureRef 风格灵感包与 3 种精简账号视图），右键任意 AI 头像即可在当前页直接对话或原地打开控制窗。",
       h_s2_t: "2. 下载并安装配套火狐插件 -Y 专版 (v1.15.0-y)",
       h_s2_intro: "「-Y 专版」是随 New-muse 独立维护的版本，默认针对英语创作流优化，清除了无关第三方默认更新源，并原生加入 Cookie 免密导入、权限管理中心与 New-muse 互导接口。",
       h_s2_1: "在 New-muse 内进入「设置 → 火狐桥接」或点击左侧按钮下载 New-muse-Firefox-Companion-1.15.0-y.zip（内含 .xpi 与零基础安装说明）或直接下载 .xpi。",
@@ -175,7 +175,7 @@
       nav_privacy: "Privacy",
       snow_on: "Snow: On",
       snow_off: "Snow: Off",
-      eyebrow: "New-muse v1.0.19 × Firefox Companion v1.15.0-y · Open Source & Zero Telemetry",
+      eyebrow: "New-muse v1.0.20 × Firefox Companion v1.15.0-y · Open Source & Zero Telemetry",
       hero_title: "Build an AI Team in a Mind-Map & Dispatch to Low-RAM Firefox Containers",
       hero_lead:
         "Orchestrate free Muse AI employees into visual departments and self-running loops, then pair over localhost with Firefox Multi-Account Manager -Y: bidirectional account sync, single-container Cookie login, KeePass in-memory autofill, and Flow first/last-frame Pro batching.",
@@ -195,8 +195,8 @@
       slot3_s: "Low-RAM containers · Cookie login · Flow / Colab H3 / ChatGPT",
       sec_feat_title: "One complete workstation from Ideation → Scripting → Rendering → Safe Custody",
       sec_feat_sub: "Purpose-built for high-volume short-form creators and multi-account English-market workflows.",
-      f1_t: "Node Mind-Map & AI Department Chat",
-      f1_b: "Create visual idea trees, drop reference screenshots, group AI employees into departments, and wire self-iterating production loops.",
+      f1_t: "Mind-Map Studio: .nmpack Boards, Tables & AI Chat",
+      f1_b: "Build visual moodboards & standalone .nmpack inspiration packs alongside editable spreadsheet Table nodes (Excel/Sheets paste + CSV export), plus right-click any AI avatar for instant in-place chat or control.",
       f2_t: "Chat & Pro Creation Seamlessly Merged",
       f2_b: "No switching modes: select Google Flow for Omni 1.2 / Veo 3.1, First/Last Frame swap & multi-ref slots; select Colab H3 for up to 9 references.",
       f3_t: "Free Muse Driving Firefox Batch Renders",
@@ -224,7 +224,7 @@
       copied_btn: "Copied",
       sec_dl_title: "Download New-muse & Firefox Companion (-Y)",
       sec_dl_sub: "Every release is tested, packaged, and checksummed automatically by GitHub Actions.",
-      dl_desk_t: "New-muse Desktop (v1.0.19)",
+      dl_desk_t: "New-muse Desktop (v1.0.20)",
       dl_rel_loading: "Loading ./releases/latest.json…",
       btn_win_exe: "Windows Installer (.exe)",
       btn_win_zip: "Windows Portable (.zip)",
@@ -261,10 +261,10 @@
       help_eyebrow: "Complete Step-by-Step Guide",
       help_h1: "New-muse × Firefox Companion -Y Help Center",
       help_lead: "Everything you need to install both apps, sign in with Cookies, sync accounts safely, dispatch free Muse prompts to Firefox, and lock down permissions.",
-      h_s1_t: "1. Install New-muse Desktop (v1.0.19)",
-      h_s1_1: "Download New-muse-1.0.19-Setup-win-x64.exe (or portable .zip / macOS .dmg) from the home page or GitHub Releases.",
+      h_s1_t: "1. Install New-muse Desktop (v1.0.20)",
+      h_s1_1: "Download New-muse-1.0.20-Setup-win-x64.exe (or portable .zip / macOS .dmg) from the home page or GitHub Releases.",
       h_s1_2: "Run the installer — upgrading preserves all local accounts, mind-maps, and encrypted keys automatically.",
-      h_s1_3: "The streamlined sidebar has 2 clean hubs: Studio (Mind-Map | Accounts) and Automation Workbench (Create | Queue | Batches | Library).",
+      h_s1_3: "Automation Workbench sits first on the sidebar, followed by Mind-Map Studio (with Table nodes, PureRef-style .nmpack bundles, and 3 compact Account view modes). Right-click any AI avatar to chat or open its control window in place.",
       h_s2_t: "2. Download & Install Firefox Companion -Y (v1.15.0-y)",
       h_s2_intro: "The -Y edition is maintained alongside New-muse for English-market workflows, with third-party update feeds removed and native Cookie login, Permission Manager, and New-muse interop added.",
       h_s2_1: "Download New-muse-Firefox-Companion-1.15.0-y.zip (includes .xpi + setup guide) or the .xpi directly from New-muse Settings → Firefox Bridge or the sidebar link.",
@@ -337,7 +337,7 @@
 
   function hydrateDownloadLinks() {
     if (!latestManifest) return;
-    const v = latestManifest.version || "1.0.19";
+    const v = latestManifest.version || "1.0.20";
     const ffTag = latestManifest.companionFirefox?.version || "1.15.0-y";
     const winExe = `${repoUrl}/releases/download/v${v}/New-muse-${v}-Setup-win-x64.exe`;
     const winZip = `${repoUrl}/releases/download/v${v}/New-muse-${v}-win-x64.zip`;
@@ -433,7 +433,7 @@
     })
     .catch(() => {
       const el = document.getElementById("release-status");
-      if (el) el.textContent = "New-muse v1.0.19 · Firefox Companion v1.15.0-y";
+      if (el) el.textContent = "New-muse v1.0.20 · Firefox Companion v1.15.0-y";
     });
 
   // Gentle falling snow effect

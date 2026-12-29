@@ -11,8 +11,8 @@ import {
 } from "../src/shared/navigation";
 
 describe("Build 6.12 — 2-Hub navigation & unified multi-platform workbench helpers", () => {
-  it("consolidates sidebar into 4 top-level hubs (Workspace, Automation Workbench, Settings, Guide)", () => {
-    expect(SIDEBAR_HUBS.map((h) => h.id)).toEqual(["workspace", "workbench", "settings", "guide"]);
+  it("consolidates sidebar into 4 top-level hubs (Automation Workbench, Mind-Map Studio, Settings, Guide)", () => {
+    expect(SIDEBAR_HUBS.map((h) => h.id)).toEqual(["workbench", "workspace", "settings", "guide"]);
     expect(subTabsForHub("workspace").map((t) => t.id)).toEqual(["mindmap", "accounts"]);
     expect(subTabsForHub("workbench").map((t) => t.id)).toEqual(["studio", "queue", "batch", "library"]);
     expect(subTabsForHub("settings")).toEqual([]);

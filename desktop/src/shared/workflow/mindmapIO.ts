@@ -1,4 +1,5 @@
 import { cleanMultiLine, cleanSingleLine, DEFAULT_NODE_SIZE, safeExternalHttpUrl, snapCoord } from "./graph";
+import { tableToMarkdown } from "../mindmapPack";
 import {
   WORKFLOW_TITLE_MAX,
   type WorkflowGraph,
@@ -786,7 +787,7 @@ export function collectMindMapPackageForMuse(
     }
   } else if (opts.mode === "branch" && opts.nodeId && byId.has(opts.nodeId)) {
     // Walk upstream AND downstream across idea/input/asset nodes (stopping when hitting an employee/group, which becomes suggestedTarget!)
-    const contentKinds = new Set(["idea", "input", "asset", "output"]);
+    const contentKinds = new Set(["idea", "table", "input", "asset", "output"]);
     const queue = [opts.nodeId];
     includedIds.add(opts.nodeId);
     while (queue.length > 0 && includedIds.size < 120) {
@@ -817,7 +818,7 @@ export function collectMindMapPackageForMuse(
   } else {
     // Full mind map: include all idea / input / asset nodes; also suggest first wired employee or group
     for (const n of graph.nodes) {
-      if (n.kind === "idea" || n.kind === "asset" || (n.kind === "input" && (n.config.defaultBrief || n.config.note))) {
+      if (n.kind === "idea" || n.kind === "table" || n.kind === "asset" || (n.kind === "input" && (n.config.defaultBrief || n.config.note))) {
         includedIds.add(n.id);
       } else if (n.kind === "group" || n.kind === "employee") {
         pickTargetFromNode(n);
@@ -864,6 +865,16 @@ export function collectMindMapPackageForMuse(
     for (const c of node.children) emitTree(c, depth + 1);
   };
   for (const r of forest) emitTree(r, 0);
+
+  // Append structured Markdown tables for any Table nodes included in the branch/package
+  const tableNodes = subNodes.filter((n) => n.kind === "table" && n.config.tableData);
+  if (tableNodes.length > 0) {
+    lines.push("");
+    for (const tn of tableNodes) {
+      lines.push(tableToMarkdown(tn.title, tn.config.tableData!));
+      lines.push("");
+    }
+  }
 
   const anchorNode = opts.nodeId ? byId.get(opts.nodeId) : null;
   const title =

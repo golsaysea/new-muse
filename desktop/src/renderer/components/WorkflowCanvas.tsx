@@ -24,6 +24,7 @@ import {
   MessagesSquare,
   Minus,
   MonitorPlay,
+  Package,
   Pause,
   Play,
   Plus,
@@ -32,6 +33,7 @@ import {
   Settings2,
   ShieldCheck,
   Sparkles,
+  Table2,
   Trash2,
   Unlink,
   UserPlus,
@@ -47,12 +49,13 @@ import { EXTERNAL_PLATFORM_META, type ExternalAccount } from "@shared/externalAc
 import type { ClientOrder } from "@shared/portal/types";
 import type { Account } from "@shared/types";
 import { formatNumber } from "@shared/format";
-import { t } from "@shared/i18n";
+import { getLocale, t } from "@shared/i18n";
 import {
   canConnectPorts,
   clampZoom,
   DEFAULT_NODE_SIZE,
   DEFAULT_TOOL_WEB_URL,
+  defaultTableData,
   hiddenByCollapse,
   isBrowserComponentNode,
   normalizeSelectionRect,
@@ -216,6 +219,8 @@ export interface WorkflowCanvasProps {
   onSendIdeaToGroupChat?: (nodeId: string) => void;
   onSendMindMapToMuse?: (mode: "node" | "branch" | "full", nodeId?: string | null) => void;
   onOpenImportMindMap?: () => void;
+  onExportPack?: (nodeIds?: string[]) => void;
+  onImportPack?: (mode: "pack" | "folder", pos?: WorkflowPoint) => void;
   onPickImagePackAt?: (mode: "files" | "folder", targetNodeId: string | null, pos?: WorkflowPoint) => void;
   onPasteImageFiles?: (files: File[], targetNodeId: string | null, pos: WorkflowPoint) => void;
   onPasteRichClipboard?: (html: string, text: string, targetNodeId: string | null, pos: WorkflowPoint) => void;
@@ -279,6 +284,8 @@ export function WorkflowCanvas({
   onSendIdeaToGroupChat,
   onSendMindMapToMuse,
   onOpenImportMindMap,
+  onExportPack,
+  onImportPack,
   onPickImagePackAt,
   onPasteImageFiles,
   onPasteRichClipboard,
@@ -750,6 +757,36 @@ export function WorkflowCanvas({
           >
             {t("+ Ý tưởng")}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs text-teal-700 hover:bg-teal-500/15 dark:text-teal-300"
+            icon={<Table2 className="size-3.5" />}
+            onClick={() => {
+              const isZh = getLocale() === "zh";
+              onCreateNode({
+                kind: "table",
+                title: isZh ? "新建表格" : "New Table",
+                ...centerNewPos(),
+                config: { tableData: defaultTableData(isZh) },
+              });
+            }}
+            title={getLocale() === "zh" ? "新建可编辑结构化表格节点（支持粘贴 Excel/谷歌表格并连线发给 AI）" : "Create editable table node (paste from Excel/Sheets & wire to AI)"}
+          >
+            {getLocale() === "zh" ? "+ 表格" : "+ Table"}
+          </Button>
+          {onImportPack && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-violet-700 hover:bg-violet-500/15 dark:text-violet-300"
+              icon={<Package className="size-3.5" />}
+              onClick={() => onImportPack("pack", centerNewPos())}
+              title={getLocale() === "zh" ? "打开独立思维导图灵感包 (.nmpack.zip)" : "Open standalone inspiration pack (.nmpack.zip)"}
+            >
+              {getLocale() === "zh" ? "打开灵感包" : "Open Pack"}
+            </Button>
+          )}
           {onPickImagePackAt && (
             <Button
               size="sm"
@@ -1843,6 +1880,93 @@ export function WorkflowCanvas({
                 );
               }
 
+              if (node.kind === "table") {
+                const isZh = getLocale() === "zh";
+                const td = node.config.tableData ?? defaultTableData(isZh);
+                const previewCols = td.columns.slice(0, 4);
+                const previewRows = td.rows.slice(0, 4);
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: Math.max(node.w, 300), minHeight: Math.max(node.h, 176) }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={() => onInspectNode(node.id)}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col justify-between rounded-[14px] border-2 border-teal-500/55 bg-surface/95 p-2.5 shadow-sm",
+                      selected && "ring-2 ring-accent shadow-md",
+                    )}
+                  >
+                    {renderPort("in")}
+                    {renderPort("out")}
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-teal-500/15 text-teal-700 dark:text-teal-300">
+                        <Table2 className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-ink">{node.title}</div>
+                        <div className="text-[10px] font-medium text-teal-700 dark:text-teal-300">
+                          {isZh
+                            ? `${td.rows.length} 行 · ${td.columns.length} 列`
+                            : `${td.rows.length} rows · ${td.columns.length} cols`}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-2 overflow-hidden rounded-lg border border-line/80 bg-ink/3 text-[10px]">
+                      <table className="w-full table-fixed border-collapse">
+                        <thead>
+                          <tr className="bg-teal-500/10 text-ink">
+                            {previewCols.map((c, idx) => (
+                              <th key={idx} className="truncate border-b border-r border-line/60 px-1.5 py-1 text-left font-semibold last:border-r-0">
+                                {c}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {previewRows.map((r, rIdx) => (
+                            <tr key={rIdx} className="border-b border-line/40 last:border-b-0">
+                              {previewCols.map((_c, cIdx) => (
+                                <td key={cIdx} className="truncate border-r border-line/40 px-1.5 py-1 text-ink-2 last:border-r-0">
+                                  {r[cIdx] || "—"}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onInspectNode(node.id);
+                        }}
+                        className="inline-flex h-5 items-center gap-1 rounded bg-teal-500/15 px-1.5 text-[10px] font-medium text-teal-800 hover:bg-teal-500/25 dark:text-teal-200"
+                      >
+                        <Table2 className="size-2.5" />
+                        <span>{isZh ? "编辑表格" : "Edit Table"}</span>
+                      </button>
+                      {onSendMindMapToMuse && (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onSendMindMapToMuse("branch", node.id);
+                          }}
+                          className="inline-flex h-5 items-center gap-1 rounded bg-sky-500/18 px-1.5 text-[10px] font-semibold text-sky-800 hover:bg-sky-500/28 dark:text-sky-200"
+                        >
+                          <Send className="size-2.5" />
+                          <span>{isZh ? "发给 Muse" : "Send Muse"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
               // Router node
               return (
                 <div
@@ -2169,6 +2293,51 @@ export function WorkflowCanvas({
                       setCtxMenu(null);
                     }}
                   />
+                  <MenuBtn
+                    icon={<Table2 className="size-3.5 text-teal-600" />}
+                    label={getLocale() === "zh" ? "+ 新建表格节点（选题/分镜/排期表）" : "+ New Table Node (Sheet / Script)"}
+                    onClick={() => {
+                      const isZh = getLocale() === "zh";
+                      onCreateNode({
+                        kind: "table",
+                        title: isZh ? "新建表格" : "New Table",
+                        x: canvasPos.x,
+                        y: canvasPos.y,
+                        config: { tableData: defaultTableData(isZh) },
+                      });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  {onImportPack && (
+                    <>
+                      <MenuBtn
+                        icon={<Package className="size-3.5 text-violet-600" />}
+                        label={getLocale() === "zh" ? "打开独立灵感包 (.nmpack.zip)…" : "Open Standalone Pack (.nmpack.zip)…"}
+                        onClick={() => {
+                          setCtxMenu(null);
+                          onImportPack("pack", canvasPos);
+                        }}
+                      />
+                      <MenuBtn
+                        icon={<FolderOpen className="size-3.5 text-violet-600" />}
+                        label={getLocale() === "zh" ? "导入 PureRef / 本地图片文件夹包…" : "Import PureRef / Image Folder Pack…"}
+                        onClick={() => {
+                          setCtxMenu(null);
+                          onImportPack("folder", canvasPos);
+                        }}
+                      />
+                    </>
+                  )}
+                  {onExportPack && (
+                    <MenuBtn
+                      icon={<Package className="size-3.5 text-emerald-600" />}
+                      label={getLocale() === "zh" ? "打包当前导图为独立灵感包 (.nmpack)…" : "Export Mind Map as .nmpack Bundle…"}
+                      onClick={() => {
+                        setCtxMenu(null);
+                        onExportPack(selectedNodeIds.length > 0 ? selectedNodeIds : undefined);
+                      }}
+                    />
+                  )}
                   {onPickImagePackAt && (
                     <>
                       <div className="my-0.5 border-t border-line/60" />
@@ -2524,8 +2693,54 @@ export function WorkflowCanvas({
                   </>
                 )}
 
+                {node.kind === "table" && (
+                  <>
+                    <MenuBtn
+                      icon={<Table2 className="size-3.5 text-teal-600" />}
+                      label={getLocale() === "zh" ? "编辑表格内容" : "Edit Table Cells"}
+                      onClick={() => {
+                        onInspectNode(node.id);
+                        setCtxMenu(null);
+                      }}
+                    />
+                    {onSendMindMapToMuse && (
+                      <MenuBtn
+                        icon={<Send className="size-3.5 text-sky-600" />}
+                        label={getLocale() === "zh" ? "发送此表格给 Muse AI" : "Send Table to Muse AI"}
+                        onClick={() => {
+                          onSendMindMapToMuse("branch", node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    {onExportPack && (
+                      <MenuBtn
+                        icon={<Package className="size-3.5 text-violet-600" />}
+                        label={getLocale() === "zh" ? "打包所选为独立灵感包 (.nmpack)" : "Export Selected as .nmpack"}
+                        onClick={() => {
+                          const ids = selectedNodeIds.includes(node.id) ? selectedNodeIds : [node.id];
+                          setCtxMenu(null);
+                          onExportPack(ids);
+                        }}
+                      />
+                    )}
+                    <div className="my-1 border-t border-line" />
+                  </>
+                )}
+
                 {node.kind === "idea" && (
                   <>
+                    {onExportPack && (
+                      <MenuBtn
+                        icon={<Package className="size-3.5 text-violet-600" />}
+                        label={getLocale() === "zh" ? "打包此卡/所选为独立灵感包 (.nmpack)" : "Export Card / Selection as .nmpack"}
+                        onClick={() => {
+                          const ids = selectedNodeIds.includes(node.id) ? selectedNodeIds : [node.id];
+                          setCtxMenu(null);
+                          onExportPack(ids);
+                        }}
+                      />
+                    )}
                     {onSendMindMapToMuse && (
                       <MenuBtn
                         icon={<Send className="size-3.5 text-sky-600" />}
@@ -2593,6 +2808,41 @@ export function WorkflowCanvas({
                         onClick={() => {
                           onSendIdeaToGroupChat(node.id);
                           setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    <div className="my-1 border-t border-line/70" />
+                  </>
+                )}
+
+                {node.kind === "table" && (
+                  <>
+                    <MenuBtn
+                      icon={<Table2 className="size-3.5 text-teal-600" />}
+                      label={getLocale() === "zh" ? "编辑表格内容与导入/导出 CSV" : "Edit Table Cells & Import/Export CSV"}
+                      onClick={() => {
+                        onInspectNode(node.id);
+                        setCtxMenu(null);
+                      }}
+                    />
+                    {onSendMindMapToMuse && (
+                      <MenuBtn
+                        icon={<Send className="size-3.5 text-sky-600" />}
+                        label={getLocale() === "zh" ? "发送表格给 Muse AI 处理" : "Send Table to Muse AI"}
+                        onClick={() => {
+                          onSendMindMapToMuse("branch", node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    {onExportPack && (
+                      <MenuBtn
+                        icon={<Package className="size-3.5 text-violet-600" />}
+                        label={getLocale() === "zh" ? "打包此表/所选为独立灵感包 (.nmpack)" : "Export Table / Selection as .nmpack"}
+                        onClick={() => {
+                          const ids = selectedNodeIds.includes(node.id) ? selectedNodeIds : [node.id];
+                          setCtxMenu(null);
+                          onExportPack(ids);
                         }}
                       />
                     )}

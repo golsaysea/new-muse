@@ -51,6 +51,10 @@ export class Services {
   }
 
   // ---------------------------------------------------------------- references (R10)
+  getReference(id: string): ReferenceFile | null {
+    return this.d.repo.getRef(id);
+  }
+
   async addReferenceBytes(bytes: Uint8Array, name: string): Promise<RefView> {
     let imported;
     try {

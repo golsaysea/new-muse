@@ -22,7 +22,7 @@ import type { StatusTone } from "@shared/accountMachine";
 import { platformToToolProvider, type ExternalAccount, type ExternalPlatform } from "@shared/externalAccounts";
 import type { Account } from "@shared/types";
 import { formatNumber } from "@shared/format";
-import { t } from "@shared/i18n";
+import { getLocale, t } from "@shared/i18n";
 import {
   buildMountedBrowserContextPrompt,
   collectBranchContext,
@@ -30,7 +30,9 @@ import {
   DEFAULT_WORKFLOW_GRAPH_ID,
   extractIdeasFromReply,
   getMountedBrowserTools,
+  looksLikeSpreadsheetText,
   parseClipboardContent,
+  parseDelimitedTable,
   type BrowserSessionSnapshot,
   type OpenToolBrowserResult,
   type WorkflowAssetSyncResult,
@@ -628,6 +630,38 @@ export function EmployeeGroups({
   };
 
   const handlePasteRichClipboard = async (html: string, text: string, targetNodeId: string | null, pos: WorkflowPoint) => {
+    const isZh = getLocale() === "zh";
+    if (!targetNodeId && looksLikeSpreadsheetText(text)) {
+      try {
+        const tableData = parseDelimitedTable(text);
+        const created = await call<WorkflowNode>(
+          "workflow.createNode",
+          {
+            graphId: wfGraphId,
+            kind: "table",
+            title: isZh ? "粘贴的表格" : "Pasted Table",
+            x: pos.x,
+            y: pos.y,
+            config: { tableData },
+          },
+          { quiet: true },
+        );
+        setSelectedNodeIds([created.id]);
+        pushToast(
+          {
+            tone: "ok",
+            title: isZh
+              ? `已将复制内容粘贴为导图表格节点（${tableData.rows.length} 行 · ${tableData.columns.length} 列）`
+              : `Pasted spreadsheet as Table node (${tableData.rows.length} rows, ${tableData.columns.length} cols)`,
+          },
+          3200,
+        );
+        return;
+      } catch (err) {
+        pushToast({ tone: "danger", title: errText(err) }, 4500);
+        return;
+      }
+    }
     const parsed = parseClipboardContent(html, text);
     try {
       if (parsed.kind === "outline" && !targetNodeId) {
@@ -824,6 +858,56 @@ export function EmployeeGroups({
     pushToast({ tone: "ok", title: t("Đã đóng gói thành nhóm {name}", { name: input.name }) }, 3000);
   };
 
+  const handleExportPack = async (nodeIds?: string[]) => {
+    const isZh = getLocale() === "zh";
+    try {
+      const res = await call<{ saved: boolean; nodeCount?: number; imageCount?: number }>(
+        "workflow.exportPack",
+        { graphId: wfGraphId, ...(nodeIds && nodeIds.length > 0 ? { nodeIds } : {}) },
+        { quiet: true },
+      );
+      if (res?.saved) {
+        pushToast(
+          {
+            tone: "ok",
+            title: isZh
+              ? `已打包独立灵感包 (.nmpack.zip)：${res.nodeCount ?? 0} 个节点 · ${res.imageCount ?? 0} 张原图`
+              : `Exported .nmpack bundle: ${res.nodeCount ?? 0} nodes, ${res.imageCount ?? 0} images`,
+          },
+          4000,
+        );
+      }
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const handleImportPack = async (mode: "pack" | "folder", pos?: WorkflowPoint) => {
+    const isZh = getLocale() === "zh";
+    try {
+      const res = await call<{ canceled?: boolean; name?: string; nodeCount?: number; imageCount?: number; nodeIds?: string[] }>(
+        "workflow.importPack",
+        { graphId: wfGraphId, mode, startX: pos?.x ?? 120, startY: pos?.y ?? 120 },
+        { quiet: true },
+      );
+      if (res && !res.canceled) {
+        if (res.nodeIds?.length) setSelectedNodeIds(res.nodeIds);
+        void wfProjects.reloadActive();
+        pushToast(
+          {
+            tone: "ok",
+            title: isZh
+              ? `已展开「${res.name || "灵感包"}」：${res.nodeCount ?? 0} 个节点 · ${res.imageCount ?? 0} 张原图`
+              : `Unpacked "${res.name || "Pack"}": ${res.nodeCount ?? 0} nodes, ${res.imageCount ?? 0} images`,
+          },
+          4000,
+        );
+      }
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
   const openDirectChatForEmp = (employeeId: string) => {
     setSelectedDirectEmpId(employeeId);
     if (viewLayout === "fusion_full") setViewLayout("fusion");
@@ -838,7 +922,14 @@ export function EmployeeGroups({
   const controlMuseAccount = async (accountId: string) => {
     try {
       await call("account.takeoverStart", { id: accountId, mode: "now", site: "muse" }, { quiet: true });
-      navigate(`/accounts/${accountId}/takeover`);
+      const acc = accounts.find((a) => a.id === accountId);
+      pushToast(
+        {
+          tone: "ok",
+          title: `${acc?.alias ?? "Muse"}: ${getLocale() === "zh" ? "已原地弹出控制窗（不跳转页面，右下角可收回）" : "Control window opened in place (bottom-right bar to release)"}`,
+        },
+        3500,
+      );
     } catch (err) {
       pushToast({ tone: "danger", title: errText(err) }, 4500);
     }
@@ -847,7 +938,14 @@ export function EmployeeGroups({
   const reloginMuseAccount = async (accountId: string) => {
     try {
       await call("account.openLogin", { id: accountId, site: "muse" }, { quiet: true });
-      navigate(`/accounts/${accountId}/takeover?login=1`);
+      const acc = accounts.find((a) => a.id === accountId);
+      pushToast(
+        {
+          tone: "info",
+          title: `${acc?.alias ?? "Muse"}: ${getLocale() === "zh" ? "已原地弹出登录窗（完成后点右下角「我已登录」）" : "Login window opened in place (click Verify when done)"}`,
+        },
+        3800,
+      );
     } catch (err) {
       pushToast({ tone: "danger", title: errText(err) }, 4500);
     }
@@ -1450,6 +1548,8 @@ export function EmployeeGroups({
                 onSendIdeaToGroupChat={sendIdeaToGroupChat}
                 onSendMindMapToMuse={(mode, nid) => setSendMuseDialog({ mode, nodeId: nid ?? null })}
                 onOpenImportMindMap={() => setImportMindMapOpen(true)}
+                onExportPack={(ids) => void handleExportPack(ids)}
+                onImportPack={(mode, pos) => void handleImportPack(mode, pos)}
                 onPickImagePackAt={(mode, tid, pos) => void handlePickImagePackAt(mode, tid, pos)}
                 onPasteImageFiles={(files, tid, pos) => void handlePasteImageFiles(files, tid, pos)}
                 onPasteRichClipboard={(html, text, tid, pos) => void handlePasteRichClipboard(html, text, tid, pos)}

@@ -1,4 +1,19 @@
-import type { WorkflowEdge, WorkflowEdgeKind, WorkflowIdeaColor, WorkflowIdeaStage, WorkflowNode, WorkflowNodeKind, WorkflowPortSide } from "./workflow/types";
+import type {
+  BoardBgTheme,
+  BoardImageItem,
+  BoardNoteColor,
+  BoardNoteItem,
+  BoardSectionItem,
+  WorkflowBoardData,
+  WorkflowEdge,
+  WorkflowEdgeKind,
+  WorkflowIdeaColor,
+  WorkflowIdeaStage,
+  WorkflowNode,
+  WorkflowNodeAttachment,
+  WorkflowNodeKind,
+  WorkflowPortSide,
+} from "./workflow/types";
 
 export interface WorkflowTableData {
   columns: string[];
@@ -141,6 +156,256 @@ export function tableToCsv(table: WorkflowTableData, withBom = true): string {
 }
 
 // =================================================================================================
+// PureRef-style Visual Inspiration Board (`kind === "board"`) — Helpers, Auto-Layout & AI Summary
+// =================================================================================================
+
+export const MAX_BOARD_IMAGES = 120;
+export const MAX_BOARD_NOTES = 120;
+export const MAX_BOARD_SECTIONS = 40;
+
+const VALID_BOARD_BGS = new Set<BoardBgTheme>(["dark", "charcoal", "light"]);
+const VALID_BOARD_COLORS = new Set<BoardNoteColor>(["amber", "sky", "violet", "emerald", "rose", "slate"]);
+
+export function defaultBoardData(bg: BoardBgTheme = "dark"): WorkflowBoardData {
+  return {
+    bg,
+    viewport: { x: 80, y: 60, zoom: 1 },
+    images: [],
+    notes: [],
+    sections: [],
+  };
+}
+
+function clampBoardNum(v: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof v === "number" && Number.isFinite(v) ? v : Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+export function sanitizeBoardData(raw: unknown): WorkflowBoardData {
+  if (!raw || typeof raw !== "object") return defaultBoardData();
+  const obj = raw as Record<string, unknown>;
+  const bg: BoardBgTheme = VALID_BOARD_BGS.has(obj.bg as BoardBgTheme) ? (obj.bg as BoardBgTheme) : "dark";
+  const vpRaw = obj.viewport && typeof obj.viewport === "object" ? (obj.viewport as Record<string, unknown>) : null;
+  const viewport = vpRaw
+    ? {
+        x: clampBoardNum(vpRaw.x, -40_000, 40_000, 80),
+        y: clampBoardNum(vpRaw.y, -40_000, 40_000, 60),
+        zoom: Math.max(0.15, Math.min(4, Number.isFinite(Number(vpRaw.zoom)) ? Number(Number(vpRaw.zoom).toFixed(2)) : 1)),
+      }
+    : { x: 80, y: 60, zoom: 1 };
+
+  const images: BoardImageItem[] = [];
+  if (Array.isArray(obj.images)) {
+    const seenIds = new Set<string>();
+    for (const item of obj.images.slice(0, MAX_BOARD_IMAGES)) {
+      if (!item || typeof item !== "object") continue;
+      const r = item as Record<string, unknown>;
+      const refId = String(r.refId ?? "").trim().slice(0, 80);
+      if (!refId) continue;
+      let id = String(r.id ?? "").trim().slice(0, 64) || `bimg_${images.length + 1}`;
+      while (seenIds.has(id)) id = `${id}_${images.length + 1}`;
+      seenIds.add(id);
+      const caption = typeof r.caption === "string" ? r.caption.replace(/\r\n?/g, "\n").slice(0, 1_000) : "";
+      const sourceUrl = typeof r.sourceUrl === "string" && /^https?:\/\//i.test(r.sourceUrl.trim()) ? r.sourceUrl.trim().slice(0, 500) : undefined;
+      images.push({
+        id,
+        refId,
+        name: String(r.name ?? "image.png").trim().slice(0, 140) || "image.png",
+        mime: String(r.mime ?? "image/png").trim().slice(0, 80) || "image/png",
+        x: clampBoardNum(r.x, -20_000, 20_000, 60),
+        y: clampBoardNum(r.y, -20_000, 20_000, 60),
+        w: clampBoardNum(r.w, 80, 2400, 260),
+        h: clampBoardNum(r.h, 60, 2400, 200),
+        z: clampBoardNum(r.z, 1, 10_000, images.length + 1),
+        ...(caption ? { caption } : {}),
+        ...(sourceUrl ? { sourceUrl } : {}),
+      });
+    }
+  }
+
+  const notes: BoardNoteItem[] = [];
+  if (Array.isArray(obj.notes)) {
+    const seenIds = new Set<string>();
+    for (const item of obj.notes.slice(0, MAX_BOARD_NOTES)) {
+      if (!item || typeof item !== "object") continue;
+      const r = item as Record<string, unknown>;
+      let id = String(r.id ?? "").trim().slice(0, 64) || `bnote_${notes.length + 1}`;
+      while (seenIds.has(id)) id = `${id}_${notes.length + 1}`;
+      seenIds.add(id);
+      notes.push({
+        id,
+        text: String(r.text ?? "").replace(/\r\n?/g, "\n").slice(0, 4_000),
+        x: clampBoardNum(r.x, -20_000, 20_000, 80),
+        y: clampBoardNum(r.y, -20_000, 20_000, 80),
+        w: clampBoardNum(r.w, 140, 1200, 240),
+        h: clampBoardNum(r.h, 80, 1200, 140),
+        z: clampBoardNum(r.z, 1, 10_000, images.length + notes.length + 1),
+        color: VALID_BOARD_COLORS.has(r.color as BoardNoteColor) ? (r.color as BoardNoteColor) : "amber",
+      });
+    }
+  }
+
+  const sections: BoardSectionItem[] = [];
+  if (Array.isArray(obj.sections)) {
+    const seenIds = new Set<string>();
+    for (const item of obj.sections.slice(0, MAX_BOARD_SECTIONS)) {
+      if (!item || typeof item !== "object") continue;
+      const r = item as Record<string, unknown>;
+      let id = String(r.id ?? "").trim().slice(0, 64) || `bsec_${sections.length + 1}`;
+      while (seenIds.has(id)) id = `${id}_${sections.length + 1}`;
+      seenIds.add(id);
+      sections.push({
+        id,
+        title: String(r.title ?? "Section").replace(/[\r\n\t]+/g, " ").trim().slice(0, 100) || "Section",
+        x: clampBoardNum(r.x, -20_000, 20_000, 40),
+        y: clampBoardNum(r.y, -20_000, 20_000, 40),
+        w: clampBoardNum(r.w, 220, 6000, 640),
+        h: clampBoardNum(r.h, 160, 6000, 420),
+        color: VALID_BOARD_COLORS.has(r.color as BoardNoteColor) ? (r.color as BoardNoteColor) : "violet",
+      });
+    }
+  }
+
+  return { bg, viewport, images, notes, sections };
+}
+
+/** PureRef-style 1-click neat masonry packing for board images + side-by-side notes. */
+export function arrangeBoardMasonry(board: WorkflowBoardData, preferredCols?: number): WorkflowBoardData {
+  const clean = sanitizeBoardData(board);
+  const gap = 18;
+  const colW = 280;
+  const cols = Math.max(1, Math.min(6, preferredCols ?? (clean.images.length <= 2 ? Math.max(1, clean.images.length) : clean.images.length <= 6 ? 3 : 4)));
+  const colHeights = new Array<number>(cols).fill(48);
+
+  const arrangedImages = clean.images.map((img, idx) => {
+    // Pick shortest column for clean PureRef masonry balance
+    let bestCol = 0;
+    for (let c = 1; c < cols; c++) {
+      if (colHeights[c]! < colHeights[bestCol]!) bestCol = c;
+    }
+    const aspect = img.w > 0 && img.h > 0 ? img.h / img.w : 0.75;
+    const h = Math.max(120, Math.min(520, Math.round(colW * aspect)));
+    const x = 48 + bestCol * (colW + gap);
+    const y = colHeights[bestCol]!;
+    colHeights[bestCol] = y + h + gap;
+    return { ...img, x, y, w: colW, h, z: idx + 1 };
+  });
+
+  const notesStartX = clean.images.length > 0 ? 48 + cols * (colW + gap) + 32 : 48;
+  let noteY = 48;
+  const arrangedNotes = clean.notes.map((n, idx) => {
+    const out = { ...n, x: notesStartX, y: noteY, z: arrangedImages.length + idx + 1 };
+    noteY += Math.max(120, n.h) + gap;
+    return out;
+  });
+
+  return {
+    ...clean,
+    images: arrangedImages,
+    notes: arrangedNotes,
+  };
+}
+
+/**
+ * Formats a PureRef board (or a selected subset of its image/note/section ids) into a clean
+ * creative brief + deduplicated attachments list ready to send to Muse AI employees or groups.
+ */
+export function boardToMuseSummary(
+  title: string,
+  board: WorkflowBoardData,
+  selectedIds?: readonly string[],
+): { text: string; attachments: WorkflowNodeAttachment[]; imageCount: number; noteCount: number } {
+  const clean = sanitizeBoardData(board);
+  const filterSet = selectedIds && selectedIds.length > 0 ? new Set(selectedIds) : null;
+
+  // If a section is selected, include items whose center falls inside that section
+  const selectedSections = filterSet ? clean.sections.filter((s) => filterSet.has(s.id)) : [];
+  const insideSelectedSection = (x: number, y: number, w: number, h: number) => {
+    if (selectedSections.length === 0) return false;
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    return selectedSections.some((s) => cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h);
+  };
+
+  const images = filterSet
+    ? clean.images.filter((i) => filterSet.has(i.id) || insideSelectedSection(i.x, i.y, i.w, i.h))
+    : clean.images;
+  const notes = filterSet
+    ? clean.notes.filter((n) => filterSet.has(n.id) || insideSelectedSection(n.x, n.y, n.w, n.h))
+    : clean.notes;
+
+  const lines: string[] = [];
+  lines.push(`### [PureRef Moodboard] ${title.trim() || "Image Moodboard"} (${images.length} images, ${notes.length} notes)`);
+
+  const findSectionTitle = (x: number, y: number, w: number, h: number): string => {
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const sec = clean.sections.find((s) => cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h);
+    return sec?.title ?? "";
+  };
+
+  if (clean.sections.length > 0) {
+    const activeSecs = filterSet
+      ? clean.sections.filter(
+          (s) =>
+            filterSet.has(s.id) ||
+            images.some((i) => findSectionTitle(i.x, i.y, i.w, i.h) === s.title) ||
+            notes.some((n) => findSectionTitle(n.x, n.y, n.w, n.h) === s.title),
+        )
+      : clean.sections;
+    if (activeSecs.length > 0) {
+      lines.push(`Sections: ${activeSecs.map((s) => s.title).join(" / ")}`);
+    }
+  }
+
+  const orderedNotes = [...notes].sort((a, b) => a.y - b.y || a.x - b.x);
+  if (orderedNotes.length > 0) {
+    lines.push("Ideas & Notes:");
+    for (const n of orderedNotes) {
+      const txt = n.text.trim();
+      if (!txt) continue;
+      const sec = findSectionTitle(n.x, n.y, n.w, n.h);
+      lines.push(`- ${sec ? `[${sec}] ` : ""}${txt.replace(/\n+/g, " / ")}`);
+    }
+  }
+
+  const orderedImages = [...images].sort((a, b) => a.y - b.y || a.x - b.x);
+  const attachments: WorkflowNodeAttachment[] = [];
+  const seenRefs = new Set<string>();
+  const annotatedImages: string[] = [];
+  for (let i = 0; i < orderedImages.length; i++) {
+    const img = orderedImages[i]!;
+    if (!seenRefs.has(img.refId)) {
+      seenRefs.add(img.refId);
+      attachments.push({
+        refId: img.refId,
+        name: img.name,
+        mime: img.mime,
+        ...(img.sourceUrl ? { sourceUrl: img.sourceUrl } : {}),
+      });
+    }
+    const sec = findSectionTitle(img.x, img.y, img.w, img.h);
+    if (img.caption?.trim() || sec) {
+      annotatedImages.push(
+        `- Image #${i + 1} (${img.name})${sec ? ` [${sec}]` : ""}${img.caption?.trim() ? `: ${img.caption.trim()}` : ""}`,
+      );
+    }
+  }
+  if (annotatedImages.length > 0) {
+    lines.push("Reference Image Notes:");
+    lines.push(...annotatedImages);
+  }
+
+  return {
+    text: lines.join("\n").trim(),
+    attachments,
+    imageCount: attachments.length,
+    noteCount: orderedNotes.filter((n) => n.text.trim().length > 0).length,
+  };
+}
+
+// =================================================================================================
 // Standalone Mind-Map Inspiration Pack (`.nmpack.zip`) — Open, portable bundle of images + text + tables
 // =================================================================================================
 
@@ -153,7 +418,7 @@ export interface PackedMediaItem {
 
 export interface PackedMindMapNode {
   tempId: string;
-  kind: Extract<WorkflowNodeKind, "idea" | "table" | "asset" | "input" | "output">;
+  kind: Extract<WorkflowNodeKind, "idea" | "table" | "board" | "asset" | "input" | "output">;
   title: string;
   x: number;
   y: number;
@@ -165,6 +430,9 @@ export interface PackedMindMapNode {
   ideaStage?: WorkflowIdeaStage;
   sourceUrl?: string;
   tableData?: WorkflowTableData;
+  boardData?: WorkflowBoardData;
+  /** Maps board image item `id` -> archive path inside `media/` for lossless PureRef board packing. */
+  boardImageArchiveMap?: Record<string, string>;
   mediaFiles?: PackedMediaItem[];
 }
 
@@ -186,7 +454,7 @@ export interface MindMapPackManifest {
   edges: PackedMindMapEdge[];
 }
 
-const PACKABLE_KINDS = new Set<WorkflowNodeKind>(["idea", "table", "asset", "input", "output"]);
+const PACKABLE_KINDS = new Set<WorkflowNodeKind>(["idea", "table", "board", "asset", "input", "output"]);
 
 export function buildMindMapPackManifest(
   name: string,
@@ -216,6 +484,14 @@ export function buildMindMapPackManifest(
         });
       }
     }
+    const cleanBoard = n.kind === "board" && n.config.boardData ? sanitizeBoardData(n.config.boardData) : undefined;
+    const boardImageArchiveMap: Record<string, string> = {};
+    if (cleanBoard) {
+      for (const bimg of cleanBoard.images) {
+        const archivePath = resolveMediaArchivePath(bimg.refId, bimg.name);
+        if (archivePath) boardImageArchiveMap[bimg.id] = archivePath;
+      }
+    }
     packedNodes.push({
       tempId,
       kind: n.kind as PackedMindMapNode["kind"],
@@ -230,6 +506,8 @@ export function buildMindMapPackManifest(
       ...(n.config.ideaStage ? { ideaStage: n.config.ideaStage } : {}),
       ...(n.config.sourceUrl ? { sourceUrl: n.config.sourceUrl } : {}),
       ...(n.config.tableData ? { tableData: sanitizeTableData(n.config.tableData) } : {}),
+      ...(cleanBoard ? { boardData: cleanBoard } : {}),
+      ...(Object.keys(boardImageArchiveMap).length > 0 ? { boardImageArchiveMap } : {}),
       ...(mediaFiles.length > 0 ? { mediaFiles } : {}),
     });
   }
@@ -292,6 +570,17 @@ export function parseMindMapPackManifest(rawJson: string): MindMapPackManifest {
       ...(typeof r.ideaStage === "string" ? { ideaStage: r.ideaStage as WorkflowIdeaStage } : {}),
       ...(typeof r.sourceUrl === "string" ? { sourceUrl: r.sourceUrl } : {}),
       ...(r.tableData ? { tableData: sanitizeTableData(r.tableData) } : {}),
+      ...(r.boardData ? { boardData: sanitizeBoardData(r.boardData) } : {}),
+      ...(r.boardImageArchiveMap && typeof r.boardImageArchiveMap === "object"
+        ? {
+            boardImageArchiveMap: Object.fromEntries(
+              Object.entries(r.boardImageArchiveMap as Record<string, unknown>)
+                .filter(([, v]) => typeof v === "string" && !String(v).includes(".."))
+                .slice(0, MAX_BOARD_IMAGES)
+                .map(([k, v]) => [String(k).slice(0, 64), String(v).replace(/^\/+/, "")]),
+            ),
+          }
+        : {}),
       ...(Array.isArray(r.mediaFiles)
         ? {
             mediaFiles: (r.mediaFiles as Record<string, unknown>[])

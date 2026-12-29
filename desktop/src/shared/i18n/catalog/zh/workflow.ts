@@ -1293,8 +1293,9 @@ const workflow: Catalog = {
     "把这位 Muse 员工写的提示词直接发给本机火狐 Flow 队列生成视频",
   "Gửi Firefox tạo video": "发火狐生视频",
 
-  // v1.0.20 — Mind-Map Table Node
+  // v1.0.20 — Mind-Map Table Node & v1.0.21 PureRef Visual Board
   "Bảng dữ liệu": "数据表格",
+  "Bảng ảnh cảm hứng": "图片灵感板",
 };
 
 export default workflow;

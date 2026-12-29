@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.21 — 2026-12-29
+
+- Add PureRef-style drill-down Visual Moodboard nodes (+ Board) in Mind-Map Studio: the outer AI Mind Map displays a live collage preview card wired to AI employees and groups; double-clicking or clicking Open Board enters an infinite PureRef canvas (dark/charcoal/light backgrounds, drag-and-drop or Ctrl+V multi-image ingest, aspect-locked resize, high-res lightbox, sticky idea notes, grouping sections, 1-click Auto-Pack masonry layout, and .nmpack.zip export); includes a collapsible In-Board AI Discussion Drawer to share the entire board or marquee-selected images & notes directly with Muse employees or AI groups and pin AI replies back as sticky notes, with 1-click return to the main AI Mind Map; plus fixes right-click Muse avatar direct chat IPC routing.
+
 ## 1.0.20 — 2026-12-29
 
 - Reorder the main sidebar to place Automation Workbench first and rename the second hub to Mind-Map Studio; add global right-click AI avatar context menus (direct floating chat on the current screen + in-place browser control window with a bottom-right release bar, eliminating unwanted redirects to Accounts); overhaul Accounts with 2nd-level status sub-filters and 3 local view modes (compact collapsible cards by default showing name, active status, assignment, proxy and daily count with 1-click Expand Details, plus compact List and full Expanded preview); and add native editable Table nodes (with Excel/Google Sheets Ctrl+V paste, CSV export, and Markdown dispatch to Muse AI) plus PureRef-style standalone .nmpack.zip inspiration packs & image-folder import on the Mind-Map canvas.

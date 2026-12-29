@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.21",
+    date: "2026-12-29",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add PureRef-style drill-down Visual Moodboard nodes (+ Board) in Mind-Map Studio: the outer AI Mind Map displays a live collage preview card wired to AI employees and groups; double-clicking or clicking Open Board enters an infinite PureRef canvas (dark/charcoal/light backgrounds, drag-and-drop or Ctrl+V multi-image ingest, aspect-locked resize, high-res lightbox, sticky idea notes, grouping sections, 1-click Auto-Pack masonry layout, and .nmpack.zip export); includes a collapsible In-Board AI Discussion Drawer to share the entire board or marquee-selected images & notes directly with Muse employees or AI groups and pin AI replies back as sticky notes, with 1-click return to the main AI Mind Map; plus fixes right-click Muse avatar direct chat IPC routing.",
+        vi: "Bổ sung nút Bảng ảnh cảm hứng kiểu PureRef có thể mở toàn màn hình (+ Board) trong Studio Sơ đồ tư duy: ngoài sơ đồ AI hiển thị thẻ ghép ảnh xem trước nối trực tiếp vào nhân viên/nhóm AI; nhấp đúp để bước vào không gian bảng ảnh PureRef vô hạn (nền tối/sáng, kéo thả & Ctrl+V dán nhiều ảnh, phóng to thu nhỏ giữ tỉ lệ, hộp xem ảnh lớn, ghi chú ý tưởng, khung phân nhóm, tự động xếp lưới và xuất gói .nmpack.zip), kèm ngăn thảo luận AI ngay trong bảng để chia sẻ toàn bộ hoặc vùng chọn cho nhân viên/nhóm AI cùng xem và ghim câu trả lời thành ghi chú mới, bấm 1 nút quay về sơ đồ chính.",
+        zh: "在思维导图工作室新增可钻入式「类 PureRef 图片灵感板」节点（`+ 图片板`）：外层 AI 思维导图上展示实时多图拼贴预览卡片并可连线至 AI 员工或群组；双击或点击「进入图片板」即切入无限缩放的 PureRef 自由画板（深灰/炭黑/浅白背景、拖放/Ctrl+V 粘贴多张参考图、等比缩放、高清大图灯箱、彩色思路便签、主题分区框、一键瀑布流自动排版与 `.nmpack.zip` 独立打包）；内置侧边「板内 AI 讨论抽屉」，可将整块图片板或框选中的局部参考图+便签直接发给 Muse 员工或群组一起看，并支持把 AI 建议一键贴为新便签放进画板，点左上角随时退回外层 AI 主导图；同步修复右键 Muse 头像直聊的 IPC 通道调用。",
+        ja: "マインドマップスタジオにPureRef風のドリルダウン型ビジュアルムードボードノード(+ ボード)を追加。外側のAIマインドマップ上ではリアルタイムのコラージュプレビューカードとして表示され、AI社員やグループへ配線可能。ダブルクリックで無限ズーム対応のPureRefキャンバスへ入り、ドラッグ＆ドロップやCtrl+Vでの複数画像貼付、比率維持リサイズ、拡大ライトボックス、付箋メモ、セクション枠、自動整列、.nmpack.zip出力に加え、ボード内の折りたたみ式AIディスカッションドロワーから全体または選択領域をAI社員・グループへ送信して返答を付箋として貼り付け、ワンクリックでメインマップへ戻れます。",
+      },
+    ],
+  },
+  {
     version: "1.0.20",
     date: "2026-12-29",
     bytes: null,

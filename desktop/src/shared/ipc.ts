@@ -327,7 +327,7 @@ export const COMMANDS = {
   }),
   "workflow.createNode": z.object({
     graphId: id.optional(),
-    kind: z.enum(["employee", "group", "input", "output", "asset", "router", "tool", "idea", "table"]),
+    kind: z.enum(["employee", "group", "input", "output", "asset", "router", "tool", "idea", "table", "board"]),
     title: z.string().max(120).optional(),
     refId: id.nullable().optional(),
     parentNodeId: id.nullable().optional(),

@@ -21,7 +21,7 @@ import type {
   WorkflowToolProvider,
   WorkflowTriggerMode,
 } from "./types";
-import { sanitizeTableData } from "../mindmapPack";
+import { sanitizeBoardData, sanitizeTableData } from "../mindmapPack";
 import {
   WORKFLOW_CONTENT_MAX,
   WORKFLOW_DEFAULT_COOLDOWN_SEC,
@@ -49,6 +49,7 @@ export const DEFAULT_NODE_SIZE: Record<WorkflowNodeKind, { w: number; h: number 
   tool: { w: 244, h: 122 },
   idea: { w: 240, h: 128 },
   table: { w: 320, h: 196 },
+  board: { w: 300, h: 214 },
 };
 
 export const VALID_NODE_KINDS: ReadonlySet<WorkflowNodeKind> = new Set([
@@ -61,6 +62,7 @@ export const VALID_NODE_KINDS: ReadonlySet<WorkflowNodeKind> = new Set([
   "tool",
   "idea",
   "table",
+  "board",
 ]);
 
 export const VALID_IDEA_COLORS: ReadonlySet<WorkflowIdeaColor> = new Set([
@@ -407,6 +409,8 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
     }
   } else if (kind === "table") {
     out.tableData = sanitizeTableData(src.tableData);
+  } else if (kind === "board") {
+    out.boardData = sanitizeBoardData(src.boardData);
   }
   return out;
 }
@@ -425,6 +429,7 @@ export function nodePorts(kind: WorkflowNodeKind): readonly WorkflowPortSide[] {
     case "router":
     case "idea":
     case "table":
+    case "board":
       return ["in", "out"];
     case "employee":
     case "group":

@@ -362,7 +362,7 @@ function QuickDirectChatModal({
     }
     let alive = true;
     const accId = target.account.id;
-    void call<Page<Job>>("job.list", { kind: "chat", accountId: accId, limit: 15, order: "desc" }, { quiet: true })
+    void call<Page<Job>>("job.query", { kind: "chat", accountId: accId, limit: 15, order: "desc" }, { quiet: true })
       .then((page) => {
         if (!alive) return;
         setMuseJobs(page?.items ?? []);
@@ -439,17 +439,18 @@ function QuickDirectChatModal({
     setSending(true);
     try {
       if (target.kind === "muse") {
-        const created = await call<Job[]>(
-          "job.create",
+        const created = await call<{ job: Job }>(
+          "chat.create",
           {
-            kind: "chat",
             prompt: text,
+            referenceIds: [],
             accountPref: target.account.id,
+            clientRequestId: `qchat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
             ...(conversationId ? { conversationId } : {}),
           },
           { quiet: true },
         );
-        const first = created?.[0];
+        const first = created?.job;
         if (first) {
           setTrackedIds((prev) => [...prev, first.id]);
           setMuseJobs((prev) => (prev.some((x) => x.id === first.id) ? prev : [first, ...prev]));

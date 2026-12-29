@@ -22,7 +22,53 @@ export const WORKFLOW_DEFAULT_COOLDOWN_SEC = 60;
 export const WORKFLOW_MAX_RUN_STEPS = 40;
 export const WORKFLOW_DEDUP_WINDOW_MS = 5 * 60 * 1000;
 
-export type WorkflowNodeKind = "employee" | "group" | "input" | "output" | "asset" | "router" | "tool" | "idea" | "table";
+export type WorkflowNodeKind = "employee" | "group" | "input" | "output" | "asset" | "router" | "tool" | "idea" | "table" | "board";
+
+export type BoardBgTheme = "dark" | "charcoal" | "light";
+export type BoardNoteColor = "amber" | "sky" | "violet" | "emerald" | "rose" | "slate";
+
+export interface BoardImageItem {
+  id: string;
+  refId: string;
+  name: string;
+  mime: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+  caption?: string;
+  sourceUrl?: string;
+}
+
+export interface BoardNoteItem {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+  color: BoardNoteColor;
+}
+
+export interface BoardSectionItem {
+  id: string;
+  title: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: BoardNoteColor;
+}
+
+export interface WorkflowBoardData {
+  bg: BoardBgTheme;
+  viewport?: { x: number; y: number; zoom: number };
+  images: BoardImageItem[];
+  notes: BoardNoteItem[];
+  sections: BoardSectionItem[];
+}
 
 export type WorkflowIdeaColor = "amber" | "sky" | "violet" | "emerald" | "rose" | "slate";
 export type WorkflowIdeaStage = "spark" | "hook" | "script" | "review" | "ready";
@@ -119,6 +165,8 @@ export interface WorkflowNodeConfig {
   sourceUrl?: string;
   /** Structured spreadsheet/table data for Mind-Map Table nodes (`kind === "table"`). */
   tableData?: { columns: string[]; rows: string[][] };
+  /** PureRef-style drill-down visual moodboard data (`kind === "board"`). */
+  boardData?: WorkflowBoardData;
   /** Tone override for visual grouping */
   tone?: "crimson" | "pine" | "amber" | "sky" | "violet" | "teal";
   /** Optional subtitle / note displayed on node card */

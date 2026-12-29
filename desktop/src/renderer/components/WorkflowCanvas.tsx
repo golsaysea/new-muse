@@ -15,6 +15,7 @@ import {
   Globe,
   Image as ImageIcon,
   KeyRound,
+  LayoutGrid,
   Library,
   Lightbulb,
   LogIn,
@@ -55,6 +56,7 @@ import {
   clampZoom,
   DEFAULT_NODE_SIZE,
   DEFAULT_TOOL_WEB_URL,
+  defaultBoardData,
   defaultTableData,
   hiddenByCollapse,
   isBrowserComponentNode,
@@ -219,6 +221,7 @@ export interface WorkflowCanvasProps {
   onSendIdeaToGroupChat?: (nodeId: string) => void;
   onSendMindMapToMuse?: (mode: "node" | "branch" | "full", nodeId?: string | null) => void;
   onOpenImportMindMap?: () => void;
+  onOpenBoard?: (nodeId: string) => void;
   onExportPack?: (nodeIds?: string[]) => void;
   onImportPack?: (mode: "pack" | "folder", pos?: WorkflowPoint) => void;
   onPickImagePackAt?: (mode: "files" | "folder", targetNodeId: string | null, pos?: WorkflowPoint) => void;
@@ -284,6 +287,7 @@ export function WorkflowCanvas({
   onSendIdeaToGroupChat,
   onSendMindMapToMuse,
   onOpenImportMindMap,
+  onOpenBoard,
   onExportPack,
   onImportPack,
   onPickImagePackAt,
@@ -774,6 +778,24 @@ export function WorkflowCanvas({
             title={getLocale() === "zh" ? "新建可编辑结构化表格节点（支持粘贴 Excel/谷歌表格并连线发给 AI）" : "Create editable table node (paste from Excel/Sheets & wire to AI)"}
           >
             {getLocale() === "zh" ? "+ 表格" : "+ Table"}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300"
+            icon={<LayoutGrid className="size-3.5" />}
+            onClick={() => {
+              const isZh = getLocale() === "zh";
+              onCreateNode({
+                kind: "board",
+                title: isZh ? "PureRef 图片板" : "PureRef Board",
+                ...centerNewPos(),
+                config: { boardData: defaultBoardData("dark") },
+              });
+            }}
+            title={getLocale() === "zh" ? "新建可钻入的类 PureRef 图片灵感板（放多张参考图、写思路便签、连线 AI 群组一起看）" : "Create drill-down PureRef visual moodboard (arrange images, sticky notes & share with AI)"}
+          >
+            {getLocale() === "zh" ? "+ 图片板" : "+ Board"}
           </Button>
           {onImportPack && (
             <Button
@@ -1967,6 +1989,118 @@ export function WorkflowCanvas({
                 );
               }
 
+              if (node.kind === "board") {
+                const isZh = getLocale() === "zh";
+                const bd = node.config.boardData ?? defaultBoardData("dark");
+                const imgs = bd.images ?? [];
+                const notes = bd.notes ?? [];
+                const previewImgs = imgs.slice(0, 4);
+                const firstNote = notes.find((n) => n.text.trim().length > 0)?.text.trim() ?? "";
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: Math.max(node.w, 296), minHeight: Math.max(node.h, 206) }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={(ev) => {
+                      ev.stopPropagation();
+                      if (onOpenBoard) onOpenBoard(node.id);
+                      else onInspectNode(node.id);
+                    }}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col justify-between rounded-[14px] border-2 border-indigo-500/60 bg-slate-900/95 p-2.5 text-white shadow-md",
+                      selected && "ring-2 ring-accent shadow-xl",
+                    )}
+                  >
+                    {renderPort("in")}
+                    {renderPort("out")}
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/25 text-indigo-300">
+                        <LayoutGrid className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-white">{node.title}</div>
+                        <div className="text-[10px] text-indigo-200/80">
+                          {isZh
+                            ? `PureRef 图片板 · ${imgs.length} 图 · ${notes.length} 便签`
+                            : `PureRef Board · ${imgs.length} imgs · ${notes.length} notes`}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* PureRef Dark Collage Preview Grid */}
+                    <div
+                      onClick={(ev) => {
+                        if (ev.detail === 2 && onOpenBoard) {
+                          ev.stopPropagation();
+                          onOpenBoard(node.id);
+                        }
+                      }}
+                      className="mt-2 overflow-hidden rounded-lg border border-white/10 bg-[#14161a] p-1.5"
+                    >
+                      {previewImgs.length > 0 ? (
+                        <div className={cx("grid gap-1", previewImgs.length === 1 ? "grid-cols-1" : "grid-cols-2")}>
+                          {previewImgs.map((im, idx) => (
+                            <div key={im.id} className="relative h-16 overflow-hidden rounded bg-black/40">
+                              <img
+                                src={`muse-media://ref/${im.refId}`}
+                                alt={im.name}
+                                draggable={false}
+                                className="size-full object-cover"
+                              />
+                              {idx === previewImgs.length - 1 && imgs.length > previewImgs.length && (
+                                <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs font-bold text-white">
+                                  +{imgs.length - previewImgs.length}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="flex h-20 flex-col items-center justify-center gap-1 text-center text-[10px] text-white/55">
+                          <ImageIcon className="size-4 text-indigo-300/80" />
+                          <span>{isZh ? "双击进入放图与写思路" : "Double-click to open moodboard"}</span>
+                        </div>
+                      )}
+                      {firstNote && (
+                        <p className="mt-1.5 line-clamp-2 rounded bg-amber-300/15 px-1.5 py-1 text-[10px] text-amber-200">
+                          {firstNote}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          if (onOpenBoard) onOpenBoard(node.id);
+                          else onInspectNode(node.id);
+                        }}
+                        className="inline-flex h-6 items-center gap-1 rounded-md bg-indigo-500 px-2 text-[10px] font-semibold text-white hover:bg-indigo-400"
+                      >
+                        <Maximize2 className="size-3" />
+                        <span>{isZh ? "进入图片板" : "Open Board"}</span>
+                      </button>
+                      {onSendMindMapToMuse && (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onSendMindMapToMuse("branch", node.id);
+                          }}
+                          className="inline-flex h-6 items-center gap-1 rounded-md bg-sky-500/25 px-2 text-[10px] font-semibold text-sky-200 hover:bg-sky-500/35"
+                        >
+                          <Send className="size-2.5" />
+                          <span>{isZh ? "发给 AI 看" : "Share w/ AI"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
               // Router node
               return (
                 <div
@@ -2304,6 +2438,21 @@ export function WorkflowCanvas({
                         x: canvasPos.x,
                         y: canvasPos.y,
                         config: { tableData: defaultTableData(isZh) },
+                      });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<LayoutGrid className="size-3.5 text-indigo-600" />}
+                    label={getLocale() === "zh" ? "+ 新建 PureRef 图片灵感板（可钻入放图写思路）" : "+ New PureRef Visual Board (Drill-Down)"}
+                    onClick={() => {
+                      const isZh = getLocale() === "zh";
+                      onCreateNode({
+                        kind: "board",
+                        title: isZh ? "PureRef 图片板" : "PureRef Board",
+                        x: canvasPos.x,
+                        y: canvasPos.y,
+                        config: { boardData: defaultBoardData("dark") },
                       });
                       setCtxMenu(null);
                     }}
@@ -2839,6 +2988,43 @@ export function WorkflowCanvas({
                       <MenuBtn
                         icon={<Package className="size-3.5 text-violet-600" />}
                         label={getLocale() === "zh" ? "打包此表/所选为独立灵感包 (.nmpack)" : "Export Table / Selection as .nmpack"}
+                        onClick={() => {
+                          const ids = selectedNodeIds.includes(node.id) ? selectedNodeIds : [node.id];
+                          setCtxMenu(null);
+                          onExportPack(ids);
+                        }}
+                      />
+                    )}
+                    <div className="my-1 border-t border-line/70" />
+                  </>
+                )}
+
+                {node.kind === "board" && (
+                  <>
+                    {onOpenBoard && (
+                      <MenuBtn
+                        icon={<Maximize2 className="size-3.5 text-indigo-600" />}
+                        label={getLocale() === "zh" ? "进入 PureRef 全屏图片板（摆图 / 写思路）" : "Enter Fullscreen PureRef Board"}
+                        onClick={() => {
+                          setCtxMenu(null);
+                          onOpenBoard(node.id);
+                        }}
+                      />
+                    )}
+                    {onSendMindMapToMuse && (
+                      <MenuBtn
+                        icon={<Send className="size-3.5 text-sky-600" />}
+                        label={getLocale() === "zh" ? "把整块图片板发给 AI 员工 / 群组一起看" : "Share Entire Board with AI / Group"}
+                        onClick={() => {
+                          onSendMindMapToMuse("branch", node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    {onExportPack && (
+                      <MenuBtn
+                        icon={<Package className="size-3.5 text-violet-600" />}
+                        label={getLocale() === "zh" ? "打包此图片板为独立灵感包 (.nmpack)" : "Export Board as .nmpack Bundle"}
                         onClick={() => {
                           const ids = selectedNodeIds.includes(node.id) ? selectedNodeIds : [node.id];
                           setCtxMenu(null);

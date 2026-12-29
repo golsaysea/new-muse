@@ -10,10 +10,13 @@ import {
   Globe,
   Image as ImageIcon,
   KeyRound,
+  LayoutGrid,
   Lightbulb,
+  Maximize2,
   MessageSquare,
   MessagesSquare,
   MonitorPlay,
+  Package,
   Play,
   Plus,
   RefreshCw,
@@ -42,10 +45,12 @@ import {
   DEFAULT_TOOL_BASE_URL,
   DEFAULT_TOOL_MODEL,
   DEFAULT_TOOL_WEB_URL,
+  defaultBoardData,
   defaultTableData,
   extractBrowserActionsFromReply,
   getMountedBrowserTools,
   parseDelimitedTable,
+  sanitizeBoardData,
   sanitizeTableData,
   WORKFLOW_MAX_LOOPS_MAX,
   WORKFLOW_MAX_LOOPS_MIN,
@@ -112,6 +117,8 @@ export function WorkflowInspectorPane({
   onMountExistingExternalAccount,
   onOpenToolBrowser,
   onSendMindMapToMuse,
+  onOpenBoard,
+  onExportPack,
 }: {
   graph: WorkflowGraph;
   node: WorkflowNode | null;
@@ -136,6 +143,8 @@ export function WorkflowInspectorPane({
   onMountExistingExternalAccount?: (empNode: WorkflowNode, extAcc: ExternalAccount) => void;
   onOpenToolBrowser?: (node: WorkflowNode) => void;
   onSendMindMapToMuse?: (mode: "node" | "branch" | "full", nodeId?: string | null) => void;
+  onOpenBoard?: (nodeId: string) => void;
+  onExportPack?: (nodeIds: string[]) => void;
 }) {
   if (edge) {
     return (
@@ -172,6 +181,8 @@ export function WorkflowInspectorPane({
         onMountExistingExternalAccount={onMountExistingExternalAccount}
         onOpenToolBrowser={onOpenToolBrowser}
         onSendMindMapToMuse={onSendMindMapToMuse}
+        onOpenBoard={onOpenBoard}
+        onExportPack={onExportPack}
       />
     );
   }
@@ -205,6 +216,8 @@ function NodeInspector({
   onMountExistingExternalAccount,
   onOpenToolBrowser,
   onSendMindMapToMuse,
+  onOpenBoard,
+  onExportPack,
 }: {
   graph: WorkflowGraph;
   node: WorkflowNode;
@@ -226,6 +239,8 @@ function NodeInspector({
   onMountExistingExternalAccount?: (empNode: WorkflowNode, extAcc: ExternalAccount) => void;
   onOpenToolBrowser?: (node: WorkflowNode) => void;
   onSendMindMapToMuse?: (mode: "node" | "branch" | "full", nodeId?: string | null) => void;
+  onOpenBoard?: (nodeId: string) => void;
+  onExportPack?: (nodeIds: string[]) => void;
 }) {
   const [title, setTitle] = useState(node.title);
   const [refId, setRefId] = useState(node.refId ?? "");
@@ -454,6 +469,8 @@ function NodeInspector({
         config.attachments = attachments;
       } else if (node.kind === "table") {
         config.tableData = sanitizeTableData(tableData);
+      } else if (node.kind === "board") {
+        config.boardData = node.config.boardData ? sanitizeBoardData(node.config.boardData) : defaultBoardData("dark");
       } else if (node.kind === "tool") {
         config.provider = provider;
         config.toolMode = toolMode;
@@ -1641,6 +1658,60 @@ function NodeInspector({
                   </Button>
                 )}
               </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {node.kind === "board" && (() => {
+        const isZh = getLocale() === "zh";
+        const L = (zh: string, en: string) => (isZh ? zh : en);
+        const bd = node.config.boardData ? sanitizeBoardData(node.config.boardData) : defaultBoardData("dark");
+        return (
+          <div className="flex flex-col gap-3 rounded-xl border border-indigo-500/35 bg-indigo-500/5 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                <LayoutGrid className="size-4" />
+                <span>{L("PureRef 图片灵感板", "PureRef Visual Moodboard")}</span>
+              </span>
+              <Pill tone="neutral" className="h-5 px-2 text-[11px]">
+                {L(`${bd.images.length} 图 · ${bd.notes.length} 便签 · ${bd.sections.length} 分区`, `${bd.images.length} imgs · ${bd.notes.length} notes`)}
+              </Pill>
+            </div>
+
+            {bd.images.length > 0 ? (
+              <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[#181a1f] p-2">
+                {bd.images.slice(0, 6).map((im) => (
+                  <img
+                    key={im.id}
+                    src={`muse-media://ref/${im.refId}`}
+                    alt={im.name}
+                    className="h-14 w-full rounded object-cover"
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-ink-2">
+                {L("进入图片板后可直接拖入多张参考图、Ctrl+V 粘贴截图、自由缩放摆放并贴思路便签，随时返回主思维导图让 AI 团队一起看。", "Open this moodboard to drop images, paste screenshots, arrange freely with sticky notes, and discuss with your AI team.")}
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-1.5">
+              {onOpenBoard && (
+                <Button size="sm" variant="primary" icon={<Maximize2 className="size-3.5" />} onClick={() => onOpenBoard(node.id)}>
+                  {L("进入 PureRef 全屏图片板", "Enter Fullscreen Moodboard")}
+                </Button>
+              )}
+              {onSendMindMapToMuse && (
+                <Button size="sm" icon={<Send className="size-3.5" />} onClick={() => onSendMindMapToMuse("branch", node.id)}>
+                  {L("发给 AI / 群组一起看", "Share with AI / Group")}
+                </Button>
+              )}
+              {onExportPack && (
+                <Button size="sm" variant="ghost" icon={<Package className="size-3.5" />} onClick={() => onExportPack([node.id])}>
+                  {L("打包 .nmpack", "Export .nmpack")}
+                </Button>
+              )}
             </div>
           </div>
         );

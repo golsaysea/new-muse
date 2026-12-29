@@ -1,6 +1,6 @@
 {
   "product": "New-muse",
-  "version": "1.0.20",
+  "version": "1.0.21",
   "date": "2026-12-29",
   "url": null,
   "sha256": null,
@@ -12,8 +12,8 @@
   },
   "notes": [
     {
-      "zh": "New-muse v1.0.20 × 火狐配套插件 v1.15.0-y：自动化工作台置顶、思维导图工作室新增类 PureRef 独立灵感包 (.nmpack) 与可编辑表格节点（支持 Excel/谷歌表格粘贴与连线 AI）、全局 AI 头像右键原地直聊与控制（不跳页）、以及 3 视图精简折叠账号池。",
-      "en": "New-muse v1.0.20 + Firefox Companion v1.15.0-y: Automation Workbench first, Mind-Map Studio with editable Table nodes & PureRef-style .nmpack.zip inspiration packs, global right-click AI avatar direct chat & in-place browser control, and 3-mode collapsible Accounts view."
+      "zh": "New-muse v1.0.21 × 火狐配套插件 v1.15.0-y：思维导图工作室重磅新增可钻入式「类 PureRef 图片灵感板」（自由放图缩放、贴思路便签、一键自动排版、板内直接与 AI 员工/群组看图讨论，随时退回外层 AI 主导图），并支持表格节点、.nmpack.zip 打包分享与右键 AI 头像原地直聊。",
+      "en": "New-muse v1.0.21 + Firefox Companion v1.15.0-y: Drill-down PureRef Visual Moodboards (+ Board) in Mind-Map Studio with free image layout, sticky notes, auto-pack masonry, in-board AI & Group discussion drawer, 1-click return to the main AI Mind Map, plus Table nodes, .nmpack bundles, and global right-click AI chat."
     }
   ],
   "page": "https://golsaysea.github.io/new-muse/#download",

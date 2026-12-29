@@ -36,6 +36,7 @@ import {
   type BrowserSessionSnapshot,
   type OpenToolBrowserResult,
   type WorkflowAssetSyncResult,
+  type WorkflowBoardData,
   type WorkflowGraph,
   type WorkflowNode,
   type WorkflowNodeAttachment,
@@ -52,6 +53,7 @@ import { AutoSpeakToggle, SpeakReplyButton, VoiceInputButton } from "../componen
 import { FirefoxReplyDispatchBar } from "./SettingsApproverFirefox";
 import { GroupMindMap } from "../components/GroupMindMap";
 import { ImportMindMapDialog, SendMindMapToMuseDialog } from "../components/MindMapMuseBridgeDialogs";
+import { PureRefBoardView } from "../components/PureRefBoardView";
 import { WorkflowCanvas } from "../components/WorkflowCanvas";
 import { WorkflowLibraryPane } from "../components/WorkflowLibraryPane";
 import {
@@ -148,6 +150,7 @@ export function EmployeeGroups({
   const [loginBindEmp, setLoginBindEmp] = useState<EmployeeView | null>(null);
   const [importMindMapOpen, setImportMindMapOpen] = useState(false);
   const [sendMuseDialog, setSendMuseDialog] = useState<{ mode: "node" | "branch" | "full"; nodeId: string | null } | null>(null);
+  const [openBoardNodeId, setOpenBoardNodeId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const brokenEmpCount = useMemo(() => {
@@ -394,6 +397,11 @@ export function EmployeeGroups({
       const res = await call<{ node: WorkflowNode }>("workflow.createNode", { graphId: wfGraphId, ...spec }, { quiet: true });
       setSelectedNodeIds([res.node.id]);
       setSelectedEdgeId(null);
+      if (spec.kind === "board") {
+        await wfProjects.reloadActive();
+        setOpenBoardNodeId(res.node.id);
+        return;
+      }
       if (spec.kind !== "employee" && spec.kind !== "group") {
         if (viewLayout === "fusion_full") setViewLayout("fusion");
         setViewPane("inspector");
@@ -892,7 +900,10 @@ export function EmployeeGroups({
       );
       if (res && !res.canceled) {
         if (res.nodeIds?.length) setSelectedNodeIds(res.nodeIds);
-        void wfProjects.reloadActive();
+        await wfProjects.reloadActive();
+        if (mode === "folder" && res.nodeIds?.[0]) {
+          setOpenBoardNodeId(res.nodeIds[0]);
+        }
         pushToast(
           {
             tone: "ok",
@@ -1348,6 +1359,42 @@ export function EmployeeGroups({
     }
   };
 
+  const activeBoardNode = useMemo(
+    () => (openBoardNodeId && workflowGraph ? workflowGraph.nodes.find((n) => n.id === openBoardNodeId && n.kind === "board") ?? null : null),
+    [openBoardNodeId, workflowGraph],
+  );
+
+  const handleSaveBoard = async (nodeId: string, nextTitle: string, boardData: WorkflowBoardData) => {
+    const existing = workflowGraph?.nodes.find((n) => n.id === nodeId);
+    await wfSaveNode(nodeId, {
+      title: nextTitle,
+      config: { ...(existing?.config ?? {}), boardData },
+    });
+  };
+
+  if (activeBoardNode && workflowGraph) {
+    return (
+      <div className={cx("flex min-h-0 flex-1 flex-col gap-2", compactHeader ? "pb-3" : "mt-4 pb-5")}>
+        <PureRefBoardView
+          node={activeBoardNode}
+          graph={workflowGraph}
+          employees={employees}
+          groups={groups}
+          onSave={handleSaveBoard}
+          onExit={() => setOpenBoardNodeId(null)}
+          onExportPack={(ids) => void handleExportPack(ids)}
+          onOpenExternalGroupSession={(sid, gid) => {
+            setOpenBoardNodeId(null);
+            setSelectedGroupId(gid);
+            setSelectedSessionId(sid);
+            if (viewLayout === "fusion_full") setViewLayout("fusion");
+            setViewPane("chat");
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className={cx("flex min-h-0 flex-1 flex-col gap-2.5", compactHeader ? "pb-3" : "mt-4 pb-5")}>
       {/* Top Workspace Toolbar: Multi-Project Switcher + Quick actions + Fusion / Full / Tree / List switcher + Mind-Map Settings menu */}
@@ -1548,6 +1595,7 @@ export function EmployeeGroups({
                 onSendIdeaToGroupChat={sendIdeaToGroupChat}
                 onSendMindMapToMuse={(mode, nid) => setSendMuseDialog({ mode, nodeId: nid ?? null })}
                 onOpenImportMindMap={() => setImportMindMapOpen(true)}
+                onOpenBoard={(nid) => setOpenBoardNodeId(nid)}
                 onExportPack={(ids) => void handleExportPack(ids)}
                 onImportPack={(mode, pos) => void handleImportPack(mode, pos)}
                 onPickImagePackAt={(mode, tid, pos) => void handlePickImagePackAt(mode, tid, pos)}
@@ -1875,6 +1923,8 @@ export function EmployeeGroups({
             onMountExistingExternalAccount={(empNode, extAcc) => void mountExistingExternalAccount(empNode, extAcc)}
             onOpenToolBrowser={(node) => void wfOpenToolBrowser(node)}
             onSendMindMapToMuse={(mode, nid) => setSendMuseDialog({ mode, nodeId: nid ?? null })}
+            onOpenBoard={(nid) => setOpenBoardNodeId(nid)}
+            onExportPack={(ids) => void handleExportPack(ids)}
           />
         ) : viewPane === "library" && workflowGraph ? (
           <WorkflowLibraryPane

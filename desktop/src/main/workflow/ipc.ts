@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  arrangeBoardMasonry,
   buildMindMapPackManifest,
   DEFAULT_WORKFLOW_GRAPH_ID,
   exportMindMapToJson,
@@ -431,7 +432,7 @@ export class WorkflowIpc {
             if (!ent.isFile()) continue;
             if (!IMAGE_PACK_EXT.has(path.extname(ent.name).toLowerCase())) continue;
             filePaths.push(path.join(dir, ent.name));
-            if (filePaths.length >= 20) break;
+            if (filePaths.length >= 60) break;
           }
         } else {
           const picked = this.sh.pickFilesDialog
@@ -441,14 +442,14 @@ export class WorkflowIpc {
               })();
           const resolved = await picked;
           if (!resolved.length) return null;
-          filePaths.push(...resolved.slice(0, 20));
+          filePaths.push(...resolved.slice(0, 60));
           label = resolved.length === 1 ? path.basename(resolved[0]!, path.extname(resolved[0]!)) : `${path.basename(path.dirname(resolved[0]!))} (${resolved.length})`;
         }
-        const attachments: WorkflowNodeAttachment[] = [];
+        const attachments: (WorkflowNodeAttachment & { width?: number; height?: number })[] = [];
         for (const fp of filePaths) {
           try {
             const ref = await this.services.addReferencePath(fp);
-            attachments.push({ refId: ref.id, name: ref.name, mime: ref.mime });
+            attachments.push({ refId: ref.id, name: ref.name, mime: ref.mime, width: ref.width, height: ref.height });
           } catch {
             /* skip unreadable or oversized file */
           }
@@ -617,38 +618,54 @@ export class WorkflowIpc {
             .readdirSync(dirPath, { withFileTypes: true })
             .filter((e) => e.isFile() && IMAGE_PACK_EXT.has(path.extname(e.name).toLowerCase()))
             .sort((x, y) => x.name.localeCompare(y.name))
-            .slice(0, 24);
+            .slice(0, 60);
           if (entries.length === 0) {
             throw new CommandError("所选文件夹内没有 PNG / JPG / WebP 图片文件", "validation");
           }
-          const attachments: WorkflowNodeAttachment[] = [];
+          const boardImages: { id: string; refId: string; name: string; mime: string; x: number; y: number; w: number; h: number; z: number }[] = [];
           if (this.services) {
             for (const entry of entries) {
               try {
                 const ref = await this.services.addReferencePath(path.join(dirPath, entry.name));
-                attachments.push({ refId: ref.id, name: ref.name, mime: ref.mime });
+                const aspect = ref.width > 0 && ref.height > 0 ? ref.height / ref.width : 0.75;
+                boardImages.push({
+                  id: `bimg_${boardImages.length + 1}`,
+                  refId: ref.id,
+                  name: ref.name,
+                  mime: ref.mime,
+                  x: 48,
+                  y: 48,
+                  w: 280,
+                  h: Math.max(120, Math.min(520, Math.round(280 * aspect))),
+                  z: boardImages.length + 1,
+                });
               } catch {
                 /* skip unreadable image */
               }
             }
           }
-          const folderTitle = path.basename(dirPath) || "PureRef Pack";
+          const folderTitle = path.basename(dirPath) || "PureRef Board";
+          const arranged = arrangeBoardMasonry({
+            bg: "dark",
+            viewport: { x: 60, y: 40, zoom: 0.85 },
+            images: boardImages,
+            notes: [],
+            sections: [],
+          });
           const created = w.createNode({
             graphId,
-            kind: "idea",
+            kind: "board",
             title: folderTitle,
             x: startX,
             y: startY,
-            w: 320,
-            h: 220,
+            w: 300,
+            h: 214,
             config: {
-              ideaColor: "violet",
-              ideaStage: "spark",
-              note: `Imported ${attachments.length} reference images from folder`,
-              attachments,
+              note: `PureRef board imported from folder (${boardImages.length} images)`,
+              boardData: arranged,
             },
           });
-          return { canceled: false, mode: "folder", name: folderTitle, nodeCount: 1, imageCount: attachments.length, nodeIds: [created.node.id] };
+          return { canceled: false, mode: "folder", name: folderTitle, nodeCount: 1, imageCount: boardImages.length, nodeIds: [created.node.id] };
         }
 
         // Open standalone `.nmpack.zip` inspiration pack
@@ -691,6 +708,25 @@ export class WorkflowIpc {
               }
             }
           }
+          let restoredBoardData = pn.boardData;
+          if (pn.kind === "board" && pn.boardData && this.services && pn.boardImageArchiveMap) {
+            const nextImages = [];
+            for (const bimg of pn.boardData.images) {
+              const arch = pn.boardImageArchiveMap[bimg.id];
+              const bytes = arch ? mediaMap.get(arch.toLowerCase()) : undefined;
+              if (bytes) {
+                try {
+                  const ref = await this.services.addReferenceBytes(bytes, bimg.name);
+                  nextImages.push({ ...bimg, refId: ref.id, name: ref.name, mime: ref.mime });
+                  imageCount++;
+                  continue;
+                } catch {
+                  /* skip corrupt image */
+                }
+              }
+            }
+            restoredBoardData = { ...pn.boardData, images: nextImages };
+          }
           const created = w.createNode({
             graphId,
             kind: pn.kind,
@@ -706,6 +742,7 @@ export class WorkflowIpc {
               ...(pn.ideaStage ? { ideaStage: pn.ideaStage } : {}),
               ...(pn.sourceUrl ? { sourceUrl: pn.sourceUrl } : {}),
               ...(pn.tableData ? { tableData: pn.tableData } : {}),
+              ...(restoredBoardData ? { boardData: restoredBoardData } : {}),
               ...(attachments.length > 0 ? { attachments } : {}),
             },
           });

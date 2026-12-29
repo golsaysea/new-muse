@@ -1293,8 +1293,9 @@ const workflow: Catalog = {
     "Send this Muse-authored prompt straight to Firefox Flow for video generation",
   "Gửi Firefox tạo video": "Send to Firefox Video",
 
-  // v1.0.20 — Mind-Map Table Node
+  // v1.0.20 — Mind-Map Table Node & v1.0.21 PureRef Visual Board
   "Bảng dữ liệu": "Data Table",
+  "Bảng ảnh cảm hứng": "Image Moodboard",
 };
 
 export default workflow;

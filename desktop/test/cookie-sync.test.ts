@@ -96,7 +96,8 @@ describe("Firefox-compatible PBKDF2-SHA256 + AES-256-GCM encrypted account backu
 
     await expect(openEncryptedAccountBackup(raw, "WrongPass#2026")).rejects.toThrow();
 
-    const tampered = JSON.stringify({ ...sealed, data: "A" + sealed.data.slice(1) });
+    const flippedFirst = sealed.data.startsWith("A") ? "B" : "A";
+    const tampered = JSON.stringify({ ...sealed, data: flippedFirst + sealed.data.slice(1) });
     await expect(openEncryptedAccountBackup(tampered, "StrongPass#2026")).rejects.toThrow();
   });
 });

@@ -1,5 +1,5 @@
 import { cleanMultiLine, cleanSingleLine, DEFAULT_NODE_SIZE, safeExternalHttpUrl, snapCoord } from "./graph";
-import { tableToMarkdown } from "../mindmapPack";
+import { boardToMuseSummary, tableToMarkdown } from "../mindmapPack";
 import {
   WORKFLOW_TITLE_MAX,
   type WorkflowGraph,
@@ -787,7 +787,7 @@ export function collectMindMapPackageForMuse(
     }
   } else if (opts.mode === "branch" && opts.nodeId && byId.has(opts.nodeId)) {
     // Walk upstream AND downstream across idea/input/asset nodes (stopping when hitting an employee/group, which becomes suggestedTarget!)
-    const contentKinds = new Set(["idea", "table", "input", "asset", "output"]);
+    const contentKinds = new Set(["idea", "table", "board", "input", "asset", "output"]);
     const queue = [opts.nodeId];
     includedIds.add(opts.nodeId);
     while (queue.length > 0 && includedIds.size < 120) {
@@ -818,7 +818,7 @@ export function collectMindMapPackageForMuse(
   } else {
     // Full mind map: include all idea / input / asset nodes; also suggest first wired employee or group
     for (const n of graph.nodes) {
-      if (n.kind === "idea" || n.kind === "table" || n.kind === "asset" || (n.kind === "input" && (n.config.defaultBrief || n.config.note))) {
+      if (n.kind === "idea" || n.kind === "table" || n.kind === "board" || n.kind === "asset" || (n.kind === "input" && (n.config.defaultBrief || n.config.note))) {
         includedIds.add(n.id);
       } else if (n.kind === "group" || n.kind === "employee") {
         pickTargetFromNode(n);
@@ -837,12 +837,26 @@ export function collectMindMapPackageForMuse(
   const attachments: MuseAttachmentItem[] = [];
   const seenRefs = new Set<string>();
 
-  // Collect attachments in visual tree order
+  // Collect attachments in visual tree order (including PureRef Moodboard images!)
   const collectNodeAttachments = (n: WorkflowNode) => {
     for (const att of n.config.attachments ?? []) {
       if (seenRefs.has(att.refId)) continue;
       seenRefs.add(att.refId);
       attachments.push({ ...att, fromNodeId: n.id, fromNodeTitle: n.title });
+    }
+    if (n.kind === "board" && n.config.boardData) {
+      for (const bimg of n.config.boardData.images ?? []) {
+        if (seenRefs.has(bimg.refId)) continue;
+        seenRefs.add(bimg.refId);
+        attachments.push({
+          refId: bimg.refId,
+          name: bimg.name,
+          mime: bimg.mime,
+          ...(bimg.sourceUrl ? { sourceUrl: bimg.sourceUrl } : {}),
+          fromNodeId: n.id,
+          fromNodeTitle: n.title,
+        });
+      }
     }
   };
   for (const n of [...subNodes].sort((a, b) => a.x - b.x || a.y - b.y)) {
@@ -872,6 +886,16 @@ export function collectMindMapPackageForMuse(
     lines.push("");
     for (const tn of tableNodes) {
       lines.push(tableToMarkdown(tn.title, tn.config.tableData!));
+      lines.push("");
+    }
+  }
+
+  // Append structured PureRef Moodboard summaries (sections, notes, image captions)
+  const boardNodes = subNodes.filter((n) => n.kind === "board" && n.config.boardData);
+  if (boardNodes.length > 0) {
+    lines.push("");
+    for (const bn of boardNodes) {
+      lines.push(boardToMuseSummary(bn.title, bn.config.boardData!).text);
       lines.push("");
     }
   }

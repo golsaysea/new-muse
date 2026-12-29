@@ -67,6 +67,7 @@ const DEFAULT_TITLE_BY_KIND: Record<WorkflowNodeKind, string> = {
   tool: "Phụ kiện mô hình / Công cụ",
   idea: "Ý tưởng mới",
   table: "Bảng dữ liệu",
+  board: "Bảng ảnh cảm hứng",
 };
 
 const TONES = ["crimson", "pine", "amber", "sky", "violet", "teal"] as const;

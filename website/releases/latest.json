@@ -1,6 +1,6 @@
 {
   "product": "New-muse",
-  "version": "1.0.24",
+  "version": "1.0.25",
   "date": "2026-12-30",
   "url": null,
   "sha256": null,
@@ -12,8 +12,8 @@
   },
   "notes": [
     {
-      "zh": "New-muse v1.0.24 × 火狐配套插件 v1.15.0-y：全新上线「生活小助手」（Ctrl+9）与侧边栏迷你小猫胶囊，支持 20/5·40/5 护眼定时提醒、3 款可爱奔跑小猫全屏护眼屏保、4 档暖光护眼滤镜，以及带 AI 队列等待与 60 秒小猫提醒窗的安全定时关机/睡眠/锁屏。",
-      "en": "New-muse v1.0.24 + Firefox Companion v1.15.0-y: New Life Helper (Ctrl+9) with Eye-Care Break Timer, animated Running Cat full-screen rest saver (3 themes), 4-level Warm Filter, and Safe Scheduled Shutdown/Sleep/Lock with 60s warning & AI job wait guard."
+      "zh": "New-muse v1.0.25 × 火狐配套插件 v1.15.0-y：彻底修复白天/夜间/自动黑白主题切换与小猫护眼每秒实时倒计时；思维导图升级为默认 100% 全屏画布 + 右侧手机风可拖动悬浮球呼出/收起悬浮工作窗（整合群组与会话列表、精简多余视图）；并新增右下角游戏风格可隐藏导图小地图（点击/拖拽瞬间定位超大导图）。",
+      "en": "New-muse v1.0.25 + Firefox Companion v1.15.0-y: Fixed Day/Night/System theme switching & live 1s cat eye-care countdown; 100% Full-Screen Mind-Map Canvas by default with draggable mobile-style Floating Bubble & Overlay Workspace Panel; plus an interactive collapsible Game-Style Minimap."
     }
   ],
   "page": "https://golsaysea.github.io/new-muse/#download",

@@ -5,8 +5,10 @@ import {
   ChevronDown,
   ChevronRight,
   Cpu,
+  Crosshair,
   Crown,
   ExternalLink,
+  EyeOff,
   FileSpreadsheet,
   FileText,
   FileUp,
@@ -21,6 +23,7 @@ import {
   Lightbulb,
   LogIn,
   LogOut,
+  Map as MapIcon,
   Maximize2,
   MessageSquare,
   MessagesSquare,
@@ -59,6 +62,7 @@ import {
   canConnectPorts,
   clampZoom,
   computeIdeaDepthMap,
+  computeMinimapLayout,
   DEFAULT_NODE_SIZE,
   DEFAULT_TOOL_WEB_URL,
   defaultBoardData,
@@ -68,6 +72,7 @@ import {
   hiddenByCollapse,
   isBrowserComponentNode,
   isInsideGroupDockZone,
+  minimapPointToScroll,
   normalizeSelectionRect,
   parseClipboardContent,
   portAnchor,
@@ -348,6 +353,64 @@ export function WorkflowCanvas({
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [dragOverCanvas, setDragOverCanvas] = useState(false);
   const [dropTargetGroupNodeId, setDropTargetGroupNodeId] = useState<string | null>(null);
+  const [showMinimap, setShowMinimap] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem("nm_mindmap_show_minimap");
+      if (saved === "0") return false;
+    } catch {
+      /* ignore */
+    }
+    return true;
+  });
+  const [vpMetrics, setVpMetrics] = useState({ scrollLeft: 0, scrollTop: 0, clientWidth: 1200, clientHeight: 720 });
+  const scrollRafRef = useRef<number | null>(null);
+  const minimapSvgRef = useRef<SVGSVGElement | null>(null);
+  const minimapDraggingRef = useRef(false);
+
+  const toggleMinimap = () => {
+    setShowMinimap((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("nm_mindmap_show_minimap", next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  const syncViewportMetrics = () => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    setVpMetrics((cur) => {
+      if (
+        cur.scrollLeft === vp.scrollLeft &&
+        cur.scrollTop === vp.scrollTop &&
+        cur.clientWidth === vp.clientWidth &&
+        cur.clientHeight === vp.clientHeight
+      ) {
+        return cur;
+      }
+      return {
+        scrollLeft: vp.scrollLeft,
+        scrollTop: vp.scrollTop,
+        clientWidth: vp.clientWidth,
+        clientHeight: vp.clientHeight,
+      };
+    });
+  };
+
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    syncViewportMetrics();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => syncViewportMetrics()) : null;
+    ro?.observe(vp);
+    return () => {
+      ro?.disconnect();
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
+    };
+  }, [zoom, graph.id]);
 
   const interactionRef = useRef<
     | { mode: "none" }
@@ -437,6 +500,72 @@ export function WorkflowCanvas({
     }
     return { w: maxX, h: maxY };
   }, [liveNodes]);
+
+  const minimap = useMemo(
+    () =>
+      computeMinimapLayout({
+        nodes: liveNodes,
+        canvasSize,
+        viewport: { ...vpMetrics, zoom },
+        mapW: 216,
+        mapH: 136,
+        pad: 8,
+      }),
+    [liveNodes, canvasSize, vpMetrics, zoom],
+  );
+
+  const minimapNodeColor = (node: WorkflowNode): string => {
+    switch (node.kind) {
+      case "group":
+        return GROUP_TONES[(node.config.tone as ToneKey) ?? "crimson"]?.accent ?? "#b4232c";
+      case "employee":
+        return "#0284c7";
+      case "idea": {
+        const c = node.config.ideaColor ?? "amber";
+        if (c === "sky") return "#38bdf8";
+        if (c === "violet") return "#8b5cf6";
+        if (c === "emerald") return "#10b981";
+        if (c === "rose") return "#f43f5e";
+        if (c === "slate") return "#64748b";
+        return "#f59e0b";
+      }
+      case "doc":
+        return "#2563eb";
+      case "table":
+        return "#0d9488";
+      case "board":
+        return "#6366f1";
+      case "tool":
+        return "#06b6d4";
+      case "asset":
+        return "#7c3aed";
+      case "input":
+        return "#16a34a";
+      case "output":
+        return "#ea580c";
+      case "router":
+        return "#9333ea";
+    }
+  };
+
+  const panCanvasFromMinimapClient = (clientX: number, clientY: number) => {
+    const svg = minimapSvgRef.current;
+    const vp = viewportRef.current;
+    if (!svg || !vp) return;
+    const rect = svg.getBoundingClientRect();
+    const mx = ((clientX - rect.left) / Math.max(1, rect.width)) * minimap.mapW;
+    const my = ((clientY - rect.top) / Math.max(1, rect.height)) * minimap.mapH;
+    const next = minimapPointToScroll(minimap, mx, my, {
+      clientWidth: vp.clientWidth,
+      clientHeight: vp.clientHeight,
+      zoom,
+      maxScrollLeft: Math.max(0, vp.scrollWidth - vp.clientWidth),
+      maxScrollTop: Math.max(0, vp.scrollHeight - vp.clientHeight),
+    });
+    vp.scrollLeft = next.scrollLeft;
+    vp.scrollTop = next.scrollTop;
+    syncViewportMetrics();
+  };
 
   const selectedSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
   const selectedEmployeeNodeIds = useMemo(
@@ -568,6 +697,7 @@ export function WorkflowCanvas({
     requestAnimationFrame(() => {
       vp.scrollLeft = Math.max(0, Math.round((minX - 60) * nextZoom));
       vp.scrollTop = Math.max(0, Math.round((minY - 60) * nextZoom));
+      syncViewportMetrics();
     });
   };
 
@@ -1166,12 +1296,41 @@ export function WorkflowCanvas({
           <IconButton label={t("Vừa khung")} size="sm" onClick={fitToView}>
             <Maximize2 className="size-3.5" />
           </IconButton>
+          <button
+            type="button"
+            onClick={toggleMinimap}
+            title={
+              getLocale() === "zh"
+                ? showMinimap
+                  ? "隐藏右下角小地图"
+                  : "显示右下角游戏风格小地图（超大导图快速定位）"
+                : showMinimap
+                  ? "Hide minimap"
+                  : "Show game-style minimap"
+            }
+            className={cx(
+              "inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors",
+              showMinimap
+                ? "border-accent/45 bg-accent-soft/60 text-accent-ink"
+                : "border-line bg-surface/70 text-ink-2 hover:bg-surface hover:text-ink",
+            )}
+          >
+            <MapIcon className="size-3.5" aria-hidden />
+            <span>{getLocale() === "zh" ? "小地图" : "Map"}</span>
+          </button>
         </div>
       </div>
 
       {/* Interactive Fusion Canvas */}
       <div
         ref={viewportRef}
+        onScroll={() => {
+          if (scrollRafRef.current !== null) return;
+          scrollRafRef.current = requestAnimationFrame(() => {
+            scrollRafRef.current = null;
+            syncViewportMetrics();
+          });
+        }}
         onMouseDown={handleSurfaceMouseDown}
         onMouseMove={handleSurfaceMouseMove}
         onMouseUp={handleSurfaceMouseUp}
@@ -2574,6 +2733,184 @@ export function WorkflowCanvas({
         <div className="pointer-events-none sticky bottom-2 left-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3 py-1 text-[11px] text-ink-2 shadow-xs backdrop-blur">
           <span>{t("Nhấp đúp tạo ý tưởng · Tab mọc nhánh con · Enter thêm nhánh ngang · Chuột phải gọi AI · Kéo chấm cổng nối dây · Space + kéo di chuyển")}</span>
         </div>
+      </div>
+
+      {/* Game-Style Collapsible Minimap (Bottom-Right Corner) */}
+      <div className="pointer-events-auto absolute bottom-3 right-3 z-20 flex flex-col items-end">
+        {showMinimap ? (
+          <div className="glass-strong w-[232px] overflow-hidden rounded-xl border border-line-strong shadow-xl">
+            <div className="flex items-center justify-between gap-1 border-b border-line/80 bg-surface/80 px-2.5 py-1.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+                <MapIcon className="size-3.5 text-accent-ink" aria-hidden />
+                <span>{getLocale() === "zh" ? "导图小地图" : "Minimap"}</span>
+                <span className="rounded-full bg-ink/8 px-1.5 py-0.2 font-mono text-[10px] font-medium text-ink-2">
+                  {formatNumber(liveNodes.length)}
+                </span>
+              </div>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={fitToView}
+                  title={getLocale() === "zh" ? "居中总览全部节点" : "Fit all nodes in view"}
+                  className="flex size-6 items-center justify-center rounded-md text-ink-2 hover:bg-ink/8 hover:text-ink"
+                >
+                  <Crosshair className="size-3.5" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleMinimap}
+                  title={getLocale() === "zh" ? "隐藏小地图" : "Hide minimap"}
+                  className="flex size-6 items-center justify-center rounded-md text-ink-2 hover:bg-ink/8 hover:text-ink"
+                >
+                  <EyeOff className="size-3.5" aria-hidden />
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-canvas-deep/75 p-2">
+              <svg
+                ref={minimapSvgRef}
+                width={minimap.mapW}
+                height={minimap.mapH}
+                viewBox={`0 0 ${minimap.mapW} ${minimap.mapH}`}
+                role="application"
+                aria-label={getLocale() === "zh" ? "思维导图小地图（点击或拖动快速定位）" : "Mind-map minimap (click or drag to pan)"}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.stopPropagation();
+                  minimapDraggingRef.current = true;
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  panCanvasFromMinimapClient(e.clientX, e.clientY);
+                }}
+                onPointerMove={(e) => {
+                  if (!minimapDraggingRef.current) return;
+                  e.stopPropagation();
+                  panCanvasFromMinimapClient(e.clientX, e.clientY);
+                }}
+                onPointerUp={(e) => {
+                  minimapDraggingRef.current = false;
+                  if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                }}
+                onPointerCancel={() => {
+                  minimapDraggingRef.current = false;
+                }}
+                className="block cursor-crosshair rounded-lg border border-line bg-surface/85 shadow-inner"
+              >
+                {/* Subtle radar crosshair lines */}
+                <line
+                  x1={minimap.worldRect.x}
+                  y1={minimap.worldRect.y + minimap.worldRect.h / 2}
+                  x2={minimap.worldRect.x + minimap.worldRect.w}
+                  y2={minimap.worldRect.y + minimap.worldRect.h / 2}
+                  stroke="currentColor"
+                  strokeOpacity={0.07}
+                  strokeDasharray="2 3"
+                />
+                <line
+                  x1={minimap.worldRect.x + minimap.worldRect.w / 2}
+                  y1={minimap.worldRect.y}
+                  x2={minimap.worldRect.x + minimap.worldRect.w / 2}
+                  y2={minimap.worldRect.y + minimap.worldRect.h}
+                  stroke="currentColor"
+                  strokeOpacity={0.07}
+                  strokeDasharray="2 3"
+                />
+
+                {/* Edge connections */}
+                {graph.edges.map((edge) => {
+                  const a = nodeMap.get(edge.fromNodeId);
+                  const b = nodeMap.get(edge.toNodeId);
+                  if (!a || !b) return null;
+                  const x1 = minimap.offsetX + (a.x + a.w / 2 - minimap.worldX) * minimap.scale;
+                  const y1 = minimap.offsetY + (a.y + a.h / 2 - minimap.worldY) * minimap.scale;
+                  const x2 = minimap.offsetX + (b.x + b.w / 2 - minimap.worldX) * minimap.scale;
+                  const y2 = minimap.offsetY + (b.y + b.h / 2 - minimap.worldY) * minimap.scale;
+                  return (
+                    <line
+                      key={`mm-e-${edge.id}`}
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={edge.kind === "feedback" ? "#d97706" : edge.kind === "asset" ? "#7c3aed" : "#0284c7"}
+                      strokeWidth={1}
+                      strokeOpacity={edge.enabled ? 0.45 : 0.16}
+                    />
+                  );
+                })}
+
+                {/* Color-coded Node Blocks */}
+                {minimap.nodes.map((mn) => {
+                  const orig = nodeMap.get(mn.id);
+                  if (!orig) return null;
+                  const selected = selectedSet.has(mn.id);
+                  const fill = minimapNodeColor(orig);
+                  return (
+                    <rect
+                      key={`mm-n-${mn.id}`}
+                      x={mn.x}
+                      y={mn.y}
+                      width={mn.w}
+                      height={mn.h}
+                      rx={1.5}
+                      fill={fill}
+                      fillOpacity={selected ? 1 : 0.85}
+                      stroke={selected ? "var(--color-ink)" : "transparent"}
+                      strokeWidth={selected ? 1.2 : 0}
+                    />
+                  );
+                })}
+
+                {/* Interactive Live Camera Viewport Frame */}
+                <rect
+                  x={minimap.viewportRect.x}
+                  y={minimap.viewportRect.y}
+                  width={minimap.viewportRect.w}
+                  height={minimap.viewportRect.h}
+                  rx={2.5}
+                  fill="var(--color-accent)"
+                  fillOpacity={0.14}
+                  stroke="var(--color-accent)"
+                  strokeWidth={1.8}
+                />
+              </svg>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-line/70 bg-surface/75 px-2.5 py-1 text-[10px] text-ink-2">
+              <div className="flex items-center gap-2 truncate">
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-1.5 rounded-full bg-[#b4232c]" />
+                  {getLocale() === "zh" ? "群组" : "Grp"}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-1.5 rounded-full bg-[#0284c7]" />
+                  {getLocale() === "zh" ? "员工" : "AI"}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-1.5 rounded-full bg-[#f59e0b]" />
+                  {getLocale() === "zh" ? "便签" : "Note"}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-1.5 rounded-full bg-[#2563eb]" />
+                  {getLocale() === "zh" ? "文档/表" : "Doc"}
+                </span>
+              </div>
+              <span className="shrink-0 font-mono text-[10px] text-ink-3">{Math.round(zoom * 100)}%</span>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={toggleMinimap}
+            title={getLocale() === "zh" ? "展开右下角游戏风格小地图" : "Show minimap"}
+            className="glass-strong inline-flex h-8 items-center gap-1.5 rounded-full border border-line-strong px-3 text-xs font-medium text-ink shadow-lg transition-transform hover:scale-105 hover:border-accent"
+          >
+            <MapIcon className="size-3.5 text-accent-ink" aria-hidden />
+            <span>{getLocale() === "zh" ? "显示小地图" : "Minimap"}</span>
+          </button>
+        )}
       </div>
 
       {/* Right-Click Context Menu — Scrollable 2-level categorized menus, viewport-clamped */}

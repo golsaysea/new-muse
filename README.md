@@ -14,7 +14,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 [Tiếng Việt](docs/README-vi.md)
 
 ![license MIT](https://img.shields.io/badge/license-MIT-1B6B4B?style=flat-square)
-![version 1.0.24 · Holiday Edition](https://img.shields.io/badge/version-1.0.24%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![version 1.0.25 · Holiday Edition](https://img.shields.io/badge/version-1.0.25%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![macOS arm64 + x64](https://img.shields.io/badge/macOS-arm64%20%2B%20x64-1B6B4B?style=flat-square)
 ![Linux x64 experimental](https://img.shields.io/badge/Linux%20x64-experimental-5F5A52?style=flat-square)
@@ -23,7 +23,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 
 > New-muse is an independent open-source derivative of [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), not affiliated with Meta or Muse. It runs locally on your own computer with zero telemetry and automatic GitHub Releases update checks verified by SHA-256. Following Muse's terms is your responsibility.
 
-**1.0.24 + Firefox Companion -Y (`v1.15.0-y`):** Cozy **Life Helper** (`Ctrl+9`) with Eye-Care Break Timer (`20m/5m`, `40m/5m`, `20-20-20`, custom), full-screen animated **Running Cat** eye-care screensaver (3 cute themes), 4-level warm low-blue-light filter, and Safe **Scheduled Shutdown / Sleep / Lock** (with Wait-for-AI-Jobs & 60s Sleepy Cat warning window), alongside Day/Night Mode, Moon & Stars icons, Mind-Map Voice Notes & Google Docs/Sheets editors, Project Rename/Export, Canva + Local Chrome Extension Manager, PureRef Moodboards, KeePass RAM autofill, and Firefox `-Y` bidirectional sync. Build from source in `desktop/`, or download installers & Firefox `-Y` under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.25 + Firefox Companion -Y (`v1.15.0-y`):** Fixed Day/Night/System theme switching & live 1s cat eye-care countdown; **100% Full-Screen Mind-Map Canvas** by default with a draggable mobile-style **Floating Bubble** that pops open & collapses the Floating Workspace Panel (with merged Groups & Sessions directory), plus a collapsible **Game-Style Minimap** with click-and-drag radar navigation; alongside Cozy Life Helper (`Ctrl+9` Running Cat eye-care screensaver & Safe Scheduled Shutdown), Moon & Stars icons, Mind-Map Voice Notes & Google Docs/Sheets editors, Canva + Local Chrome Extension Manager, PureRef Moodboards, KeePass RAM autofill, and Firefox `-Y` bidirectional sync. Build from source in `desktop/`, or download installers & Firefox `-Y` under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## One task, start to finish
 

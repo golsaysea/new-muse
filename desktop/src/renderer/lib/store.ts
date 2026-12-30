@@ -119,7 +119,7 @@ export function clearPendingBind(accountId: string): void {
 // ---------------------------------------------------------------- entity event bus (job/asset lists live in screens)
 type EntityListener = (type: string, payload: unknown) => void;
 /** Events the screens' own paged lists and detail panels follow (the snapshot does not hold these records). */
-const ENTITY_EVENTS: ReadonlySet<string> = new Set(["job", "asset", "chain", "employee", "employee.deleted", "employee.swap", "task", "task.deleted", "task.event", "group", "group.deleted", "group.session", "group.session.deleted", "group.message", "portal.config", "portal.order", "portal.order.deleted", "workflow.graph", "workflow.run", "workflow.audit"]);
+const ENTITY_EVENTS: ReadonlySet<string> = new Set(["job", "asset", "chain", "employee", "employee.deleted", "employee.swap", "task", "task.deleted", "task.event", "group", "group.deleted", "group.session", "group.session.deleted", "group.message", "portal.config", "portal.order", "portal.order.deleted", "workflow.graph", "workflow.run", "workflow.audit", "wellness"]);
 const entitySubs = new Set<EntityListener>();
 export function onEntity(cb: EntityListener): () => void {
   entitySubs.add(cb);

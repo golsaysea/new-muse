@@ -1,4 +1,5 @@
 import { Monitor, Moon, Sun } from "lucide-react";
+import type { ReactNode } from "react";
 import { getLocale } from "@shared/i18n";
 import type { ThemeMode } from "@shared/types";
 import { call } from "../lib/api";
@@ -47,10 +48,11 @@ function patchTheme(mode: ThemeMode) {
 }
 
 export async function chooseThemeMode(mode: ThemeMode): Promise<void> {
-  const before = (getState().snap?.settings.themeMode ?? readStoredThemeMode()) as ThemeMode;
-  if (mode === before) return;
+  const saved = getState().snap?.settings.themeMode;
+  const before = (saved ?? readStoredThemeMode()) as ThemeMode;
   patchTheme(mode);
   applyDocumentTheme(mode);
+  if (saved === mode) return;
   try {
     await call("settings.set", { key: "themeMode", value: mode }, { quiet: true });
   } catch (e) {
@@ -75,10 +77,10 @@ export function ThemeSwitch({
 }) {
   const mode = (useUi((s) => s.snap?.settings.themeMode) ?? readStoredThemeMode()) as ThemeMode;
   const isZh = getLocale() === "zh";
-  const opts: { value: ThemeMode; label: string; hint: string }[] = [
-    { value: "light", label: compact ? (isZh ? "☀ 白天" : "☀ Day") : isZh ? "白天模式" : "Light", hint: isZh ? "白天明亮模式" : "Light mode" },
-    { value: "dark", label: compact ? (isZh ? "🌙 夜间" : "🌙 Night") : isZh ? "夜间模式" : "Dark", hint: isZh ? "护眼深色夜间模式" : "Eye-friendly dark mode" },
-    { value: "system", label: compact ? (isZh ? "自动" : "Auto") : isZh ? "跟随系统" : "System", hint: isZh ? "跟随 Windows 系统深浅色" : "Follow OS theme" },
+  const opts: { value: ThemeMode; label: string; icon?: ReactNode; hint: string }[] = [
+    { value: "light", label: compact ? (isZh ? "白天" : "Day") : isZh ? "白天模式" : "Light", icon: <Sun className="size-3.5 shrink-0 text-amber-500" aria-hidden />, hint: isZh ? "白天明亮模式" : "Light mode" },
+    { value: "dark", label: compact ? (isZh ? "夜间" : "Night") : isZh ? "夜间模式" : "Dark", icon: <Moon className="size-3.5 shrink-0 text-indigo-400" aria-hidden />, hint: isZh ? "护眼深色夜间模式" : "Eye-friendly dark mode" },
+    { value: "system", label: compact ? (isZh ? "自动" : "Auto") : isZh ? "跟随系统" : "System", icon: compact ? undefined : <Monitor className="size-3.5 shrink-0" aria-hidden />, hint: isZh ? "跟随 Windows 系统深浅色" : "Follow OS theme" },
   ];
   return (
     <div className={className}>

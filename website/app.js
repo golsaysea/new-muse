@@ -38,7 +38,7 @@
       nav_privacy: "安全承诺",
       snow_on: "雪花: 开",
       snow_off: "雪花: 关",
-      eyebrow: "New-muse v1.0.24 × 火狐配套插件 v1.15.0-y · 开源零遥测",
+      eyebrow: "New-muse v1.0.25 × 火狐配套插件 v1.15.0-y · 开源零遥测",
       hero_title: "用思维导图搭建 AI 团队，联动火狐多容器低成本批量出片",
       hero_lead:
         "把免费 Muse AI 员工编排成可视化部门与自循环产线，通过本机安全桥接直连配套「火狐多账户管理-Y」插件：一键互导账号、单容器 Cookie 免密登录、KeePass 纯内存填表、Flow 首尾帧专业批量生成，全程零遥测、零云端锁死。",
@@ -87,7 +87,7 @@
       copied_btn: "已复制",
       sec_dl_title: "下载 New-muse 与配套火狐插件 (-Y)",
       sec_dl_sub: "两个组件全部由 GitHub Actions 自动测试、构建并附带 SHA-256 校验值公开发布。",
-      dl_desk_t: "New-muse 桌面端 (v1.0.24)",
+      dl_desk_t: "New-muse 桌面端 (v1.0.25)",
       dl_rel_loading: "正在读取版本清单 ./releases/latest.json…",
       btn_win_exe: "Windows 安装版 (.exe)",
       btn_win_zip: "Windows 绿色版 (.zip)",
@@ -124,8 +124,8 @@
       help_eyebrow: "零基础全流程操作指南",
       help_h1: "New-muse × 火狐多账户管理-Y 双端联动帮助中心",
       help_lead: "从零安装到双端互通、Cookie 免密登录、免费 Muse 员工驱动火狐批量出片，以及 KeePass 与双端权限防火墙配置，照着做 5 分钟即可跑通整套流程。",
-      h_s1_t: "1. 安装 New-muse 桌面端 (v1.0.24)",
-      h_s1_1: "在官网下载页或 GitHub Releases 下载 Windows 安装版 New-muse-1.0.24-Setup-win-x64.exe（或绿色版 .zip / macOS .dmg）。",
+      h_s1_t: "1. 安装 New-muse 桌面端 (v1.0.25)",
+      h_s1_1: "在官网下载页或 GitHub Releases 下载 Windows 安装版 New-muse-1.0.25-Setup-win-x64.exe（或绿色版 .zip / macOS .dmg）。",
       h_s1_2: "双击安装即可，升级安装会自动保留你原来的账号数据、思维导图与本地密钥，不会覆盖丢失。",
       h_s1_3: "打开软件后，左侧首位为「自动化工作台」，下方为「思维导图工作室」（支持表格节点、PureRef 风格灵感包与 3 种精简账号视图），右键任意 AI 头像即可在当前页直接对话或原地打开控制窗。",
       h_s2_t: "2. 下载并安装配套火狐插件 -Y 专版 (v1.15.0-y)",
@@ -175,7 +175,7 @@
       nav_privacy: "Privacy",
       snow_on: "Snow: On",
       snow_off: "Snow: Off",
-      eyebrow: "New-muse v1.0.24 × Firefox Companion v1.15.0-y · Open Source & Zero Telemetry",
+      eyebrow: "New-muse v1.0.25 × Firefox Companion v1.15.0-y · Open Source & Zero Telemetry",
       hero_title: "Build an AI Team in a Mind-Map & Dispatch to Low-RAM Firefox Containers",
       hero_lead:
         "Orchestrate free Muse AI employees into visual departments and self-running loops, then pair over localhost with Firefox Multi-Account Manager -Y: bidirectional account sync, single-container Cookie login, KeePass in-memory autofill, and Flow first/last-frame Pro batching.",
@@ -224,7 +224,7 @@
       copied_btn: "Copied",
       sec_dl_title: "Download New-muse & Firefox Companion (-Y)",
       sec_dl_sub: "Every release is tested, packaged, and checksummed automatically by GitHub Actions.",
-      dl_desk_t: "New-muse Desktop (v1.0.24)",
+      dl_desk_t: "New-muse Desktop (v1.0.25)",
       dl_rel_loading: "Loading ./releases/latest.json…",
       btn_win_exe: "Windows Installer (.exe)",
       btn_win_zip: "Windows Portable (.zip)",
@@ -261,8 +261,8 @@
       help_eyebrow: "Complete Step-by-Step Guide",
       help_h1: "New-muse × Firefox Companion -Y Help Center",
       help_lead: "Everything you need to install both apps, sign in with Cookies, sync accounts safely, dispatch free Muse prompts to Firefox, and lock down permissions.",
-      h_s1_t: "1. Install New-muse Desktop (v1.0.24)",
-      h_s1_1: "Download New-muse-1.0.24-Setup-win-x64.exe (or portable .zip / macOS .dmg) from the home page or GitHub Releases.",
+      h_s1_t: "1. Install New-muse Desktop (v1.0.25)",
+      h_s1_1: "Download New-muse-1.0.25-Setup-win-x64.exe (or portable .zip / macOS .dmg) from the home page or GitHub Releases.",
       h_s1_2: "Run the installer — upgrading preserves all local accounts, mind-maps, and encrypted keys automatically.",
       h_s1_3: "Automation Workbench sits first on the sidebar, followed by Mind-Map Studio (with Table nodes, PureRef-style .nmpack bundles, and 3 compact Account view modes). Right-click any AI avatar to chat or open its control window in place.",
       h_s2_t: "2. Download & Install Firefox Companion -Y (v1.15.0-y)",
@@ -337,7 +337,7 @@
 
   function hydrateDownloadLinks() {
     if (!latestManifest) return;
-    const v = latestManifest.version || "1.0.24";
+    const v = latestManifest.version || "1.0.25";
     const ffTag = latestManifest.companionFirefox?.version || "1.15.0-y";
     const winExe = `${repoUrl}/releases/download/v${v}/New-muse-${v}-Setup-win-x64.exe`;
     const winZip = `${repoUrl}/releases/download/v${v}/New-muse-${v}-win-x64.zip`;
@@ -433,7 +433,7 @@
     })
     .catch(() => {
       const el = document.getElementById("release-status");
-      if (el) el.textContent = "New-muse v1.0.24 · Firefox Companion v1.15.0-y";
+      if (el) el.textContent = "New-muse v1.0.25 · Firefox Companion v1.15.0-y";
     });
 
   // Gentle falling snow effect

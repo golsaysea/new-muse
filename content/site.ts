@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.25",
+    date: "2026-12-30",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Fix Day / Night / Follow-System theme switching by adding themeMode to the settings.set IPC schema allowlist (and fix live 1-second sidebar cat eye-care countdown push in the renderer event bus); redesign Mind-Map Studio to default to a 100% Full-Screen Node Canvas with a draggable mobile-style Floating Bubble on the right edge that pops open and collapses a Floating Workspace Overlay Panel (keeping the full-screen canvas intact underneath); remove the redundant Classic Tree and standalone List View layout modes while merging the Groups & Sessions directory directly inside the floating chat drawer; and add an interactive Game-Style Collapsible Minimap in the bottom-right canvas corner with color-coded node blocks, live camera viewport frame, click-and-drag instant navigation, 1-click Fit All, and Show/Hide persistence.",
+        vi: "Sửa triệt để lỗi chuyển chế độ Ban ngày / Ban đêm / Theo hệ thống (bổ sung themeMode vào danh sách lệnh settings.set và bật đẩy đếm ngược mỗi giây cho trợ lý mèo bảo vệ mắt); chuyển Studio Sơ đồ tư duy mặc định sang khung vẽ toàn màn hình 100% kèm nút tròn nổi kiểu điện thoại ở cạnh phải (bấm để bật/thu gọn bảng làm việc nổi mà không thu hẹp sơ đồ); gỡ bỏ hai chế độ Cây nhánh và Danh sách dư thừa (gộp gọn danh sách Nhóm & Phiên chat ngay trong ngăn chat nổi); và thêm Bản đồ thu nhỏ kiểu trò chơi có thể ẩn/hiện ở góc dưới phải hỗ trợ bấm-kéo dịch chuyển tức thì trên sơ đồ lớn.",
+        zh: "彻底修复「白天 / 夜间 / 跟随系统」黑白主题切换失效问题（补齐 `settings.set` IPC 白名单并修复侧边栏小猫护眼胶囊每秒实时倒计时推送）；重构思维导图工作室布局，默认 100% 全屏节点画布，右侧边缘新增手机风格可上下拖动的**悬浮小球图标**——点一下在全屏画布上方弹出**悬浮工作窗**（支持标准/加宽宽度切换与 `Esc` 收起），再点一下立刻收起还原全屏大画布；移除冗余的「经典树图」与独立「列表视图」，将群组管理与会话列表整合进悬浮窗群聊顶栏中；并在画布右下角新增游戏风格**可显示/隐藏导图小地图（Minimap）**，彩色缩略展示各类节点、连线与实时视野框，支持点击或拖拽视野框瞬间定位超大导图任意位置并一键居中总览。",
+        ja: "ライト／ダーク／システム連動テーマ切替のIPC検証修正とサイドバー猫アイケアの毎秒リアルタイム更新を修復。マインドマップスタジオを既定100%フルスクリーンキャンバスへ刷新し、右端に縦ドラッグ可能なスマホ風フローティングアイコンを配置してフローティング作業パネルをワンクリックで展開・格納できるようにしました。重複していたクラシックツリーと単独リスト表示を整理統合し、右下に表示／非表示切替とクリック＆ドラッグ移動対応のゲーム風ミニマップを追加しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.24",
     date: "2026-12-30",
     bytes: null,

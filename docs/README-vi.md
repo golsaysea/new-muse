@@ -14,7 +14,7 @@ New-muse là ứng dụng máy tính mã nguồn mở, tăng cường bảo mậ
 [English](../README.md)
 
 ![giấy phép MIT](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-1B6B4B?style=flat-square)
-![phiên bản 1.0.24 · Giáng Sinh](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.0.24%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![phiên bản 1.0.25 · Giáng Sinh](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.0.25%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![Linux x64 thử nghiệm](https://img.shields.io/badge/Linux%20x64-th%E1%BB%AD%20nghi%E1%BB%87m-5F5A52?style=flat-square)
 
@@ -22,7 +22,7 @@ New-muse là ứng dụng máy tính mã nguồn mở, tăng cường bảo mậ
 
 > New-muse phát triển độc lập từ dự án mã nguồn mở [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), không liên kết với Meta hay Muse. Không có telemetry hay máy chủ trung gian; tự động kiểm tra bản phát hành mới từ GitHub Releases kèm xác thực SHA-256. Bạn tự chịu trách nhiệm tuân thủ điều khoản của Muse.
 
-**1.0.24 + Firefox Companion -Y (`v1.15.0-y`):** Trợ lý đời sống (`Ctrl+9`) bảo vệ mắt định kỳ kèm màn hình nghỉ toàn màn hình chú mèo chạy bộ dễ thương, bộ lọc ánh sáng ấm 4 mức và hẹn giờ tắt máy / ngủ an toàn (có cảnh báo 60 giây & chờ tác vụ AI xong), cùng chế độ Ngày/Đêm, biểu tượng M trăng sao, ghi chú giọng nói, Google Docs/Sheets và đổi tên/xuất dự án. Tự build trong `desktop/` hoặc tải bản cài tại [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.25 + Firefox Companion -Y (`v1.15.0-y`):** Sửa triệt để chuyển chế độ Ngày/Đêm & đẩy đếm ngược mỗi giây cho trợ lý mèo; Sơ đồ tư duy mặc định toàn màn hình 100% kèm nút tròn nổi kiểu điện thoại bật/thu gọn bảng nổi (gộp gọn danh sách Nhóm & Phiên chat) và Bản đồ thu nhỏ kiểu trò chơi có thể ẩn/hiện; cùng Trợ lý đời sống (`Ctrl+9`), biểu tượng M trăng sao, ghi chú giọng nói và Google Docs/Sheets. Tự build trong `desktop/` hoặc tải bản cài tại [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## Bắt đầu nhanh
 

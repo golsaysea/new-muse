@@ -1359,3 +1359,122 @@ export function parseSpokenTextToOutline(rawText: string, fallbackTitle = "è¯­éŸ
     branches,
   };
 }
+
+export interface MinimapNodeRect {
+  id: string;
+  kind: WorkflowNodeKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface MinimapLayout {
+  mapW: number;
+  mapH: number;
+  worldX: number;
+  worldY: number;
+  worldW: number;
+  worldH: number;
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  worldRect: { x: number; y: number; w: number; h: number };
+  nodes: MinimapNodeRect[];
+  viewportRect: { x: number; y: number; w: number; h: number };
+}
+
+/**
+ * Pure geometry projection for the game-style collapsible Mind-Map Minimap.
+ * Scales all visible nodes and the live camera viewport cleanly inside `[mapW, mapH]`.
+ */
+export function computeMinimapLayout(input: {
+  nodes: readonly Pick<WorkflowNode, "id" | "kind" | "x" | "y" | "w" | "h">[];
+  canvasSize: { w: number; h: number };
+  viewport: { scrollLeft: number; scrollTop: number; clientWidth: number; clientHeight: number; zoom: number };
+  mapW?: number;
+  mapH?: number;
+  pad?: number;
+}): MinimapLayout {
+  const mapW = Math.max(80, input.mapW ?? 216);
+  const mapH = Math.max(60, input.mapH ?? 136);
+  const pad = Math.max(2, input.pad ?? 8);
+  const zoom = Math.max(0.1, Number.isFinite(input.viewport.zoom) ? input.viewport.zoom : 1);
+
+  let minX = 0;
+  let minY = 0;
+  let maxX = Math.max(400, input.canvasSize.w);
+  let maxY = Math.max(300, input.canvasSize.h);
+  for (const n of input.nodes) {
+    if (n.x < minX) minX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.x + n.w > maxX) maxX = n.x + n.w;
+    if (n.y + n.h > maxY) maxY = n.y + n.h;
+  }
+
+  const worldW = Math.max(1, maxX - minX);
+  const worldH = Math.max(1, maxY - minY);
+  const innerW = Math.max(1, mapW - pad * 2);
+  const innerH = Math.max(1, mapH - pad * 2);
+  const scale = Math.min(innerW / worldW, innerH / worldH);
+  const drawW = worldW * scale;
+  const drawH = worldH * scale;
+  const offsetX = (mapW - drawW) / 2;
+  const offsetY = (mapH - drawH) / 2;
+
+  const nodes: MinimapNodeRect[] = input.nodes.map((n) => ({
+    id: n.id,
+    kind: n.kind,
+    x: offsetX + (n.x - minX) * scale,
+    y: offsetY + (n.y - minY) * scale,
+    w: Math.max(4, n.w * scale),
+    h: Math.max(3, n.h * scale),
+  }));
+
+  const vpWorldX = Math.max(minX, input.viewport.scrollLeft / zoom);
+  const vpWorldY = Math.max(minY, input.viewport.scrollTop / zoom);
+  const vpWorldW = Math.min(worldW, Math.max(120, input.viewport.clientWidth / zoom));
+  const vpWorldH = Math.min(worldH, Math.max(90, input.viewport.clientHeight / zoom));
+  const rawVpX = offsetX + (vpWorldX - minX) * scale;
+  const rawVpY = offsetY + (vpWorldY - minY) * scale;
+  const rawVpW = Math.max(10, Math.min(drawW, vpWorldW * scale));
+  const rawVpH = Math.max(8, Math.min(drawH, vpWorldH * scale));
+  const vpX = Math.max(offsetX, Math.min(offsetX + drawW - rawVpW, rawVpX));
+  const vpY = Math.max(offsetY, Math.min(offsetY + drawH - rawVpH, rawVpY));
+
+  return {
+    mapW,
+    mapH,
+    worldX: minX,
+    worldY: minY,
+    worldW,
+    worldH,
+    scale,
+    offsetX,
+    offsetY,
+    worldRect: { x: offsetX, y: offsetY, w: drawW, h: drawH },
+    nodes,
+    viewportRect: { x: vpX, y: vpY, w: rawVpW, h: rawVpH },
+  };
+}
+
+/** Converts a pointer position inside the minimap SVG back into main-canvas scrollLeft/scrollTop centered on that spot. */
+export function minimapPointToScroll(
+  layout: Pick<MinimapLayout, "worldX" | "worldY" | "worldW" | "worldH" | "scale" | "offsetX" | "offsetY">,
+  mapX: number,
+  mapY: number,
+  viewport: { clientWidth: number; clientHeight: number; zoom: number; maxScrollLeft?: number; maxScrollTop?: number },
+): { scrollLeft: number; scrollTop: number } {
+  const zoom = Math.max(0.1, Number.isFinite(viewport.zoom) ? viewport.zoom : 1);
+  const scale = Math.max(1e-6, layout.scale);
+  const targetWorldX = layout.worldX + (mapX - layout.offsetX) / scale;
+  const targetWorldY = layout.worldY + (mapY - layout.offsetY) / scale;
+  const rawLeft = Math.round(targetWorldX * zoom - viewport.clientWidth / 2);
+  const rawTop = Math.round(targetWorldY * zoom - viewport.clientHeight / 2);
+  const maxL = viewport.maxScrollLeft ?? Math.max(0, Math.ceil((layout.worldX + layout.worldW) * zoom) - viewport.clientWidth);
+  const maxT = viewport.maxScrollTop ?? Math.max(0, Math.ceil((layout.worldY + layout.worldH) * zoom) - viewport.clientHeight);
+  return {
+    scrollLeft: Math.max(0, Math.min(Math.max(0, maxL), rawLeft)),
+    scrollTop: Math.max(0, Math.min(Math.max(0, maxT), rawTop)),
+  };
+}

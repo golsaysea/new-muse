@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.25 — 2026-12-30
+
+- Fix Day / Night / Follow-System theme switching by adding themeMode to the settings.set IPC schema allowlist (and fix live 1-second sidebar cat eye-care countdown push in the renderer event bus); redesign Mind-Map Studio to default to a 100% Full-Screen Node Canvas with a draggable mobile-style Floating Bubble on the right edge that pops open and collapses a Floating Workspace Overlay Panel (keeping the full-screen canvas intact underneath); remove the redundant Classic Tree and standalone List View layout modes while merging the Groups & Sessions directory directly inside the floating chat drawer; and add an interactive Game-Style Collapsible Minimap in the bottom-right canvas corner with color-coded node blocks, live camera viewport frame, click-and-drag instant navigation, 1-click Fit All, and Show/Hide persistence.
+
 ## 1.0.24 — 2026-12-30
 
 - Add a cozy Life Helper hub (Ctrl+9) with cute cat & moon-star icons and a live sidebar mini-cat capsule: includes an Eye-Care Break Timer (20m/5m, 40m/5m, 20-20-20, and custom rhythms) with 30s gentle heads-up, multi-display Full-Screen Running Cat Eye-Care Screensaver (3 animated kitten themes: Meadow Orange Cat, Starry Night White Cat, and Cloudberry Tuxedo Cat, optional 2s hold-to-skip strict guard, 5m snooze, and 1-click safe preview), a 4-level Warm Low-Blue-Light desktop filter, and a Safe Scheduled Shutdown / Sleep / Lock Assistant (countdown or 24h clock time, optional Wait-for-Active-AI-Jobs guard, and an unmissable 60-second Sleepy Cat Warning Window with 1-click Cancel or +15m Delay backed by OS-native shutdown /a abort).

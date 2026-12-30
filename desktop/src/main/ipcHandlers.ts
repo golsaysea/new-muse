@@ -34,7 +34,9 @@ import type { FirefoxInteropPermissionPolicy, FirefoxPlatform, ProCreationParams
 import type { KeePassService } from "./keepassService";
 import type { CookieSyncService } from "./cookieSyncService";
 import type { BrowserExtensionService } from "./browserExtensionService";
+import type { WellnessService } from "./wellnessService";
 import type { ExtensionScope } from "../shared/browserExtensions";
+import type { PowerAction, ShutdownMode, WellnessConfig } from "../shared/wellness";
 import type { AccountWindowStats } from "../shared/idleHibernation";
 import type { InteropAccountRecord } from "../shared/cookieSync";
 import { EXTERNAL_PLATFORM_META, VALID_EXTERNAL_PLATFORMS, type ExternalPlatform as ExtPlat } from "../shared/externalAccounts";
@@ -117,6 +119,8 @@ export class IpcDispatcher {
       workflowEngine?: WorkflowEngine | null;
       /** Build 6.16 (v1.0.22) — Local unpacked Chrome extension loader for built-in browser sessions. */
       browserExtensions?: BrowserExtensionService | null;
+      /** Build 6.18 (v1.0.24) — Eye-care break timer, running cat saver & safe scheduled shutdown. */
+      wellness?: WellnessService | null;
       /** Build 6.3 — Local browser detector, CDP bridge & persistent tool web sessions. */
       browsers?: BrowserBridge | null;
       /** Build 6.8 — Multi-platform external account pool (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web). */
@@ -1200,6 +1204,62 @@ export class IpcDispatcher {
       case "extensions.openUi": {
         if (!this.opts.browserExtensions) throw new CommandError("浏览器插件管理器尚未就绪", "unavailable");
         return this.opts.browserExtensions.openUiForRecord(String(a.id), a.page === "options" ? "options" : "popup");
+      }
+
+      // Build 6.18 (v1.0.24) — Life Helper: Eye-Care Timer, Running Cat Saver & Scheduled Shutdown
+      case "wellness.status": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.status();
+      }
+      case "wellness.updateConfig": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.updateConfig(a as Partial<WellnessConfig>);
+      }
+      case "wellness.pauseEye": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.pauseEye();
+      }
+      case "wellness.resumeEye": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.resumeEye();
+      }
+      case "wellness.resetEye": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.resetEye();
+      }
+      case "wellness.triggerBreakNow": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.triggerBreakNow(Boolean(a.previewOnly));
+      }
+      case "wellness.snoozeBreak": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.snoozeBreak(typeof a.minutes === "number" ? a.minutes : 5);
+      }
+      case "wellness.skipBreak": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.skipBreak();
+      }
+      case "wellness.scheduleShutdown": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.scheduleShutdown({
+          action: a.action as PowerAction,
+          mode: a.mode as ShutdownMode,
+          minutes: typeof a.minutes === "number" ? a.minutes : undefined,
+          clockTime: typeof a.clockTime === "string" ? a.clockTime : undefined,
+          waitForJobs: Boolean(a.waitForJobs),
+        });
+      }
+      case "wellness.cancelShutdown": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.cancelShutdown();
+      }
+      case "wellness.delayShutdown": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.delayShutdown(typeof a.minutes === "number" ? a.minutes : 15);
+      }
+      case "wellness.previewShutdownWarning": {
+        if (!this.opts.wellness) throw new CommandError("生活小助手尚未就绪", "unavailable");
+        return this.opts.wellness.previewShutdownWarning((a.action as PowerAction) ?? "shutdown");
       }
 
       // ---------- test-only

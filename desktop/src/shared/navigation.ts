@@ -3,7 +3,7 @@
 
 import type { ExternalJob, ExternalJobFile, ExternalPlatform } from "./externalAccounts";
 
-export type HubId = "workspace" | "workbench" | "settings" | "guide";
+export type HubId = "workspace" | "workbench" | "tools" | "settings" | "guide";
 
 export interface HubNavItem {
   id: HubId;
@@ -29,6 +29,7 @@ export interface SubTabItem {
 export const SIDEBAR_HUBS: readonly HubNavItem[] = [
   { id: "workbench", route: "/studio", label: "Bàn làm việc tự động", shortcut: "1" },
   { id: "workspace", route: "/employees", label: "Không gian đội ngũ", shortcut: "8" },
+  { id: "tools", route: "/tools", label: "Trợ lý đời sống", shortcut: "9" },
   { id: "settings", route: "/settings/general", label: "Cài đặt", shortcut: "6" },
   { id: "guide", route: "/guide", label: "Hướng dẫn", shortcut: "7" },
 ];
@@ -54,6 +55,7 @@ function firstSegment(path: string): string {
 export function hubForPath(path: string): HubId {
   const seg = firstSegment(path);
   if (seg === "employees" || seg === "accounts") return "workspace";
+  if (seg === "tools") return "tools";
   if (seg === "settings") return "settings";
   if (seg === "guide") return "guide";
   return "workbench";

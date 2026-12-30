@@ -1,15 +1,18 @@
-import { AlertTriangle, BookOpen, CheckCircle2, Clock3, Globe, HardDrive, Home, IdCard, Images, Info, Layers, Network, Plug, RefreshCw, Settings as SettingsIcon, Sparkles, Users, Workflow, X, Wrench, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, BookOpen, CheckCircle2, Clock3, Globe, HardDrive, Home, IdCard, Images, Info, Layers, Moon, Network, Pause, Play, Plug, RefreshCw, Settings as SettingsIcon, Sparkles, Users, Workflow, X, Wrench, type LucideIcon } from "lucide-react";
+import { useState, type ComponentType } from "react";
 import { EXTERNAL_PLATFORM_META } from "@shared/externalAccounts";
 import { formatBytes, formatNumber } from "@shared/format";
 import { activeSubTabForPath, countActiveExternalJobs, hubForPath, SIDEBAR_HUBS, subTabsForHub, type HubId } from "@shared/navigation";
+import { formatWellnessCountdown } from "@shared/wellness";
 import logo from "../assets/logo.png";
 import { call } from "../lib/api";
 import { IS_MAC } from "../lib/platform";
 import { navigate, useRoute } from "../lib/router";
 import { dismissToast, setState, useUi } from "../lib/store";
 import { accountStatus, cx } from "../lib/ui";
+import { setWellnessStatus, useWellnessStatus } from "../lib/wellness";
 import { Avatar } from "./Avatar";
+import { CuteCatFaceIcon, CuteCatPawIcon } from "./CuteWellnessIcons";
 import { openAvatarContextMenu } from "./QuickAccountPopovers";
 import { LanguageSwitch, LanguageToggle } from "./LanguageSwitch";
 import { ThemeSwitch, ThemeToggle } from "./ThemeSwitch";
@@ -17,11 +20,12 @@ import { SidebarCredit } from "./MakerCredit";
 import { useOverlays } from "./Overlay";
 import { Button, IconButton } from "./ui";
 import { useUpdateDot } from "../screens/SettingsUpdate";
-import { t, tc } from "@shared/i18n";
+import { getLocale, t, tc } from "@shared/i18n";
 
-const HUB_ICON: Record<HubId, LucideIcon> = {
+const HUB_ICON: Record<HubId, ComponentType<{ className?: string }>> = {
   workspace: Network,
   workbench: Sparkles,
+  tools: CuteCatPawIcon,
   settings: SettingsIcon,
   guide: BookOpen,
 };
@@ -49,6 +53,8 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const connected = useUi((s) => s.connected);
   const [hover, setHover] = useState<string | null>(null);
   const updateDot = useUpdateDot();
+  const wellness = useWellnessStatus();
+  const isZh = getLocale() === "zh";
   // An employee that has work waiting but no account to do it on is the one thing here that needs the person.
   const staffDot = useUi((s) => (s.snap?.employees ?? []).some((e) => e.openTasks > 0 && (e.status === "needs_account" || e.accountTrouble !== null)));
   const extActiveCount = countActiveExternalJobs(externalJobs);
@@ -211,11 +217,87 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       )}
       {collapsed ? (
         <div className="flex flex-col items-center gap-1 pb-3 pt-1">
+          <button
+            type="button"
+            onClick={() => navigate("/tools")}
+            title={
+              wellness?.shutdown.active && !wellness.shutdown.previewOnly
+                ? `${isZh ? "定时关机" : "Shutdown"} ${formatWellnessCountdown(wellness.shutdown.remainingSec)}`
+                : wellness?.eyePhase === "working" || wellness?.eyePhase === "pre_break"
+                  ? `${isZh ? "护眼倒计时" : "Eye care"} ${formatWellnessCountdown(wellness.eyeRemainingSec)}`
+                  : isZh
+                    ? "小猫护眼与定时关机"
+                    : "Eye Care & Shutdown"
+            }
+            className="relative flex h-9 w-11 items-center justify-center rounded-[12px] text-amber-600 transition-colors hover:bg-surface/60 dark:text-amber-300"
+          >
+            <CuteCatFaceIcon className="size-6" />
+            {(wellness?.eyePhase === "working" || wellness?.eyePhase === "pre_break" || (wellness?.shutdown.active && !wellness.shutdown.previewOnly)) && (
+              <span className="absolute right-1.5 top-1 size-2 rounded-full bg-ok" />
+            )}
+          </button>
           <ThemeToggle />
           <LanguageToggle origin="sidebar" />
         </div>
       ) : (
         <div className="flex flex-col gap-2 px-5 pb-3 pt-2">
+          {/* Cozy Mini Running-Cat Eye-Care & Shutdown Capsule */}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/8 px-2.5 py-1.5">
+            <button
+              type="button"
+              onClick={() => navigate("/tools")}
+              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              title={isZh ? "打开护眼小猫与定时关机助手" : "Open Eye Care & Power Helper"}
+            >
+              <CuteCatFaceIcon className="size-6 shrink-0" />
+              <div className="min-w-0 flex-1">
+                {wellness?.shutdown.active && !wellness.shutdown.previewOnly ? (
+                  <>
+                    <div className="flex items-center gap-1 truncate text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                      <Moon className="size-3 shrink-0" />
+                      <span>{isZh ? "定时电源" : "Power"}</span>
+                    </div>
+                    <div className="font-mono text-[11px] font-bold text-ink">
+                      {formatWellnessCountdown(wellness.shutdown.remainingSec)}
+                    </div>
+                  </>
+                ) : wellness?.eyePhase === "working" || wellness?.eyePhase === "pre_break" || wellness?.eyePhase === "paused" ? (
+                  <>
+                    <div className="truncate text-[11px] font-semibold text-ink">
+                      {wellness.eyePhase === "paused" ? (isZh ? "护眼已暂停" : "Eye Paused") : isZh ? "护眼守护中" : "Eye Care"}
+                    </div>
+                    <div className="font-mono text-[11px] font-bold text-accent-ink">
+                      {formatWellnessCountdown(wellness.eyeRemainingSec)}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="truncate text-[11px] font-semibold text-ink">
+                      {isZh ? "护眼小猫助手" : "Cat Eye Care"}
+                    </div>
+                    <div className="truncate text-[10px] text-ink-2">
+                      {isZh ? "点此开启护屏/关机" : "Click to set timer"}
+                    </div>
+                  </>
+                )}
+              </div>
+            </button>
+            {(wellness?.eyePhase === "working" || wellness?.eyePhase === "pre_break" || wellness?.eyePhase === "paused") && (
+              <button
+                type="button"
+                onClick={() => {
+                  const cmd = wellness.eyePhase === "paused" ? "wellness.resumeEye" : "wellness.pauseEye";
+                  void call(cmd, {}, { quiet: true })
+                    .then((res) => res && setWellnessStatus(res as never))
+                    .catch(() => undefined);
+                }}
+                title={wellness.eyePhase === "paused" ? (isZh ? "继续护眼计时" : "Resume") : isZh ? "暂停护眼计时" : "Pause"}
+                className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface/80 text-ink-2 hover:bg-surface hover:text-ink"
+              >
+                {wellness.eyePhase === "paused" ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+              </button>
+            )}
+          </div>
           <ThemeSwitch compact />
           <LanguageSwitch origin="sidebar" compact />
         </div>

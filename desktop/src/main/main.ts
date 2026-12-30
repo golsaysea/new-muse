@@ -52,6 +52,8 @@ import { AutoApproverService } from "./autoApprover";
 import { KeePassService } from "./keepassService";
 import { CookieSyncService, makeClipboardOverwriteNoise } from "./cookieSyncService";
 import { BrowserExtensionService } from "./browserExtensionService";
+import { WellnessService } from "./wellnessService";
+import { WELLNESS_OVERLAY_ALLOWED_COMMANDS } from "../shared/wellness";
 import { clampIdleHibernateMinutes, DEFAULT_TOOL_IDLE_MINUTES, shouldHibernateToolWindow } from "../shared/idleHibernation";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
@@ -337,11 +339,17 @@ async function boot(): Promise<void> {
       return !!repo.db.prepare("SELECT 1 FROM assets WHERE path=?").get(file);
     },
   });
+  let wellnessService: WellnessService | null = null;
   ipcMain.handle("muse:cmd", async (event, command: unknown, input: unknown) => {
-    // Only our own window and origin may call (AC-SEC-02).
+    // Only our own window (or strictly limited wellness overlay actions) and origin may call (AC-SEC-02).
     const frameUrl = event.senderFrame?.url ?? "";
-    if (!mainWindow || event.sender !== mainWindow.webContents || !frameUrl.startsWith(RENDERER_ORIGIN)) return { ok: false, error: "Không được phép", code: "forbidden" };
+    if (!frameUrl.startsWith(RENDERER_ORIGIN)) return { ok: false, error: "Không được phép", code: "forbidden" };
     if (typeof command !== "string") return { ok: false, error: "Lệnh không hợp lệ", code: "unknown_command" };
+    const isMainSender = !!mainWindow && event.sender === mainWindow.webContents;
+    const isOverlaySender = !isMainSender && !!wellnessService?.isOverlayWebContents(event.sender);
+    if (!isMainSender && !(isOverlaySender && WELLNESS_OVERLAY_ALLOWED_COMMANDS.has(command))) {
+      return { ok: false, error: "Không được phép", code: "forbidden" };
+    }
     return (await core).dispatch(command, input);
   });
   mainWindow = createWindow();
@@ -1431,6 +1439,7 @@ async function boot(): Promise<void> {
     void coord.stop();
     accounts.closeAll();
     clearInterval(toolIdleTimer);
+    wellnessService?.dispose();
     keepassService.lock();
     for (const tw of toolWindows.values()) {
       if (!tw.isDestroyed()) tw.destroy();
@@ -1704,6 +1713,22 @@ async function boot(): Promise<void> {
     testMode: TEST,
     log: (l, s, m, d) => logger.log(l, s, m, d),
   });
+  wellnessService = new WellnessService({
+    roamingDir: paths.roaming,
+    preloadPath: path.join(__dirname, "preload.cjs"),
+    baseUrl: DEV_URL || "app://bundle/index.html",
+    iconPath: icon,
+    testMode: TEST,
+    inFlightJobs: () => {
+      const extActive = externalAccounts
+        .listJobs(200)
+        .filter((j) => j.state === "queued" || j.state === "running" || j.state === "waiting_browser").length;
+      return coord.inFlightCount() + extActive;
+    },
+    emit,
+    notify: (title, body, route) => showOsNotification(title, body, route ?? "/tools"),
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+  });
   const dispatcher = new IpcDispatcher(coord, services, shellOps, {
     testMode: TEST,
     log: (l, s, m, d) => logger.log(l, s, m, d),
@@ -1723,6 +1748,7 @@ async function boot(): Promise<void> {
     keepass: keepassService,
     cookieSync: cookieSyncService,
     browserExtensions,
+    wellness: wellnessService,
     fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
   });
 

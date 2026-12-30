@@ -3,6 +3,7 @@ import { getLocale, localeTag, setLocale, type Locale } from "@shared/i18n";
 import type { Snapshot } from "@shared/types";
 import { HubTopBar, Sidebar, SystemBanners, TitleBar, Toasts } from "./components/Chrome";
 import { applyDocumentTheme, readStoredThemeMode } from "./components/ThemeSwitch";
+import { BreakOverlayApp, ShutdownWarningApp, WarmEyeFilterOverlay, WellnessPreBreakBanner } from "./components/WellnessOverlays";
 import { GlobalQuickOverlays } from "./components/QuickAccountPopovers";
 import { Confirm } from "./components/Overlay";
 import { Button, Spinner } from "./components/ui";
@@ -25,7 +26,9 @@ import { Settings } from "./screens/Settings";
 import { Studio } from "./screens/Studio";
 import { Guide } from "./screens/Guide";
 import { Employees } from "./screens/Employees";
+import { WellnessTools } from "./screens/WellnessTools";
 import { BridgeBanner } from "./screens/Execution";
+import { useWellnessStatus } from "./lib/wellness";
 import { t } from "@shared/i18n";
 
 // Root: boot from the main-process snapshot, apply batched events, route, global shortcuts and display mode.
@@ -124,10 +127,18 @@ function useThemeMode() {
 }
 
 export function App() {
+  const overlayMode = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("overlay") : null;
+  if (overlayMode === "break") return <BreakOverlayApp />;
+  if (overlayMode === "shutdown") return <ShutdownWarningApp />;
+  return <MainApp />;
+}
+
+function MainApp() {
   useBoot();
   useDisplayMode();
   useThemeMode();
   const lang = useLanguage();
+  const wellness = useWellnessStatus();
   const ready = useUi((s) => s.ready);
   const bootError = useUi((s) => s.bootError);
   const confirmQuit = useUi((s) => s.confirmQuit);
@@ -203,6 +214,9 @@ export function App() {
     case "guide":
       view = <Guide slug={r.slug} />;
       break;
+    case "tools":
+      view = <WellnessTools />;
+      break;
     case "employees":
       view = <Employees />;
       break;
@@ -233,6 +247,8 @@ export function App() {
         <GlobalQuickOverlays />
       </div>
       <Toasts />
+      <WellnessPreBreakBanner wellness={wellness} />
+      <WarmEyeFilterOverlay level={wellness?.config.warmFilter} />
       <Confirm
         open={!!confirmQuit}
         title={t("Thoát khi còn lượt đang chạy?")}

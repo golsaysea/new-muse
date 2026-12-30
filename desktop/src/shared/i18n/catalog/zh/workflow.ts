@@ -1172,6 +1172,7 @@ const workflow: Catalog = {
   // Build 6.12 (v1.0.17) — 侧边栏双核心合并重构与全平台统一自动化工作台
   "Không gian đội ngũ": "思维导图工作室",
   "Bàn làm việc tự động": "自动化工作台",
+  "Trợ lý đời sống": "生活小助手",
   "Sơ đồ tư duy": "思维导图",
   "Cấu hình tài khoản": "账号配置",
   "Tạo & Hỏi đáp": "生成与问答",

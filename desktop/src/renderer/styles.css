@@ -292,3 +292,52 @@ html:lang(zh-Hans) {
 html:lang(ja) {
   --font-cjk: "Yu Gothic UI", "Meiryo UI", "Meiryo", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP";
 }
+
+/* Build 6.18 (v1.0.24) — Cozy Running Cat Eye-Care Saver & Sleepy Cat Animations */
+@keyframes cat-bob {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(-9px) rotate(2deg); }
+}
+@keyframes cat-leg-front {
+  0%, 100% { transform: rotate(-28deg); }
+  50% { transform: rotate(30deg); }
+}
+@keyframes cat-leg-back {
+  0%, 100% { transform: rotate(30deg); }
+  50% { transform: rotate(-26deg); }
+}
+@keyframes cat-tail {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(16deg); }
+}
+@keyframes cat-ground-scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes cat-cloud-drift {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-120px); }
+}
+@keyframes star-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.82); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+@keyframes zzz-float {
+  0% { opacity: 0; transform: translate(0, 6px) scale(0.8); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translate(14px, -22px) scale(1.15); }
+}
+@keyframes eye-breathe-ring {
+  0%, 100% { transform: scale(0.95); opacity: 0.55; }
+  50% { transform: scale(1.06); opacity: 0.92; }
+}
+
+.anim-cat-bob { animation: cat-bob 0.52s ease-in-out infinite; transform-origin: center; }
+.anim-cat-leg-a { animation: cat-leg-front 0.52s ease-in-out infinite; transform-box: fill-box; transform-origin: top center; }
+.anim-cat-leg-b { animation: cat-leg-back 0.52s ease-in-out infinite; transform-box: fill-box; transform-origin: top center; }
+.anim-cat-tail { animation: cat-tail 0.65s ease-in-out infinite; transform-box: fill-box; transform-origin: left bottom; }
+.anim-ground-scroll { animation: cat-ground-scroll 4.2s linear infinite; }
+.anim-cloud-slow { animation: cat-cloud-drift 18s linear infinite; }
+.anim-star-twinkle { animation: star-twinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.anim-zzz { animation: zzz-float 2.6s ease-out infinite; }
+.anim-breathe-ring { animation: eye-breathe-ring 5.5s ease-in-out infinite; }

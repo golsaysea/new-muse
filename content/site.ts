@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.24",
+    date: "2026-12-30",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add a cozy Life Helper hub (Ctrl+9) with cute cat & moon-star icons and a live sidebar mini-cat capsule: includes an Eye-Care Break Timer (20m/5m, 40m/5m, 20-20-20, and custom rhythms) with 30s gentle heads-up, multi-display Full-Screen Running Cat Eye-Care Screensaver (3 animated kitten themes: Meadow Orange Cat, Starry Night White Cat, and Cloudberry Tuxedo Cat, optional 2s hold-to-skip strict guard, 5m snooze, and 1-click safe preview), a 4-level Warm Low-Blue-Light desktop filter, and a Safe Scheduled Shutdown / Sleep / Lock Assistant (countdown or 24h clock time, optional Wait-for-Active-AI-Jobs guard, and an unmissable 60-second Sleepy Cat Warning Window with 1-click Cancel or +15m Delay backed by OS-native shutdown /a abort).",
+        vi: "Ra mắt Trợ lý đời sống (Ctrl+9) với bộ biểu tượng mèo & trăng sao dễ thương cùng viên nang mèo đếm ngược trên thanh bên: bộ hẹn giờ bảo vệ mắt (20/5, 40/5, 20-20-20 và tuỳ chỉnh) kèm màn hình nghỉ toàn màn hình với chú mèo chạy bộ 3 chủ đề, bộ lọc ánh sáng ấm dịu mắt 4 mức, và Trợ lý hẹn giờ tắt máy / ngủ / khoá màn hình an toàn (chờ tác vụ AI xong, cửa sổ cảnh báo 60 giây kèm huỷ/hoãn tức thì).",
+        zh: "全新上线「🐾 生活小助手」（快捷键 `Ctrl+9`）与侧边栏常驻迷你小猫胶囊，打造温暖生活化 AI 伴侣：内置**护眼定时休息提醒**（一键 20分/休5分、40分/休5分、20-20-20 护眼法则与自定义）及**多屏独立全屏「奔跑小猫」护眼屏保**（草地小橘猫 / 星空小白猫 / 云端小奶牛 3 款流畅奔跑动画，支持提前 30 秒柔和预告、推迟 5 分钟、防手滑长按 2 秒退出与一键安全预览）；新增 4 档**暖光防蓝光护眼滤镜**；并新增**安全定时关机 / 睡眠 / 锁屏小助手**（支持倒计时、24 小时指定时刻、智能等待当前 AI 任务队列全部保存完毕再执行，以及最后 60 秒置顶打哈欠小猫提醒窗一键取消或顺延 15 分钟）。",
+        ja: "かわいい猫と月星のアイコン＆サイドバーミニカプセル付きの「ライフヘルパー」(Ctrl+9) を新設。目の休憩タイマー（20/5・40/5・20-20-20・カスタム）＆3種類の走る子猫アニメ付きフルスクリーン休憩画面、4段階の暖色ブルーライト軽減フィルター、AIジョブ完了待機と60秒前キャンセル警告付きタイマーシャットダウン／スリープ／ロックを搭載しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.23",
     date: "2026-12-30",
     bytes: null,

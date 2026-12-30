@@ -701,6 +701,35 @@ export const COMMANDS = {
   "extensions.remove": z.object({ id }),
   "extensions.openUi": z.object({ id, page: z.enum(["popup", "options"]).optional() }),
 
+  // Build 6.18 (v1.0.24) — Life Helper: Eye-Care Timer, Full-Screen Running Cat Saver, Warm Filter & Safe Scheduled Shutdown
+  "wellness.status": z.object({}),
+  "wellness.updateConfig": z.object({
+    eyeEnabled: z.boolean().optional(),
+    workMinutes: z.number().int().min(5).max(120).optional(),
+    breakSeconds: z.number().int().min(15).max(900).optional(),
+    warnBeforeSec: z.number().int().min(0).max(120).optional(),
+    catTheme: z.enum(["orange_meadow", "white_starry", "tuxedo_cloud"]).optional(),
+    strictHoldExit: z.boolean().optional(),
+    multiDisplay: z.boolean().optional(),
+    warmFilter: z.enum(["off", "mild", "medium", "strong"]).optional(),
+  }),
+  "wellness.pauseEye": z.object({}),
+  "wellness.resumeEye": z.object({}),
+  "wellness.resetEye": z.object({}),
+  "wellness.triggerBreakNow": z.object({ previewOnly: z.boolean().optional() }),
+  "wellness.snoozeBreak": z.object({ minutes: z.number().int().min(1).max(30).optional() }),
+  "wellness.skipBreak": z.object({}),
+  "wellness.scheduleShutdown": z.object({
+    action: z.enum(["shutdown", "sleep", "lock"]),
+    mode: z.enum(["countdown", "clock"]),
+    minutes: z.number().int().min(1).max(720).optional(),
+    clockTime: z.string().max(10).optional(),
+    waitForJobs: z.boolean().optional(),
+  }),
+  "wellness.cancelShutdown": z.object({}),
+  "wellness.delayShutdown": z.object({ minutes: z.number().int().min(5).max(180).optional() }),
+  "wellness.previewShutdownWarning": z.object({ action: z.enum(["shutdown", "sleep", "lock"]).optional() }),
+
   "__test.quota": z.object({
     accountId: id,
     text: z.string().max(2000).nullable().optional(),

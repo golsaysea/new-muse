@@ -14,6 +14,7 @@ export type RouteMatch =
   | { name: "accounts"; id?: string; panel?: "preview" | "takeover" | "login" }
   | { name: "settings"; tab: string }
   | { name: "guide"; slug?: string }
+  | { name: "tools" }
   /** Build 4.0/5.0/6.0 — /employees (Mind-Map default) · /employees/team · /employees/groups · /employees/portal · /employees/tasks[/:code] · /employees/:id[/tasks/:code]. */
   | { name: "employees"; id?: string; tab?: "tasks" | "groups" | "portal" | "team"; taskCode?: string };
 
@@ -25,6 +26,7 @@ export const NAV = [
   { route: "/accounts", label: "Tài khoản", key: "5" },
   // Build 4.0: employees sit next to the accounts they work on; the shortcut is a new one so Ctrl+1…7 keep their places.
   { route: "/employees", label: "Nhân viên", key: "8" },
+  { route: "/tools", label: "Trợ lý đời sống", key: "9" },
   { route: "/settings/general", label: "Cài đặt", key: "6" },
   // Build 3.0 R3-APP.1: the Guide is the 7th item, below Settings, so Ctrl+1…6 keep their places.
   { route: "/guide", label: "Hướng dẫn", key: "7" },
@@ -53,6 +55,8 @@ export function match(route: string): RouteMatch {
       return { name: "settings", tab: b || "general" };
     case "guide":
       return b ? { name: "guide", slug: b } : { name: "guide" };
+    case "tools":
+      return { name: "tools" };
     case "employees":
       // An employee id starts with `em_`, so "tasks" / "groups" / "portal" / "team" in its place selects the tab.
       if (b === "tasks") return { name: "employees", tab: "tasks", taskCode: c };

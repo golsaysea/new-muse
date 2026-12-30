@@ -1172,6 +1172,7 @@ const workflow: Catalog = {
   // Build 6.12 (v1.0.17) — 2-Hub Navigation Consolidation & Unified Multi-Platform Automation Workbench
   "Không gian đội ngũ": "Mind-Map Studio",
   "Bàn làm việc tự động": "Automation Workbench",
+  "Trợ lý đời sống": "Life Helper",
   "Sơ đồ tư duy": "Mind Map",
   "Cấu hình tài khoản": "Account Setup",
   "Tạo & Hỏi đáp": "Create & Ask",

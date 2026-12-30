@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.24 — 2026-12-30
+
+- Add a cozy Life Helper hub (Ctrl+9) with cute cat & moon-star icons and a live sidebar mini-cat capsule: includes an Eye-Care Break Timer (20m/5m, 40m/5m, 20-20-20, and custom rhythms) with 30s gentle heads-up, multi-display Full-Screen Running Cat Eye-Care Screensaver (3 animated kitten themes: Meadow Orange Cat, Starry Night White Cat, and Cloudberry Tuxedo Cat, optional 2s hold-to-skip strict guard, 5m snooze, and 1-click safe preview), a 4-level Warm Low-Blue-Light desktop filter, and a Safe Scheduled Shutdown / Sleep / Lock Assistant (countdown or 24h clock time, optional Wait-for-Active-AI-Jobs guard, and an unmissable 60-second Sleepy Cat Warning Window with 1-click Cancel or +15m Delay backed by OS-native shutdown /a abort).
+
 ## 1.0.23 — 2026-12-30
 
 - Add Day / Night / Follow-System appearance switching (sidebar footer quick switcher + Settings → General) with an eye-friendly deep charcoal night palette and live Windows titlebar overlay & nativeTheme sync; replace all app, taskbar, tray, website, and Inno Setup installer welcome & progress icons with a cute Moon & Stars glass-jelly M icon backed by a Windows-standard multi-resolution hybrid icon.ico (32-bit DIB frames for 16–128px + 256px PNG, fixing taskbar fallback to the default Electron icon); add Mind-Map Voice Dictation (Voice Note), colorful sticky-note cards, automatic L1/L2/L3 hierarchy depth badges & 1-click Auto Tree layout; add Google Docs-style full document nodes (+ Google Doc) and upgraded Google Sheets-style full modal spreadsheet editors (+ Google Sheet) with cloud link launch & export; and add complete project rename, multi-format export (.nmpack.zip / .md / .json), and import-as-new-project controls.

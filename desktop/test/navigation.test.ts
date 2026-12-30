@@ -11,10 +11,11 @@ import {
 } from "../src/shared/navigation";
 
 describe("Build 6.12 — 2-Hub navigation & unified multi-platform workbench helpers", () => {
-  it("consolidates sidebar into 4 top-level hubs (Automation Workbench, Mind-Map Studio, Settings, Guide)", () => {
-    expect(SIDEBAR_HUBS.map((h) => h.id)).toEqual(["workbench", "workspace", "settings", "guide"]);
+  it("consolidates sidebar into top-level hubs (Automation Workbench, Mind-Map Studio, Life Helper, Settings, Guide)", () => {
+    expect(SIDEBAR_HUBS.map((h) => h.id)).toEqual(["workbench", "workspace", "tools", "settings", "guide"]);
     expect(subTabsForHub("workspace").map((t) => t.id)).toEqual(["mindmap", "accounts"]);
     expect(subTabsForHub("workbench").map((t) => t.id)).toEqual(["studio", "queue", "batch", "library"]);
+    expect(subTabsForHub("tools")).toEqual([]);
     expect(subTabsForHub("settings")).toEqual([]);
     expect(subTabsForHub("guide")).toEqual([]);
   });
@@ -36,6 +37,8 @@ describe("Build 6.12 — 2-Hub navigation & unified multi-platform workbench hel
     expect(hubForPath("/library/a1")).toBe("workbench");
     expect(activeSubTabForPath("/library/a1")).toBe("library");
 
+    expect(hubForPath("/tools")).toBe("tools");
+    expect(activeSubTabForPath("/tools")).toBeNull();
     expect(hubForPath("/settings/proxy")).toBe("settings");
     expect(activeSubTabForPath("/settings/proxy")).toBeNull();
     expect(hubForPath("/guide/start")).toBe("guide");

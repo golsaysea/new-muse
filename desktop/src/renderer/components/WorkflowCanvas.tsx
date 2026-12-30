@@ -58,8 +58,10 @@ import {
   DEFAULT_TOOL_WEB_URL,
   defaultBoardData,
   defaultTableData,
+  groupTrayRect,
   hiddenByCollapse,
   isBrowserComponentNode,
+  isInsideGroupDockZone,
   normalizeSelectionRect,
   parseClipboardContent,
   portAnchor,
@@ -137,6 +139,7 @@ const TOOL_PROVIDER_LABEL: Record<WorkflowToolProvider, string> = {
   ffmpeg_compose: "Ghép video FFmpeg",
   web_browser: "Thành phần trình duyệt web",
   hedra: "Hedra (Hoạt hình nhân vật)",
+  canva: "Canva (Thiết kế & Video)",
   facebook_studio: "Facebook / Meta Đăng bài",
   youtube_studio: "YouTube Studio",
 };
@@ -176,8 +179,12 @@ export interface WorkflowCanvasProps {
   onInspectNode: (nodeId: string) => void;
   onInspectEdge: (edgeId: string) => void;
   onTogglePaused: (paused: boolean) => void;
-  onMoveNodes: (moves: { id: string; x: number; y: number }[]) => void;
+  onMoveNodes: (moves: { id: string; x: number; y: number; parentNodeId?: string | null }[]) => void;
   onDeleteNodes: (ids: string[]) => void;
+  onToggleGroupExpand?: (groupNode: WorkflowNode, expand: boolean) => void;
+  onRecallGroupMembers?: (groupNode: WorkflowNode) => void;
+  onDropEmployeeIntoGroup?: (empNode: WorkflowNode, groupNode: WorkflowNode) => void;
+  onUndockEmployeeFromGroup?: (empNode: WorkflowNode, pos: WorkflowPoint) => void;
   onCreateNode: (spec: {
     kind: WorkflowNodeKind;
     title?: string;
@@ -204,11 +211,11 @@ export interface WorkflowCanvasProps {
   externalAccounts?: readonly ExternalAccount[];
   onLoginNewAccountForEmployee?: (emp: EmployeeView) => void;
   onBindAccountToEmployee?: (emp: EmployeeView, acc: Account) => void;
-  onMountBrowserForEmployee?: (empNode: WorkflowNode, preset: "chatgpt_web" | "google_flow" | "hedra" | "web_browser") => void;
+  onMountBrowserForEmployee?: (empNode: WorkflowNode, preset: "chatgpt_web" | "google_flow" | "hedra" | "canva" | "web_browser") => void;
   onMountExistingExternalAccount?: (empNode: WorkflowNode, extAcc: ExternalAccount) => void;
   onPlaceExistingExternalAccount?: (extAcc: ExternalAccount, pos: WorkflowPoint) => void;
   onCreateAndPlaceBrowser?: (
-    preset: "chatgpt_web" | "google_flow" | "hedra" | "facebook_studio" | "youtube_studio" | "web_browser",
+    preset: "chatgpt_web" | "google_flow" | "hedra" | "canva" | "facebook_studio" | "youtube_studio" | "web_browser",
     pos: WorkflowPoint,
   ) => void;
   onForceDetachEmployee?: (emp: EmployeeView) => void;
@@ -254,6 +261,10 @@ export function WorkflowCanvas({
   onTogglePaused,
   onMoveNodes,
   onDeleteNodes,
+  onToggleGroupExpand,
+  onRecallGroupMembers,
+  onDropEmployeeIntoGroup,
+  onUndockEmployeeFromGroup,
   onCreateNode,
   onCreateEmployeeAt,
   onCreateGroupAt,
@@ -320,6 +331,7 @@ export function WorkflowCanvas({
   const [openMenuSection, setOpenMenuSection] = useState<string | null>(null);
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [dragOverCanvas, setDragOverCanvas] = useState(false);
+  const [dropTargetGroupNodeId, setDropTargetGroupNodeId] = useState<string | null>(null);
 
   const interactionRef = useRef<
     | { mode: "none" }
@@ -330,6 +342,19 @@ export function WorkflowCanvas({
 
   const empMap = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
   const grpMap = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
+
+  /** Maps each Employee.id -> the Groups it belongs to (so freed/undocked employee cards still display their team badge). */
+  const groupsByEmpId = useMemo(() => {
+    const m = new Map<string, Group[]>();
+    for (const g of groups) {
+      for (const mid of g.memberIds) {
+        const list = m.get(mid);
+        if (list) list.push(g);
+        else m.set(mid, [g]);
+      }
+    }
+    return m;
+  }, [groups]);
 
   const runningByGroup = useMemo(() => {
     const m = new Map<string, GroupSession>();
@@ -361,6 +386,17 @@ export function WorkflowCanvas({
     [graph.nodes, dragOffsets, hiddenNodeIds],
   );
   const nodeMap = useMemo(() => new Map(liveNodes.map((n) => [n.id, n])), [liveNodes]);
+  /** Maps each visible Group node.id -> its visible docked Employee child cards (`parentNodeId === groupNode.id`). */
+  const dockedByGroupNode = useMemo(() => {
+    const m = new Map<string, WorkflowNode[]>();
+    for (const n of liveNodes) {
+      if (n.kind !== "employee" || !n.parentNodeId) continue;
+      const list = m.get(n.parentNodeId);
+      if (list) list.push(n);
+      else m.set(n.parentNodeId, [n]);
+    }
+    return m;
+  }, [liveNodes]);
   const ideaChildCount = useMemo(() => {
     const m = new Map<string, number>();
     const allById = new Map(graph.nodes.map((n) => [n.id, n]));
@@ -533,9 +569,18 @@ export function WorkflowCanvas({
       nextSelected = [node.id];
       onSelectNodes(nextSelected);
     }
+    const baseDragIds = nextSelected.includes(node.id) ? nextSelected : [node.id];
+    // Dragging a Group card smoothly glides all its visible docked member cards together as one department!
+    const dragIdSet = new Set(baseDragIds);
+    for (const id of baseDragIds) {
+      const n = nodeMap.get(id);
+      if (n?.kind === "group") {
+        for (const child of dockedByGroupNode.get(n.id) ?? []) dragIdSet.add(child.id);
+      }
+    }
     interactionRef.current = {
       mode: "node",
-      ids: nextSelected.includes(node.id) ? nextSelected : [node.id],
+      ids: [...dragIdSet],
       sx: e.clientX,
       sy: e.clientY,
       moved: false,
@@ -620,6 +665,28 @@ export function WorkflowCanvas({
       const next: Record<string, WorkflowPoint> = {};
       for (const id of act.ids) next[id] = { x: dx, y: dy };
       setDragOffsets(next);
+
+      // Highlight target Group card when dragging a single Employee card over it (drag-in to join & dock!)
+      if (act.ids.length === 1 && onDropEmployeeIntoGroup) {
+        const dragged = graph.nodes.find((n) => n.id === act.ids[0]);
+        if (dragged && dragged.kind === "employee") {
+          const cx = dragged.x + dx + dragged.w / 2;
+          const cy = dragged.y + dy + dragged.h / 2;
+          let hitGroupId: string | null = null;
+          for (const gNode of liveNodes) {
+            if (gNode.kind !== "group" || !gNode.refId) continue;
+            if (cx >= gNode.x - 16 && cx <= gNode.x + gNode.w + 16 && cy >= gNode.y - 16 && cy <= gNode.y + gNode.h + 16) {
+              hitGroupId = gNode.id;
+              break;
+            }
+          }
+          setDropTargetGroupNodeId(hitGroupId);
+        } else if (dropTargetGroupNodeId) {
+          setDropTargetGroupNodeId(null);
+        }
+      } else if (dropTargetGroupNodeId) {
+        setDropTargetGroupNodeId(null);
+      }
       return;
     }
     if (act.mode === "marquee") {
@@ -638,6 +705,8 @@ export function WorkflowCanvas({
       setWireDrag(null);
       setHoverPort(null);
     }
+    const pendingDropGroupId = dropTargetGroupNodeId;
+    setDropTargetGroupNodeId(null);
     const act = interactionRef.current;
     interactionRef.current = { mode: "none" };
     if (act.mode === "marquee") {
@@ -646,6 +715,41 @@ export function WorkflowCanvas({
     }
     if (act.mode === "node") {
       if (act.moved) {
+        // Case A: Single employee dropped directly onto a Group card -> join & dock into that group!
+        if (act.ids.length === 1 && pendingDropGroupId && onDropEmployeeIntoGroup) {
+          const empNode = graph.nodes.find((n) => n.id === act.ids[0]);
+          const targetGrpNode = graph.nodes.find((n) => n.id === pendingDropGroupId && n.kind === "group");
+          if (empNode && empNode.kind === "employee" && targetGrpNode) {
+            setDragOffsets({});
+            onDropEmployeeIntoGroup(empNode, targetGrpNode);
+            return;
+          }
+        }
+
+        // Case B: Docked employee dragged cleanly outside its parent Group tray -> undock freely while keeping group membership!
+        if (act.ids.length === 1 && onUndockEmployeeFromGroup) {
+          const orig = graph.nodes.find((n) => n.id === act.ids[0]);
+          const off = dragOffsets[act.ids[0]!];
+          if (orig && orig.kind === "employee" && orig.parentNodeId && off) {
+            const parentGrp = graph.nodes.find((n) => n.id === orig.parentNodeId && n.kind === "group");
+            if (parentGrp) {
+              const newPos = { x: Math.max(16, snapCoord(orig.x + off.x)), y: Math.max(16, snapCoord(orig.y + off.y)) };
+              const siblings = graph.nodes.filter((n) => n.kind === "employee" && n.parentNodeId === parentGrp.id && n.id !== orig.id);
+              const stillInside = isInsideGroupDockZone(
+                { x: newPos.x, y: newPos.y, w: orig.w, h: orig.h },
+                parentGrp,
+                siblings,
+                56,
+              );
+              if (!stillInside) {
+                setDragOffsets({});
+                onUndockEmployeeFromGroup(orig, newPos);
+                return;
+              }
+            }
+          }
+        }
+
         const moves: { id: string; x: number; y: number }[] = [];
         for (const id of act.ids) {
           const orig = graph.nodes.find((n) => n.id === id);
@@ -1124,6 +1228,32 @@ export function WorkflowCanvas({
                 );
               })}
 
+              {/* Gentle branch connectors from expanded Group cards down to their docked full-size Employee cards */}
+              {liveNodes
+                .filter((n) => n.kind === "group" && !n.config.collapsed)
+                .flatMap((gNode) => {
+                  const kids = dockedByGroupNode.get(gNode.id) ?? [];
+                  const tone = GROUP_TONES[(gNode.config.tone as ToneKey) ?? "crimson"] ?? GROUP_TONES.crimson;
+                  const gx = Math.round(gNode.x + gNode.w / 2);
+                  const gy = Math.round(gNode.y + gNode.h);
+                  return kids.map((kid) => {
+                    const kx = Math.round(kid.x + kid.w / 2);
+                    const ky = Math.round(kid.y);
+                    const midY = Math.round((gy + ky) / 2);
+                    return (
+                      <path
+                        key={`dock-${gNode.id}-${kid.id}`}
+                        d={`M ${gx} ${gy} C ${gx} ${midY}, ${kx} ${midY}, ${kx} ${ky}`}
+                        fill="none"
+                        stroke={tone.accent}
+                        strokeWidth={1.8}
+                        strokeOpacity={0.45}
+                        strokeDasharray="4 4"
+                      />
+                    );
+                  });
+                })}
+
               {/* Live wire preview while dragging from a port */}
               {wireDrag && (
                 <path
@@ -1193,6 +1323,33 @@ export function WorkflowCanvas({
                 className="pointer-events-none absolute rounded border border-accent bg-accent/12"
               />
             )}
+
+            {/* Expanded Group Department Tray Backdrops (behind nodes, wraps Group + its docked full-size Employee cards) */}
+            {liveNodes
+              .filter((n) => n.kind === "group" && !n.config.collapsed)
+              .map((gNode) => {
+                const kids = dockedByGroupNode.get(gNode.id) ?? [];
+                const tray = groupTrayRect(gNode, kids, 20);
+                if (!tray) return null;
+                const tone = GROUP_TONES[(gNode.config.tone as ToneKey) ?? "crimson"] ?? GROUP_TONES.crimson;
+                const isZh = getLocale() === "zh";
+                return (
+                  <div
+                    key={`tray-${gNode.id}`}
+                    style={{ left: tray.x, top: tray.y, width: tray.w, height: tray.h }}
+                    className={cx(
+                      "pointer-events-none absolute rounded-[20px] border-2 border-dashed bg-surface/35",
+                      tone.border,
+                    )}
+                  >
+                    <span className="absolute right-3 bottom-1.5 text-[10px] font-medium text-ink-3">
+                      {isZh
+                        ? "已展开成员大卡片 · 可单独右键操控 · 拖出框外仍保留群组关系"
+                        : "Expanded member cards · Right-click any card · Drag outside to float freely"}
+                    </span>
+                  </div>
+                );
+              })}
 
             {/* Nodes Layer */}
             {liveNodes.map((node) => {
@@ -1276,6 +1433,11 @@ export function WorkflowCanvas({
                       .map((id) => empMap.get(id))
                       .filter((e): e is EmployeeView => !!e)
                   : [];
+                const dockedKids = dockedByGroupNode.get(node.id) ?? [];
+                const isGroupExpanded = !node.config.collapsed && dockedKids.length > 0;
+                const isDropTarget = dropTargetGroupNodeId === node.id;
+                const isZh = getLocale() === "zh";
+                const undockedCount = Math.max(0, members.length - dockedKids.length);
 
                 return (
                   <div
@@ -1289,8 +1451,14 @@ export function WorkflowCanvas({
                       "absolute flex flex-col rounded-[14px] border-2 bg-surface/95 shadow-sm transition-shadow",
                       tone.border,
                       selected && "ring-2 ring-accent shadow-md",
+                      isDropTarget && "ring-4 ring-emerald-500 shadow-2xl scale-[1.02]",
                     )}
                   >
+                    {isDropTarget && (
+                      <div className="pointer-events-none absolute -top-8 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-bold text-white shadow-lg">
+                        {isZh ? `松手加入并归队到「${boundGroup?.name ?? node.title}」` : `Drop to join & dock into "${boundGroup?.name ?? node.title}"`}
+                      </div>
+                    )}
                     {renderPort("in")}
                     {renderPort("out")}
                     {renderPort("asset")}
@@ -1308,6 +1476,28 @@ export function WorkflowCanvas({
                             <span className="size-1.5 animate-pulse rounded-full bg-white" />
                             {t("Đang chạy")}
                           </span>
+                        )}
+                        {boundGroup && members.length > 0 && onToggleGroupExpand && (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onToggleGroupExpand(node, !isGroupExpanded);
+                            }}
+                            title={
+                              isGroupExpanded
+                                ? isZh
+                                  ? "收起下方员工大卡片，让思维导图更清爽"
+                                  : "Collapse docked employee cards"
+                                : isZh
+                                  ? "在群组下方整齐展开完整员工大卡片（方便单独右键操控）"
+                                  : "Expand full-size employee cards directly below this group"
+                            }
+                            className="inline-flex items-center gap-0.5 rounded-full bg-surface/90 px-1.5 py-0.5 text-[10px] font-semibold text-ink shadow-xs hover:bg-surface"
+                          >
+                            {isGroupExpanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+                            <span>{isGroupExpanded ? (isZh ? "收起" : "Fold") : isZh ? "展开" : "Expand"}</span>
+                          </button>
                         )}
                         <span className={cx("rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold", tone.badge)}>
                           {formatNumber(members.length)}
@@ -1332,7 +1522,9 @@ export function WorkflowCanvas({
                       {boundGroup ? (
                         <div className="flex flex-wrap gap-1">
                           {members.length === 0 ? (
-                            <span className="text-[11px] italic text-ink-3">{t("Chưa có thành viên — bấm + Thành viên")}</span>
+                            <span className="text-[11px] italic text-ink-3">
+                              {isZh ? "暂无成员 — 可直接把员工卡片拖进这里" : t("Chưa có thành viên — bấm + Thành viên")}
+                            </span>
                           ) : (
                             members.slice(0, 6).map((emp) => {
                               const isLeader = emp.id === boundGroup.leaderId;
@@ -1388,6 +1580,19 @@ export function WorkflowCanvas({
                               <MessagesSquare className="size-3" />
                               <span>{t("Chat nhóm")}</span>
                             </button>
+                            {members.length > 0 && onRecallGroupMembers && undockedCount > 0 && isGroupExpanded && (
+                              <button
+                                type="button"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  onRecallGroupMembers(node);
+                                }}
+                                className="inline-flex h-6 items-center gap-1 rounded bg-emerald-500/15 px-1.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
+                                title={isZh ? "把拖在画布外面的组员全部整齐归队到群组下方" : "Snap all floating members back neatly under this group"}
+                              >
+                                <span>{isZh ? "归队" : "Dock"}</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={(ev) => {
@@ -1431,6 +1636,9 @@ export function WorkflowCanvas({
               }
 
               if (node.kind === "employee") {
+                const memberOfGroups = boundEmp ? (groupsByEmpId.get(boundEmp.id) ?? []) : [];
+                const isFloatingMember = !node.parentNodeId && memberOfGroups.length > 0;
+                const isZh = getLocale() === "zh";
                 return (
                   <div
                     key={node.id}
@@ -1447,6 +1655,21 @@ export function WorkflowCanvas({
                     {renderPort("in")}
                     {renderPort("out")}
                     {renderPort("asset")}
+
+                    {isFloatingMember && (
+                      <div className="mb-1 flex flex-wrap gap-1">
+                        {memberOfGroups.slice(0, 2).map((g) => (
+                          <span
+                            key={g.id}
+                            className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-violet-500/12 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:text-violet-300"
+                            title={isZh ? `仍属于「${g.name}」群组，拖回群组卡片可收纳归队` : `Member of "${g.name}" — drag onto group card to dock`}
+                          >
+                            <Users className="size-2.5 shrink-0" />
+                            <span className="truncate">{g.name}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="flex items-center gap-2">
                       {boundEmp ? (
@@ -2153,7 +2376,7 @@ export function WorkflowCanvas({
             const toggle = (key: string) => setOpenMenuSection((cur) => (cur === key ? null : key));
             const canvasPos = { x: ctxMenu.canvasX, y: ctxMenu.canvasY };
             const createBrowserPreset = (
-              preset: "chatgpt_web" | "google_flow" | "hedra" | "facebook_studio" | "youtube_studio" | "web_browser",
+              preset: "chatgpt_web" | "google_flow" | "hedra" | "canva" | "facebook_studio" | "youtube_studio" | "web_browser",
               fallbackTitle: string,
               toolMode: "text" | "video" | "compose",
             ) => {
@@ -2296,6 +2519,11 @@ export function WorkflowCanvas({
                     icon={<Film className="size-3.5 text-cyan-600" />}
                     label={t("Hedra (Hoạt hình nhân vật)")}
                     onClick={() => createBrowserPreset("hedra", "Hedra", "video")}
+                  />
+                  <MenuBtn
+                    icon={<Film className="size-3.5 text-violet-600" />}
+                    label={getLocale() === "zh" ? "Canva（视频剪辑 / 字幕 / 设计）" : "Canva (Video / Captions / Design)"}
+                    onClick={() => createBrowserPreset("canva", "Canva", "video")}
                   />
                   <MenuBtn
                     icon={<Globe className="size-3.5 text-cyan-600" />}
@@ -2808,6 +3036,14 @@ export function WorkflowCanvas({
                                   label={t("Gắn & Mở trình duyệt Hedra")}
                                   onClick={() => {
                                     onMountBrowserForEmployee(node, "hedra");
+                                    setCtxMenu(null);
+                                  }}
+                                />
+                                <MenuBtn
+                                  icon={<Film className="size-3.5 text-violet-600" />}
+                                  label={getLocale() === "zh" ? "挂载并打开 Canva 浏览器" : "Mount & Open Canva Browser"}
+                                  onClick={() => {
+                                    onMountBrowserForEmployee(node, "canva");
                                     setCtxMenu(null);
                                   }}
                                 />

@@ -1293,9 +1293,13 @@ const workflow: Catalog = {
     "Send this Muse-authored prompt straight to Firefox Flow for video generation",
   "Gửi Firefox tạo video": "Send to Firefox Video",
 
-  // v1.0.20 — Mind-Map Table Node & v1.0.21 PureRef Visual Board
+  // v1.0.20 — Mind-Map Table Node & v1.0.21 PureRef Visual Board & v1.0.22 Canva + Browser Extensions
   "Bảng dữ liệu": "Data Table",
   "Bảng ảnh cảm hứng": "Image Moodboard",
+  "Tài khoản Canva": "Canva Accounts",
+  "Canva": "Canva",
+  "Canva (Thiết kế & Video)": "Canva (Design & Video)",
+  "Tiện ích trình duyệt": "Browser Extensions",
 };
 
 export default workflow;

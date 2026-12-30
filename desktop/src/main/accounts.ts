@@ -45,6 +45,7 @@ export interface AccountHost {
   loginEmailFor?(accountId: string): string | null;
   /** Copies the account's email hint to clipboard when opening login so pasting is 1 keystroke. */
   copyText?(text: string): void;
+  onSessionReady?(accountId: string, ses: Session, win?: BrowserWindow | null): void;
   log?(level: "info" | "warn" | "error", msg: string, data: Record<string, unknown>): void;
   icon?: string;
 }
@@ -228,6 +229,7 @@ export class AccountManager implements AccountUi {
       s.on("will-download", (e) => e.preventDefault());
       // R39: the switch is read live, so turning Vibes off stops even a request already queued by a page.
       s.webRequest.onBeforeRequest({ urls: VIBES_BLOCK_URLS }, (_d, cb) => cb({ cancel: !(this.host.vibesEnabled?.(accountId) ?? false) }));
+      this.host.onSessionReady?.(accountId, s, null);
       this.trackProxy(accountId, s);
     }
     return s;
@@ -312,6 +314,7 @@ export class AccountManager implements AccountUi {
       // an automation page and every window.open is refused.
       const win = w;
       this.extra.attach(accountId, win.webContents, () => !win.isDestroyed() && win.isVisible(), () => win);
+      this.host.onSessionReady?.(accountId, this.sessionFor(accountId), win);
     }
     // Supervision: a crashed page is dropped at once and rebuilt on next use (the session keeps the login);
     // a page hung longer than PAGE_HANG_MS is crashed on purpose so the next step starts clean.

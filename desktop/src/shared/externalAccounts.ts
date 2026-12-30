@@ -3,7 +3,7 @@ import type { WorkflowToolProvider } from "./workflow/types";
 // Build 6.8 (v1.0.12) — Multi-Platform External Account Pool & Dual-Mode Job Runner (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web).
 // Pure TypeScript: zero Node/Electron/DOM imports so main, renderer, and tests share one source of truth.
 
-export type ExternalPlatform = "chatgpt" | "google_flow" | "arena_ai" | "hedra" | "social";
+export type ExternalPlatform = "chatgpt" | "google_flow" | "arena_ai" | "hedra" | "canva" | "social";
 export type ExternalTransport = "browser" | "api" | "cdp";
 export type ExternalAccountState = "new" | "ready" | "paused";
 export type ExternalJobKind = "image" | "video" | "chat";
@@ -15,6 +15,7 @@ export const EXTERNAL_PLATFORMS: readonly ExternalPlatform[] = [
   "google_flow",
   "arena_ai",
   "hedra",
+  "canva",
   "social",
 ];
 
@@ -75,6 +76,17 @@ export const EXTERNAL_PLATFORM_META: Record<ExternalPlatform, ExternalPlatformMe
     defaultWebUrl: "https://www.hedra.com/app",
     defaultApiBaseUrl: "",
     defaultModel: "hedra-character",
+    defaultTransport: "browser",
+    supportsApi: false,
+    defaultJobKind: "video",
+  },
+  canva: {
+    id: "canva",
+    label: "Tài khoản Canva",
+    shortLabel: "Canva",
+    defaultWebUrl: "https://www.canva.com",
+    defaultApiBaseUrl: "",
+    defaultModel: "canva-studio",
     defaultTransport: "browser",
     supportsApi: false,
     defaultJobKind: "video",
@@ -165,6 +177,7 @@ export function platformToToolProvider(platform: ExternalPlatform, transport: Ex
   if (platform === "google_flow") return transport === "api" ? "colab_bridge" : "google_flow";
   if (platform === "arena_ai") return "arena_ai";
   if (platform === "hedra") return "hedra";
+  if (platform === "canva") return "canva";
   return "web_browser";
 }
 

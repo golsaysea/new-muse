@@ -95,6 +95,7 @@ export type WorkflowToolProvider =
   | "ffmpeg_compose"
   | "web_browser"
   | "hedra"
+  | "canva"
   | "facebook_studio"
   | "youtube_studio";
 export type WorkflowToolMode = "text" | "image" | "video" | "compose";

@@ -114,6 +114,7 @@ export const VALID_TOOL_PROVIDERS: ReadonlySet<WorkflowToolProvider> = new Set([
   "ffmpeg_compose",
   "web_browser",
   "hedra",
+  "canva",
   "facebook_studio",
   "youtube_studio",
 ]);
@@ -123,6 +124,7 @@ export const BROWSER_FIRST_PROVIDERS: ReadonlySet<WorkflowToolProvider> = new Se
   "google_flow",
   "web_browser",
   "hedra",
+  "canva",
   "facebook_studio",
   "youtube_studio",
 ]);
@@ -149,6 +151,7 @@ export const DEFAULT_TOOL_BASE_URL: Record<WorkflowToolProvider, string> = {
   ffmpeg_compose: "",
   web_browser: "",
   hedra: "https://www.hedra.com/app",
+  canva: "https://www.canva.com",
   facebook_studio: "https://business.facebook.com/latest/composer",
   youtube_studio: "https://studio.youtube.com",
 };
@@ -162,6 +165,7 @@ export const DEFAULT_TOOL_MODEL: Record<WorkflowToolProvider, string> = {
   ffmpeg_compose: "slideshow-mp4",
   web_browser: "browser-session",
   hedra: "hedra-character",
+  canva: "canva-studio",
   facebook_studio: "meta-business-suite",
   youtube_studio: "youtube-studio",
 };
@@ -175,6 +179,7 @@ export const DEFAULT_TOOL_WEB_URL: Record<WorkflowToolProvider, string> = {
   ffmpeg_compose: "",
   web_browser: "https://",
   hedra: "https://www.hedra.com/app",
+  canva: "https://www.canva.com",
   facebook_studio: "https://business.facebook.com/latest/composer",
   youtube_studio: "https://studio.youtube.com",
 };
@@ -339,7 +344,7 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
       : "arena_ai";
     out.provider = prov;
     const defaultMode: WorkflowToolMode =
-      prov === "google_flow" || prov === "colab_bridge" || prov === "hedra"
+      prov === "google_flow" || prov === "colab_bridge" || prov === "hedra" || prov === "canva"
         ? "video"
         : prov === "ffmpeg_compose" || prov === "facebook_studio" || prov === "youtube_studio"
           ? "compose"
@@ -717,7 +722,7 @@ export function extractIdeasFromReply(replyText: string, maxItems = 6): { title:
   return items;
 }
 
-/** Computes descendant idea nodes hidden by any `idea` node with `config.collapsed === true`. */
+/** Computes descendant idea nodes AND docked group employee cards hidden by any collapsed node (`config.collapsed === true`). */
 export function hiddenByCollapse(graph: Pick<WorkflowGraph, "nodes" | "edges">): {
   hiddenNodeIds: Set<string>;
   collapsedCounts: Map<string, number>;
@@ -740,6 +745,17 @@ export function hiddenByCollapse(graph: Pick<WorkflowGraph, "nodes" | "edges">):
   const collapsedCounts = new Map<string, number>();
 
   for (const n of graph.nodes) {
+    if (n.kind === "group" && n.config.collapsed) {
+      let hiddenKids = 0;
+      for (const child of graph.nodes) {
+        if (child.kind === "employee" && child.parentNodeId === n.id) {
+          hiddenNodeIds.add(child.id);
+          hiddenKids++;
+        }
+      }
+      if (hiddenKids > 0) collapsedCounts.set(n.id, hiddenKids);
+      continue;
+    }
     if (n.kind !== "idea" || !n.config.collapsed) continue;
     const sub = new Set<string>();
     const q = [...(outgoing.get(n.id) ?? [])];
@@ -756,6 +772,83 @@ export function hiddenByCollapse(graph: Pick<WorkflowGraph, "nodes" | "edges">):
   }
 
   return { hiddenNodeIds, collapsedCounts };
+}
+
+/**
+ * Computes tidy full-size Employee card coordinates arranged directly underneath an expanded Group card.
+ * Keeps large readable cards centered below the group header so each member can be right-clicked individually.
+ */
+export function layoutDockedGroupMembers(
+  groupNode: Pick<WorkflowNode, "x" | "y" | "w" | "h">,
+  count: number,
+): WorkflowPoint[] {
+  if (count <= 0) return [];
+  const empW = DEFAULT_NODE_SIZE.employee.w;
+  const empH = DEFAULT_NODE_SIZE.employee.h;
+  const colGap = 24;
+  const rowGap = 20;
+  const cols = count === 1 ? 1 : count <= 4 ? 2 : 3;
+  const totalRowW = cols * empW + (cols - 1) * colGap;
+  const centerX = groupNode.x + groupNode.w / 2;
+  const startX = Math.max(24, snapCoord(centerX - totalRowW / 2));
+  const startY = snapCoord(groupNode.y + Math.max(groupNode.h, 210) + 40);
+  const out: WorkflowPoint[] = [];
+  for (let i = 0; i < count; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    out.push({
+      x: snapCoord(startX + col * (empW + colGap)),
+      y: snapCoord(startY + row * (empH + rowGap)),
+    });
+  }
+  return out;
+}
+
+/** Computes the visual department tray bounding box around an expanded Group card and its docked Employee cards. */
+export function groupTrayRect(
+  groupNode: Pick<WorkflowNode, "x" | "y" | "w" | "h">,
+  dockedChildren: readonly Pick<WorkflowNode, "x" | "y" | "w" | "h">[],
+  pad = 22,
+): WorkflowRect | null {
+  if (dockedChildren.length === 0) return null;
+  let minX = groupNode.x;
+  let minY = groupNode.y;
+  let maxX = groupNode.x + groupNode.w;
+  let maxY = groupNode.y + groupNode.h;
+  for (const c of dockedChildren) {
+    if (c.x < minX) minX = c.x;
+    if (c.y < minY) minY = c.y;
+    if (c.x + c.w > maxX) maxX = c.x + c.w;
+    if (c.y + c.h > maxY) maxY = c.y + c.h;
+  }
+  return {
+    x: Math.max(8, minX - pad),
+    y: Math.max(8, minY - pad),
+    w: maxX - minX + pad * 2,
+    h: maxY - minY + pad * 2 + 12,
+  };
+}
+
+/** Tests whether an employee card rectangle is inside a Group card or its expanded dock zone (with generous margin). */
+export function isInsideGroupDockZone(
+  empRect: WorkflowRect,
+  groupNode: Pick<WorkflowNode, "x" | "y" | "w" | "h">,
+  dockedChildren: readonly Pick<WorkflowNode, "x" | "y" | "w" | "h">[],
+  margin = 48,
+): boolean {
+  const base = groupTrayRect(groupNode, dockedChildren, 22) ?? {
+    x: groupNode.x,
+    y: groupNode.y,
+    w: groupNode.w,
+    h: groupNode.h,
+  };
+  const zone: WorkflowRect = {
+    x: base.x - margin,
+    y: base.y - margin,
+    w: base.w + margin * 2,
+    h: base.h + margin * 2,
+  };
+  return rectIntersects(empRect, zone);
 }
 
 // ---------------------------------------------------------------- Browser Component Bridge Helpers (v1.0.10)

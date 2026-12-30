@@ -30,6 +30,7 @@ import {
   DEFAULT_WORKFLOW_GRAPH_ID,
   extractIdeasFromReply,
   getMountedBrowserTools,
+  layoutDockedGroupMembers,
   looksLikeSpreadsheetText,
   parseClipboardContent,
   parseDelimitedTable,
@@ -368,11 +369,159 @@ export function EmployeeGroups({
     }
   };
 
-  const wfMoveNodes = async (moves: { id: string; x: number; y: number }[]) => {
+  const wfMoveNodes = async (moves: { id: string; x: number; y: number; parentNodeId?: string | null }[]) => {
     try {
       await call("workflow.moveNodes", { graphId: wfGraphId, moves }, { quiet: true });
     } catch (err) {
       pushToast({ tone: "danger", title: errText(err) }, 4000);
+    }
+  };
+
+  /** Expands or folds full-size Employee cards neatly underneath a Group card. */
+  const wfToggleGroupExpand = async (groupNode: WorkflowNode, expand: boolean) => {
+    if (!workflowGraph || !groupNode.refId) return;
+    const grp = groups.find((g) => g.id === groupNode.refId);
+    if (!grp) return;
+    const isZh = getLocale() === "zh";
+    try {
+      if (!expand) {
+        await call(
+          "workflow.updateNode",
+          { id: groupNode.id, config: { ...groupNode.config, collapsed: true } },
+          { quiet: true },
+        );
+        return;
+      }
+
+      // Expand: ensure every member exists on canvas and arrange docked members cleanly below the group card
+      const orderedIds = [
+        ...(grp.leaderId ? [grp.leaderId] : []),
+        ...grp.memberIds.filter((id) => id !== grp.leaderId),
+      ].filter((id) => empMap.has(id));
+      const slots = layoutDockedGroupMembers(groupNode, orderedIds.length);
+      const existingByRef = new Map(
+        workflowGraph.nodes.filter((n) => n.kind === "employee" && n.refId).map((n) => [n.refId!, n]),
+      );
+      const moves: { id: string; x: number; y: number; parentNodeId?: string | null }[] = [];
+
+      for (let i = 0; i < orderedIds.length; i++) {
+        const empId = orderedIds[i]!;
+        const emp = empMap.get(empId)!;
+        const pos = slots[i] ?? { x: groupNode.x, y: groupNode.y + groupNode.h + 44 + i * 128 };
+        const ex = existingByRef.get(empId);
+        if (ex) {
+          // Only re-dock if not docked to another group
+          if (!ex.parentNodeId || ex.parentNodeId === groupNode.id) {
+            moves.push({ id: ex.id, x: pos.x, y: pos.y, parentNodeId: groupNode.id });
+          }
+        } else {
+          await call(
+            "workflow.createNode",
+            {
+              graphId: wfGraphId,
+              kind: "employee",
+              title: emp.name,
+              refId: emp.id,
+              parentNodeId: groupNode.id,
+              x: pos.x,
+              y: pos.y,
+            },
+            { quiet: true },
+          );
+        }
+      }
+      if (moves.length > 0) {
+        await call("workflow.moveNodes", { graphId: wfGraphId, moves }, { quiet: true });
+      }
+      await call(
+        "workflow.updateNode",
+        { id: groupNode.id, config: { ...groupNode.config, collapsed: false } },
+        { quiet: true },
+      );
+      pushToast(
+        {
+          tone: "ok",
+          title: isZh
+            ? `已展开「${grp.name}」的 ${orderedIds.length} 张员工大卡片 — 可单独右键操控，拖出仍保组员身份`
+            : `Expanded ${orderedIds.length} employee card(s) under "${grp.name}"`,
+        },
+        3200,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  /** Snaps ALL members of a group (including ones previously dragged out freely) neatly back under the group card. */
+  const wfRecallGroupMembers = async (groupNode: WorkflowNode) => {
+    await wfToggleGroupExpand(groupNode, true);
+  };
+
+  /** Dragging an Employee node onto a Group card auto-joins the group (if needed) and docks it cleanly underneath! */
+  const wfDropEmployeeIntoGroup = async (empNode: WorkflowNode, groupNode: WorkflowNode) => {
+    if (!workflowGraph || !empNode.refId || !groupNode.refId) return;
+    const grp = groups.find((g) => g.id === groupNode.refId);
+    const emp = empMap.get(empNode.refId);
+    if (!grp || !emp) return;
+    const isZh = getLocale() === "zh";
+    try {
+      if (!grp.memberIds.includes(emp.id)) {
+        const nextMembers = [...grp.memberIds, emp.id];
+        await call(
+          "group.update",
+          { id: grp.id, memberIds: nextMembers, ...(grp.leaderId ? {} : { leaderId: emp.id }) },
+          { quiet: true },
+        );
+      }
+      const existingDocked = workflowGraph.nodes.filter(
+        (n) => n.kind === "employee" && n.parentNodeId === groupNode.id && n.id !== empNode.id,
+      );
+      const slots = layoutDockedGroupMembers(groupNode, existingDocked.length + 1);
+      const moves: { id: string; x: number; y: number; parentNodeId?: string | null }[] = existingDocked.map((n, idx) => ({
+        id: n.id,
+        x: slots[idx]!.x,
+        y: slots[idx]!.y,
+        parentNodeId: groupNode.id,
+      }));
+      const lastSlot = slots[existingDocked.length]!;
+      moves.push({ id: empNode.id, x: lastSlot.x, y: lastSlot.y, parentNodeId: groupNode.id });
+      await call("workflow.moveNodes", { graphId: wfGraphId, moves }, { quiet: true });
+      pushToast(
+        {
+          tone: "ok",
+          title: isZh
+            ? groupNode.config.collapsed
+              ? `已将「${emp.name}」加入并收纳进「${grp.name}」（点群组「展开」可看大卡片）`
+              : `已将「${emp.name}」加入并归队到「${grp.name}」下方`
+            : `Joined & docked "${emp.name}" into "${grp.name}"`,
+        },
+        3600,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  /** Dragging a docked Employee card outside its Group tray undocks it freely on canvas WITHOUT removing group membership! */
+  const wfUndockEmployeeFromGroup = async (empNode: WorkflowNode, pos: WorkflowPoint) => {
+    const isZh = getLocale() === "zh";
+    try {
+      await call(
+        "workflow.moveNodes",
+        { graphId: wfGraphId, moves: [{ id: empNode.id, x: pos.x, y: pos.y, parentNodeId: null }] },
+        { quiet: true },
+      );
+      pushToast(
+        {
+          tone: "info",
+          title: isZh
+            ? `已拖出「${empNode.title}」自由摆放（仍保留群组成员关系，拖回群组可再次收纳）`
+            : `Floated "${empNode.title}" freely (still a group member; drag onto group to re-dock)`,
+        },
+        3200,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
     }
   };
 
@@ -970,7 +1119,7 @@ export function EmployeeGroups({
   const toolConfigFromExternalAccount = (extAcc: ExternalAccount): Record<string, unknown> => {
     const provider = platformToToolProvider(extAcc.platform, extAcc.transport);
     const toolMode =
-      extAcc.platform === "google_flow" || extAcc.platform === "hedra"
+      extAcc.platform === "google_flow" || extAcc.platform === "hedra" || extAcc.platform === "canva"
         ? "video"
         : extAcc.platform === "social"
           ? "compose"
@@ -995,13 +1144,14 @@ export function EmployeeGroups({
   };
 
   const createPooledExternalAccount = async (
-    preset: "chatgpt_web" | "google_flow" | "hedra" | "facebook_studio" | "youtube_studio" | "web_browser",
+    preset: "chatgpt_web" | "google_flow" | "hedra" | "canva" | "facebook_studio" | "youtube_studio" | "web_browser",
     aliasHint: string,
   ): Promise<ExternalAccount | null> => {
     const platformMap: Record<typeof preset, ExternalPlatform> = {
       chatgpt_web: "chatgpt",
       google_flow: "google_flow",
       hedra: "hedra",
+      canva: "canva",
       facebook_studio: "social",
       youtube_studio: "social",
       web_browser: "social",
@@ -1091,13 +1241,14 @@ export function EmployeeGroups({
   };
 
   const createAndPlaceBrowserOnCanvas = async (
-    preset: "chatgpt_web" | "google_flow" | "hedra" | "facebook_studio" | "youtube_studio" | "web_browser",
+    preset: "chatgpt_web" | "google_flow" | "hedra" | "canva" | "facebook_studio" | "youtube_studio" | "web_browser",
     pos: WorkflowPoint,
   ) => {
     const labelMap: Record<typeof preset, string> = {
       chatgpt_web: "ChatGPT",
       google_flow: "Google Flow",
       hedra: "Hedra",
+      canva: "Canva",
       facebook_studio: "Facebook Studio",
       youtube_studio: "YouTube Studio",
       web_browser: t("Thành phần trình duyệt web"),
@@ -1106,6 +1257,7 @@ export function EmployeeGroups({
       chatgpt_web: "text",
       google_flow: "video",
       hedra: "video",
+      canva: "video",
       facebook_studio: "compose",
       youtube_studio: "compose",
       web_browser: "text",
@@ -1155,18 +1307,20 @@ export function EmployeeGroups({
 
   const mountBrowserForEmployee = async (
     empNode: WorkflowNode,
-    preset: "chatgpt_web" | "google_flow" | "hedra" | "web_browser",
+    preset: "chatgpt_web" | "google_flow" | "hedra" | "canva" | "web_browser",
   ) => {
     const labelMap: Record<typeof preset, string> = {
       chatgpt_web: "ChatGPT",
       google_flow: "Google Flow",
       hedra: "Hedra",
+      canva: "Canva",
       web_browser: t("Thành phần trình duyệt web"),
     };
     const modeMap: Record<typeof preset, "text" | "video"> = {
       chatgpt_web: "text",
       google_flow: "video",
       hedra: "video",
+      canva: "video",
       web_browser: "text",
     };
     const alias = `${labelMap[preset]} · ${empNode.title}`;
@@ -1554,6 +1708,10 @@ export function EmployeeGroups({
                 onTogglePaused={(paused) => void wfTogglePaused(paused)}
                 onMoveNodes={(moves) => void wfMoveNodes(moves)}
                 onDeleteNodes={(ids) => void wfDeleteNodes(ids)}
+                onToggleGroupExpand={(gNode, expand) => void wfToggleGroupExpand(gNode, expand)}
+                onRecallGroupMembers={(gNode) => void wfRecallGroupMembers(gNode)}
+                onDropEmployeeIntoGroup={(eNode, gNode) => void wfDropEmployeeIntoGroup(eNode, gNode)}
+                onUndockEmployeeFromGroup={(eNode, pos) => void wfUndockEmployeeFromGroup(eNode, pos)}
                 onCreateNode={(spec) => void wfCreateNode(spec)}
                 onCreateEmployeeAt={(pos) => setCreateEmpAt(pos)}
                 onCreateGroupAt={(pos) => {

@@ -33,6 +33,8 @@ import type { AutoApproverConfig } from "../shared/autoApprover";
 import type { FirefoxInteropPermissionPolicy, FirefoxPlatform, ProCreationParams } from "../shared/firefoxBridge";
 import type { KeePassService } from "./keepassService";
 import type { CookieSyncService } from "./cookieSyncService";
+import type { BrowserExtensionService } from "./browserExtensionService";
+import type { ExtensionScope } from "../shared/browserExtensions";
 import type { AccountWindowStats } from "../shared/idleHibernation";
 import type { InteropAccountRecord } from "../shared/cookieSync";
 import { EXTERNAL_PLATFORM_META, VALID_EXTERNAL_PLATFORMS, type ExternalPlatform as ExtPlat } from "../shared/externalAccounts";
@@ -113,6 +115,8 @@ export class IpcDispatcher {
       workflow?: WorkflowService | null;
       /** Build 6.2 — Live workflow runner, approvals & rework loops. */
       workflowEngine?: WorkflowEngine | null;
+      /** Build 6.16 (v1.0.22) — Local unpacked Chrome extension loader for built-in browser sessions. */
+      browserExtensions?: BrowserExtensionService | null;
       /** Build 6.3 — Local browser detector, CDP bridge & persistent tool web sessions. */
       browsers?: BrowserBridge | null;
       /** Build 6.8 — Multi-platform external account pool (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web). */
@@ -1166,6 +1170,37 @@ export class IpcDispatcher {
             hibernatedCount: 0,
           }
         );
+
+      // ---------- Build 6.16 (v1.0.22) — Local Unpacked Chrome Extension Manager
+      case "extensions.list":
+        return this.opts.browserExtensions?.list() ?? [];
+      case "extensions.pickAndAdd": {
+        if (!this.opts.browserExtensions) throw new CommandError("浏览器插件管理器尚未就绪", "unavailable");
+        const dirPath = await this.sh.pickDirectory();
+        if (!dirPath) return { canceled: true };
+        const ext = await this.opts.browserExtensions.addDir(dirPath, a.scope as ExtensionScope | undefined);
+        return { canceled: false, extension: ext };
+      }
+      case "extensions.addDir": {
+        if (!this.opts.browserExtensions) throw new CommandError("浏览器插件管理器尚未就绪", "unavailable");
+        return this.opts.browserExtensions.addDir(String(a.dirPath), a.scope as ExtensionScope | undefined);
+      }
+      case "extensions.update": {
+        if (!this.opts.browserExtensions) throw new CommandError("浏览器插件管理器尚未就绪", "unavailable");
+        return this.opts.browserExtensions.update(String(a.id), {
+          enabled: typeof a.enabled === "boolean" ? a.enabled : undefined,
+          scope: a.scope as ExtensionScope | undefined,
+        });
+      }
+      case "extensions.remove": {
+        if (!this.opts.browserExtensions) throw new CommandError("浏览器插件管理器尚未就绪", "unavailable");
+        await this.opts.browserExtensions.remove(String(a.id));
+        return { ok: true };
+      }
+      case "extensions.openUi": {
+        if (!this.opts.browserExtensions) throw new CommandError("浏览器插件管理器尚未就绪", "unavailable");
+        return this.opts.browserExtensions.openUiForRecord(String(a.id), a.page === "options" ? "options" : "popup");
+      }
 
       // ---------- test-only
       case "__test.freeze": {

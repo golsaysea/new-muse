@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.22",
+    date: "2026-12-30",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Upgrade Mind-Map Studio groups with drag-in auto-join & docking, 1-click Expand/Fold large full-size Employee cards neatly arranged beneath the group inside a soft department tray (with individual right-click control on every card), drag-out free positioning while preserving group membership badges, and 1-click Dock recall; add Canva as a dedicated persistent-session platform across Accounts, Cookie Burn-Sync, and Mind-Map browser components; and add a Local Unpacked Chrome Extension Manager under Settings → Browser Extensions supporting MV2/MV3 extensions across Muse, Canva, ChatGPT, and Flow windows with a native Extensions top menu bar to open Popup and Options UIs directly inside each session.",
+        vi: "Nâng cấp nhóm trên Sơ đồ tư duy: kéo thả nhân viên vào thẻ nhóm để tự gia nhập & xếp gọn, bấm Mở rộng / Thu gọn để bung toàn bộ nhân viên thành thẻ lớn dễ đọc ngay bên dưới nhóm (chuột phải điều khiển từng người), kéo ra ngoài vẫn giữ nguyên tư cách thành viên kèm nút Về nhóm; bổ sung nền tảng Canva độc lập trong Kho tài khoản & Sơ đồ tư duy; và ra mắt Trình quản lý tiện ích Chrome cục bộ (Cài đặt → Tiện ích trình duyệt) hỗ trợ nạp tiện ích giải nén MV2/MV3 vào cửa sổ Muse / Canva / ChatGPT / Flow kèm thanh menu mở nhanh Popup và Options.",
+        zh: "全面升级思维导图群组交互：支持将外部员工卡片直接拖进群组卡片自动入组并收纳归队；群组新增「展开 / 收起」按钮，点击后在群组正下方以完整大卡片整齐排布全组成员（配部门虚线区框与连线，每张大卡片均可单独右键控制/对话/换号），且把员工卡片拖到框外自由摆放时仍保留群组成员身份与徽章（支持一键归队）；账号池、Cookie 同步与思维导图组件正式新增 **Canva 专属平台**；并在「设置 → 浏览器插件」新增**本地解压版 Chrome 插件管理器**，支持把 MV2/MV3 插件（如 Canva 字幕断行助手）按范围挂载到 Muse / Canva / ChatGPT / Flow 内置浏览器窗口，窗口顶部自动提供「插件」菜单栏一键打开插件 Popup 弹窗与 Options 设置页。",
+        ja: "マインドマップのグループ機能を強化：外部社員カードのドラッグ＆ドロップによる自動参加・格納、グループ直下への大判カード一括展開／折りたたみ（各カードの右クリック個別操作に対応）、枠外へ自由にドラッグしても所属を維持する仕様とワンクリック整列を追加。さらにCanva専用プラットフォーム（アカウント管理・Cookie同期・ブラウザノード）および「設定 → ブラウザ拡張機能」にローカル展開版Chrome拡張マネージャ（Muse/Canva/GPT/Flow窓へのスコープ別ロードとPopup/Options起動メニュー）を搭載しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.21",
     date: "2026-12-29",
     bytes: null,

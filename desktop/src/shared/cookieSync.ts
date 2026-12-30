@@ -98,6 +98,7 @@ export const PLATFORM_COOKIE_DOMAINS: Record<string, string[]> = {
   runninghub: ["runninghub.ai", "runninghub.cn"],
   dreamina: ["dreamina.capcut.com", "capcut.com", "capcutapi.com", "capcutapi.us"],
   heygen: ["heygen.com", "heygen.ai"],
+  canva: ["canva.com", "canva.cn"],
   social: ["facebook.com", "youtube.com", "tiktok.com", "instagram.com", "pinterest.com"],
   custom_web: [],
 };

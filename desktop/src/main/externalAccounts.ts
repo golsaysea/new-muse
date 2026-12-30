@@ -164,7 +164,7 @@ export class ExternalAccountService {
           ? "text"
           : jobKind === "image"
             ? "image"
-            : acc.platform === "google_flow" || acc.platform === "hedra"
+            : acc.platform === "google_flow" || acc.platform === "hedra" || acc.platform === "canva"
               ? "video"
               : acc.platform === "social"
                 ? "compose"

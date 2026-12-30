@@ -1,4 +1,4 @@
-import { AlertTriangle, Bell, Cable, Copy, FileArchive, Flame, FolderOpen, Gauge, Info, ListOrdered, MoreHorizontal, Network, Plug, RefreshCw, Shield, ShieldCheck, SlidersHorizontal, Trash2, Upload, Unlink } from "lucide-react";
+import { AlertTriangle, Bell, Cable, Copy, FileArchive, Flame, FolderOpen, Gauge, Info, ListOrdered, MoreHorizontal, Network, Plug, Puzzle, RefreshCw, Shield, ShieldCheck, SlidersHorizontal, Trash2, Upload, Unlink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BRAND } from "@shared/brand";
 import { formatBytes, formatDateTime, formatLatency, formatNumber } from "@shared/format";
@@ -17,6 +17,7 @@ import { pushToast, useUi } from "../lib/store";
 import { cx } from "../lib/ui";
 import { ApiSettings } from "./SettingsApi";
 import { AutoApproverSettings, FirefoxBridgeSettings } from "./SettingsApproverFirefox";
+import { BrowserExtensionsSettings } from "./SettingsExtensions";
 import { UpdateCard, useUpdateDot } from "./SettingsUpdate";
 import { RunSettings } from "./Execution";
 import { LanguageSwitch } from "../components/LanguageSwitch";
@@ -35,6 +36,7 @@ const TABS = [
   { key: "api", label: "API & agent", icon: Plug },
   { key: "approver", label: "Tự động duyệt", icon: ShieldCheck },
   { key: "firefox", label: "Cầu nối Firefox", icon: Flame },
+  { key: "extensions", label: "Tiện ích trình duyệt", icon: Puzzle },
   { key: "security", label: "Bảo mật", icon: Shield },
   { key: "diagnostics", label: "Chẩn đoán", icon: Gauge },
   { key: "about", label: "Giới thiệu", icon: Info },
@@ -66,7 +68,7 @@ export function Settings() {
           </ul>
         </nav>
         <div className="scroll-area min-w-0 flex-1">
-          {tab === "proxy" ? <ProxySettings /> : tab === "run" ? <RunSettings /> : tab === "queue" ? <QueueSettings /> : tab === "notifications" ? <NotifySettings /> : tab === "api" ? <ApiSettings /> : tab === "approver" ? <AutoApproverSettings /> : tab === "firefox" ? <FirefoxBridgeSettings /> : tab === "security" ? <SecuritySettings /> : tab === "diagnostics" ? <Diagnostics /> : tab === "about" ? <About /> : <General />}
+          {tab === "proxy" ? <ProxySettings /> : tab === "run" ? <RunSettings /> : tab === "queue" ? <QueueSettings /> : tab === "notifications" ? <NotifySettings /> : tab === "api" ? <ApiSettings /> : tab === "approver" ? <AutoApproverSettings /> : tab === "firefox" ? <FirefoxBridgeSettings /> : tab === "extensions" ? <BrowserExtensionsSettings /> : tab === "security" ? <SecuritySettings /> : tab === "diagnostics" ? <Diagnostics /> : tab === "about" ? <About /> : <General />}
         </div>
       </div>
     </div>

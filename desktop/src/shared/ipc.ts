@@ -501,10 +501,10 @@ export const COMMANDS = {
     graphId: id.optional(),
     nodeId: id,
   }),
-  // Build 6.8 (v1.0.12) — Multi-platform External Account Pool & Jobs (ChatGPT, Flow/Google, Arena AI, Hedra, Social/Web)
-  "extAccount.list": z.object({ platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "social"]).optional() }),
+  // Build 6.8 (v1.0.12) — Multi-platform External Account Pool & Jobs (ChatGPT, Flow/Google, Arena AI, Hedra, Canva, Social/Web)
+  "extAccount.list": z.object({ platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "canva", "social"]).optional() }),
   "extAccount.create": z.object({
-    platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "social"]),
+    platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "canva", "social"]),
     alias: z.string().min(1).max(100),
     avatar: z.number().int().min(0).max(7).optional(),
     transport: z.enum(["browser", "api", "cdp"]).optional(),
@@ -536,7 +536,7 @@ export const COMMANDS = {
   "extAccount.openBrowser": z.object({ id, promptToCopy: z.string().max(32_000).optional() }),
   "extJob.list": z.object({ limit: z.number().int().min(1).max(200).optional() }),
   "extJob.create": z.object({
-    platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "social"]),
+    platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "canva", "social"]),
     accountPref: z.string().max(120).optional(),
     kind: z.enum(["image", "video", "chat"]).optional(),
     prompt: z.string().min(1).max(32_000),
@@ -545,7 +545,7 @@ export const COMMANDS = {
   }),
   "extJob.startBatch": z.object({
     name: z.string().max(120).optional(),
-    platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "social"]),
+    platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "canva", "social"]),
     accountPref: z.string().max(120).optional(),
     kind: z.enum(["image", "video", "chat"]).optional(),
     aspectRatio: z.enum(["9:16", "16:9", "1:1", "4:5"]).optional(),
@@ -677,6 +677,14 @@ export const COMMANDS = {
   "__test.setCaps": z.object({ accountId: id, caps: z.record(z.string(), z.boolean()) }),
   "__test.seed": z.object({ jobs: z.number().int().min(0).max(5000), assets: z.number().int().min(0).max(20000) }),
   "__test.setVerified": z.object({ caps: z.record(z.string(), z.boolean()) }),
+  // Build 6.16 (v1.0.22) — Local Unpacked Chrome Extension Manager for Built-in Browser Windows (Muse / Canva / External)
+  "extensions.list": z.object({}),
+  "extensions.pickAndAdd": z.object({ scope: z.enum(["all", "muse", "canva", "external"]).optional() }),
+  "extensions.addDir": z.object({ dirPath: z.string().min(1).max(1_000), scope: z.enum(["all", "muse", "canva", "external"]).optional() }),
+  "extensions.update": z.object({ id, enabled: z.boolean().optional(), scope: z.enum(["all", "muse", "canva", "external"]).optional() }),
+  "extensions.remove": z.object({ id }),
+  "extensions.openUi": z.object({ id, page: z.enum(["popup", "options"]).optional() }),
+
   "__test.quota": z.object({
     accountId: id,
     text: z.string().max(2000).nullable().optional(),

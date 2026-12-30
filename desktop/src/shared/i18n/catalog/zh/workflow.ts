@@ -1293,9 +1293,13 @@ const workflow: Catalog = {
     "把这位 Muse 员工写的提示词直接发给本机火狐 Flow 队列生成视频",
   "Gửi Firefox tạo video": "发火狐生视频",
 
-  // v1.0.20 — Mind-Map Table Node & v1.0.21 PureRef Visual Board
+  // v1.0.20 — Mind-Map Table Node & v1.0.21 PureRef Visual Board & v1.0.22 Canva + Browser Extensions
   "Bảng dữ liệu": "数据表格",
   "Bảng ảnh cảm hứng": "图片灵感板",
+  "Tài khoản Canva": "Canva 账号",
+  "Canva": "Canva",
+  "Canva (Thiết kế & Video)": "Canva（剪辑/字幕/设计）",
+  "Tiện ích trình duyệt": "浏览器插件",
 };
 
 export default workflow;

@@ -982,7 +982,7 @@ function NodeInspector({
                 setModel(DEFAULT_TOOL_MODEL[next]);
                 setToolWebUrl(DEFAULT_TOOL_WEB_URL[next]);
                 setToolMode(
-                  next === "google_flow" || next === "colab_bridge" || next === "hedra"
+                  next === "google_flow" || next === "colab_bridge" || next === "hedra" || next === "canva"
                     ? "video"
                     : next === "ffmpeg_compose" || next === "facebook_studio" || next === "youtube_studio"
                       ? "compose"
@@ -997,6 +997,7 @@ function NodeInspector({
               <option value="google_flow">{t("Google Flow (Tạo video / hoạt hình)")}</option>
               <option value="web_browser">{t("Thành phần trình duyệt web (mọi URL tuỳ chọn)")}</option>
               <option value="hedra">{t("Hedra (Hoạt hình nhân vật / đối khẩu)")}</option>
+              <option value="canva">{getLocale() === "zh" ? "Canva（视频剪辑 / 字幕 / 设计）" : "Canva (Video / Captions / Design)"}</option>
               <option value="facebook_studio">{t("Facebook / Meta Business (Đăng bài)")}</option>
               <option value="youtube_studio">{t("YouTube Studio (Đăng Shorts / Video)")}</option>
               <option value="arena_ai">{t("Arena AI (Đa mô hình sinh ảnh & văn bản)")}</option>

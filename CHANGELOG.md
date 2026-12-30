@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.22 — 2026-12-30
+
+- Upgrade Mind-Map Studio groups with drag-in auto-join & docking, 1-click Expand/Fold large full-size Employee cards neatly arranged beneath the group inside a soft department tray (with individual right-click control on every card), drag-out free positioning while preserving group membership badges, and 1-click Dock recall; add Canva as a dedicated persistent-session platform across Accounts, Cookie Burn-Sync, and Mind-Map browser components; and add a Local Unpacked Chrome Extension Manager under Settings → Browser Extensions supporting MV2/MV3 extensions across Muse, Canva, ChatGPT, and Flow windows with a native Extensions top menu bar to open Popup and Options UIs directly inside each session.
+
 ## 1.0.21 — 2026-12-29
 
 - Add PureRef-style drill-down Visual Moodboard nodes (+ Board) in Mind-Map Studio: the outer AI Mind Map displays a live collage preview card wired to AI employees and groups; double-clicking or clicking Open Board enters an infinite PureRef canvas (dark/charcoal/light backgrounds, drag-and-drop or Ctrl+V multi-image ingest, aspect-locked resize, high-res lightbox, sticky idea notes, grouping sections, 1-click Auto-Pack masonry layout, and .nmpack.zip export); includes a collapsible In-Board AI Discussion Drawer to share the entire board or marquee-selected images & notes directly with Muse employees or AI groups and pin AI replies back as sticky notes, with 1-click return to the main AI Mind Map; plus fixes right-click Muse avatar direct chat IPC routing.

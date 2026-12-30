@@ -51,6 +51,7 @@ import { FirefoxBridgeService } from "./firefoxBridge";
 import { AutoApproverService } from "./autoApprover";
 import { KeePassService } from "./keepassService";
 import { CookieSyncService, makeClipboardOverwriteNoise } from "./cookieSyncService";
+import { BrowserExtensionService } from "./browserExtensionService";
 import { clampIdleHibernateMinutes, DEFAULT_TOOL_IDLE_MINUTES, shouldHibernateToolWindow } from "../shared/idleHibernation";
 import { IpcDispatcher, type ShellOps } from "./ipcHandlers";
 import { Logger } from "./logger";
@@ -420,6 +421,10 @@ async function boot(): Promise<void> {
   const media = new MediaStore({ libraryDir: () => coordRef?.settings().libraryDir ?? paths.defaultLibrary, thumbsDir: paths.thumbs, refsDir: paths.refs, probe: probe.probe });
 
   // ---------- accounts / adapters
+  const browserExtensions = new BrowserExtensionService(paths.roaming, {
+    icon,
+    log: (l, s, m, d) => logger.log(l, s, m, d),
+  });
   const accounts = new AccountManager({
     proxyFor: (id) => {
       const a = repo.getAccount(id);
@@ -436,6 +441,9 @@ async function boot(): Promise<void> {
     activeSite: (id) => coordRef?.activeSite(id) ?? null,
     loginEmailFor: (id) => repo.getLoginEmailHint(id),
     copyText: (text) => clipboard.writeText(text),
+    onSessionReady: (id, ses, win) => {
+      void browserExtensions.syncSession(ses, { kind: "muse", slotId: id }, win ?? null);
+    },
     log: (level, msg, data) => logger.log(level, "account", msg, data),
     icon,
   });
@@ -868,6 +876,16 @@ async function boot(): Promise<void> {
       toolWindowLastUse.set(safeSlot, Date.now());
     }
     toolWindowLastUse.set(safeSlot, Date.now());
+    await browserExtensions.syncSession(
+      part,
+      {
+        kind: "external",
+        slotId: safeSlot,
+        url,
+        platform: /(?:^|\/\/|\.)canva\.(?:com|cn)/i.test(url) || /canva/i.test(title) ? "canva" : undefined,
+      },
+      win,
+    );
     win.webContents.setAudioMuted(false);
     win.webContents.setWebRTCIPHandlingPolicy(
       webrtcPolicyForWindow({ hasDedicatedProxy: !!boundProxy, windowVisible: true }),
@@ -1657,6 +1675,7 @@ async function boot(): Promise<void> {
     autoApprover,
     keepass: keepassService,
     cookieSync: cookieSyncService,
+    browserExtensions,
     fetchImpl: (input, init) => net.fetch(input as string, init as RequestInit),
   });
 

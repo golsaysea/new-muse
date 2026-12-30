@@ -1,7 +1,7 @@
 {
   "product": "New-muse",
-  "version": "1.0.21",
-  "date": "2026-12-29",
+  "version": "1.0.22",
+  "date": "2026-12-30",
   "url": null,
   "sha256": null,
   "bytes": null,
@@ -12,8 +12,8 @@
   },
   "notes": [
     {
-      "zh": "New-muse v1.0.21 × 火狐配套插件 v1.15.0-y：思维导图工作室重磅新增可钻入式「类 PureRef 图片灵感板」（自由放图缩放、贴思路便签、一键自动排版、板内直接与 AI 员工/群组看图讨论，随时退回外层 AI 主导图），并支持表格节点、.nmpack.zip 打包分享与右键 AI 头像原地直聊。",
-      "en": "New-muse v1.0.21 + Firefox Companion v1.15.0-y: Drill-down PureRef Visual Moodboards (+ Board) in Mind-Map Studio with free image layout, sticky notes, auto-pack masonry, in-board AI & Group discussion drawer, 1-click return to the main AI Mind Map, plus Table nodes, .nmpack bundles, and global right-click AI chat."
+      "zh": "New-muse v1.0.22 × 火狐配套插件 v1.15.0-y：思维导图群组支持拖入自动入组收纳、点击「展开」在下方整齐展示完整员工大卡片（拖出自由摆放仍保组员关系）；新增 Canva 独立平台；设置页新增本地 Chrome 浏览器插件管理器（支持 Muse / Canva / GPT / Flow 窗口加载本地解压插件并一键弹出 Popup/Options）。",
+      "en": "New-muse v1.0.22 + Firefox Companion v1.15.0-y: Expandable Mind-Map Group department trays (drag employees in/out while preserving membership), dedicated Canva browser platform, and Local Unpacked Chrome Extension Manager for Muse/Canva/ChatGPT/Flow windows with native Popup & Options menu."
     }
   ],
   "page": "https://golsaysea.github.io/new-muse/#download",

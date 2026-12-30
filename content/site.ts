@@ -27,6 +27,21 @@ export const AUTHOR: Author = {
 /** Newest first. `url = null` indicates source build / local distribution until release binaries are attached. */
 export const RELEASES: Release[] = [
   {
+    version: "1.0.23",
+    date: "2026-12-30",
+    bytes: null,
+    sha256: null,
+    url: null,
+    notes: [
+      {
+        en: "Add Day / Night / Follow-System appearance switching (sidebar footer quick switcher + Settings → General) with an eye-friendly deep charcoal night palette and live Windows titlebar overlay & nativeTheme sync; replace all app, taskbar, tray, website, and Inno Setup installer welcome & progress icons with a cute Moon & Stars glass-jelly M icon backed by a Windows-standard multi-resolution hybrid icon.ico (32-bit DIB frames for 16–128px + 256px PNG, fixing taskbar fallback to the default Electron icon); add Mind-Map Voice Dictation (Voice Note), colorful sticky-note cards, automatic L1/L2/L3 hierarchy depth badges & 1-click Auto Tree layout; add Google Docs-style full document nodes (+ Google Doc) and upgraded Google Sheets-style full modal spreadsheet editors (+ Google Sheet) with cloud link launch & export; and add complete project rename, multi-format export (.nmpack.zip / .md / .json), and import-as-new-project controls.",
+        vi: "Thêm chế độ Ban ngày / Ban đêm dịu mắt / Theo hệ thống đồng bộ thanh tiêu đề Windows; thay đồng bộ toàn bộ biểu tượng ứng dụng, thanh tác vụ và trình cài đặt bằng biểu tượng M trăng sao mới chuẩn Windows ICO đa phân giải (khắc phục lỗi hiện biểu tượng Electron); thêm ghi chú giọng nói, giấy nhớ màu, nhãn phân cấp & tự xếp cây Sơ đồ tư duy; bổ sung trình soạn thảo kiểu Google Docs và nâng cấp Google Sheets toàn màn hình; đồng thời bổ sung đổi tên, xuất nhiều định dạng và nhập thành dự án mới.",
+        zh: "新增「白天 / 夜间护眼 / 跟随系统」主题一键切换（侧边栏底部与设置页均可秒切，自动联动 Windows 标题栏与全站深色画布）；全新设计可爱**星月蓝金 M 图标**并重构标准 Windows 多分辨率混合 `icon.ico`（彻底修复任务栏退回「E」图标的问题，同步替换安装首页大图、安装进度栏右上角图标与托盘/官网图标）；思维导图新增 **🎤 语音记灵感**（边说边生成彩色便签、自动拆出「中心主题 → 一级 → 二级」多级分支或 Google 风格文档）、便签样式切换、层级徽章与一键「整理脑图树」；新增 **Google 文档大窗编辑器**（标题/待办/语音听写/云端链接直达/导出 `.doc` 与 `.md`）并升级 **Google 表格大窗编辑器**（`A/B/C` 列标、行号、TSV 一键粘回 Google Sheets、导出 `.csv`）；项目栏补齐**重命名项目、多格式导出（`.nmpack.zip` / `.md` / `.json`）与导入为全新项目**。",
+        ja: "ライト／目に優しいダーク／システム連動テーマ切替（Windowsタイトルバー自動同期）、月と星をあしらった新しいMアイコン＆Windows標準ハイブリッドICOによるタスクバー・インストーラー統一、マインドマップ音声入力・付箋カード・階層バッジ＆自動ツリー整列、Googleドキュメント風エディタ＆強化版スプレッドシートエディタ、プロジェクト名変更・複数形式エクスポート・新規プロジェクトインポートを追加しました。",
+      },
+    ],
+  },
+  {
     version: "1.0.22",
     date: "2026-12-30",
     bytes: null,

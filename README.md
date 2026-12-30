@@ -14,7 +14,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 [Tiếng Việt](docs/README-vi.md)
 
 ![license MIT](https://img.shields.io/badge/license-MIT-1B6B4B?style=flat-square)
-![version 1.0.22 · Holiday Edition](https://img.shields.io/badge/version-1.0.22%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![version 1.0.23 · Holiday Edition](https://img.shields.io/badge/version-1.0.23%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![macOS arm64 + x64](https://img.shields.io/badge/macOS-arm64%20%2B%20x64-1B6B4B?style=flat-square)
 ![Linux x64 experimental](https://img.shields.io/badge/Linux%20x64-experimental-5F5A52?style=flat-square)
@@ -23,7 +23,7 @@ New-muse is a free, open-source, security-hardened desktop app (Holiday Edition,
 
 > New-muse is an independent open-source derivative of [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), not affiliated with Meta or Muse. It runs locally on your own computer with zero telemetry and automatic GitHub Releases update checks verified by SHA-256. Following Muse's terms is your responsibility.
 
-**1.0.22 + Firefox Companion -Y (`v1.15.0-y`):** Mind-Map expandable Group department trays (drag employees in to auto-join/dock, 1-click Expand large cards below the group, drag out freely while keeping membership), dedicated **Canva** browser platform, and **Local Unpacked Chrome Extension Manager** (load MV2/MV3 extensions into Muse/Canva/ChatGPT/Flow windows with native Popup & Options menu), alongside PureRef-style drill-down Visual Moodboards (`+ Board`), editable Table nodes, global right-click AI chat, KeePass RAM autofill, Cookie burn-sync, and Firefox `-Y` bidirectional sync. Build from source in `desktop/`, or download installers & Firefox `-Y` under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.23 + Firefox Companion -Y (`v1.15.0-y`):** Day & Eye-Friendly Night Mode with native Windows titlebar sync, unified cute Moon & Stars glass-jelly M icons across taskbar & Inno Setup installer, Mind-Map Voice Dictation (`Voice Note`) + colorful Sticky Notes + L1/L2/L3 Auto Tree layout, Google Docs-style Document & upgraded Google Sheets-style full modal editors (with cloud link launch & `.doc`/`.md`/`.csv` export), and Project Rename + multi-format Project Export/Import, alongside expandable Group department trays, Canva & Local Chrome Extension Manager, PureRef Visual Moodboards, KeePass RAM autofill, Cookie burn-sync, and Firefox `-Y` bidirectional sync. Build from source in `desktop/`, or download installers & Firefox `-Y` under [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## One task, start to finish
 

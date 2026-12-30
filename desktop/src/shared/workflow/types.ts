@@ -22,7 +22,14 @@ export const WORKFLOW_DEFAULT_COOLDOWN_SEC = 60;
 export const WORKFLOW_MAX_RUN_STEPS = 40;
 export const WORKFLOW_DEDUP_WINDOW_MS = 5 * 60 * 1000;
 
-export type WorkflowNodeKind = "employee" | "group" | "input" | "output" | "asset" | "router" | "tool" | "idea" | "table" | "board";
+export type WorkflowNodeKind = "employee" | "group" | "input" | "output" | "asset" | "router" | "tool" | "idea" | "table" | "board" | "doc";
+
+export interface WorkflowDocData {
+  /** Structured Markdown body supporting H1/H2/H3, bullets, checkboxes and voice dictation. */
+  body: string;
+  /** Optional linked real Google Docs URL (`https://docs.google.com/document/...`). */
+  googleUrl?: string;
+}
 
 export type BoardBgTheme = "dark" | "charcoal" | "light";
 export type BoardNoteColor = "amber" | "sky" | "violet" | "emerald" | "rose" | "slate";
@@ -160,12 +167,16 @@ export interface WorkflowNodeConfig {
   ideaColor?: WorkflowIdeaColor;
   /** Local brainstorm Idea card workflow stage */
   ideaStage?: WorkflowIdeaStage;
+  /** Render Idea card with sticky-note pad styling (corner fold, warm note pad, quick voice append). */
+  stickyMode?: boolean;
   /** Local reference images / screenshot pack attached to an Idea or Asset card (`muse-media://ref/<refId>`). */
   attachments?: WorkflowNodeAttachment[];
-  /** Optional web source link (e.g. Pinterest pin, Google Sheet, inspiration URL). */
+  /** Optional web source link (e.g. Pinterest pin, Google Sheet, Google Doc, inspiration URL). */
   sourceUrl?: string;
-  /** Structured spreadsheet/table data for Mind-Map Table nodes (`kind === "table"`). */
+  /** Structured spreadsheet/table data for Mind-Map Table / Google Sheets nodes (`kind === "table"`). */
   tableData?: { columns: string[]; rows: string[][] };
+  /** Google Docs-style rich note/document data (`kind === "doc"`). */
+  docData?: WorkflowDocData;
   /** PureRef-style drill-down visual moodboard data (`kind === "board"`). */
   boardData?: WorkflowBoardData;
   /** Tone override for visual grouping */

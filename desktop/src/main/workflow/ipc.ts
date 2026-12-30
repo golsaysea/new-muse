@@ -4,6 +4,8 @@ import {
   arrangeBoardMasonry,
   buildMindMapPackManifest,
   DEFAULT_WORKFLOW_GRAPH_ID,
+  docToHtml,
+  docToMarkdown,
   exportMindMapToJson,
   exportMindMapToMarkdown,
   exportMindMapToOpml,
@@ -88,7 +90,7 @@ export interface WorkflowShell {
   pickDirectory(): Promise<string | null>;
   openFileDialog(kind: "batch" | "image" | "proxy" | "chat" | "employee" | "kdbx" | "keyfile" | "backup"): Promise<string | null>;
   pickFilesDialog?(kind: "mindmap" | "images" | "pack"): Promise<string[]>;
-  saveFileDialog?(defaultName: string, ext: "csv" | "zip" | "md" | "opml" | "json"): Promise<string | null>;
+  saveFileDialog?(defaultName: string, ext: "csv" | "zip" | "md" | "opml" | "json" | "html" | "doc"): Promise<string | null>;
   pickExecutable?(): Promise<string | null>;
 }
 
@@ -533,13 +535,25 @@ export class WorkflowIpc {
             plan.attachments = atts;
           }
         }
-        const res = w.importMindMapTree({ graphId, plans });
+        let targetGraphId = graphId;
+        let createdGraphId: string | null = null;
+        if (a.asNewProject === true) {
+          const fresh = w.createGraph({ name: parsed.title || "Imported Project", description: "" });
+          // Remove default starter intake node so the imported project starts clean
+          if (fresh.nodes.length > 0) {
+            w.deleteNodes(fresh.id, fresh.nodes.map((n) => n.id));
+          }
+          targetGraphId = fresh.id;
+          createdGraphId = fresh.id;
+        }
+        const res = w.importMindMapTree({ graphId: targetGraphId, plans });
         return {
           format: parsed.format,
           title: parsed.title,
           nodeCount: res.createdNodes.length,
           edgeCount: res.createdEdges.length,
           imageCount,
+          createdGraphId,
           rootNodeIds: res.createdNodes.filter((_n, idx) => plans[idx]?.parentTempId === null).map((n) => n.id),
         };
       }
@@ -689,6 +703,17 @@ export class WorkflowIpc {
           if (!ent.dir) mediaMap.set(ent.name.replace(/^\/+/, "").toLowerCase(), ent.data);
         }
 
+        let targetGraphId = graphId;
+        let createdGraphId: string | null = null;
+        if (a.asNewProject === true) {
+          const fresh = w.createGraph({ name: manifest.name || "Imported Pack", description: "" });
+          if (fresh.nodes.length > 0) {
+            w.deleteNodes(fresh.id, fresh.nodes.map((n) => n.id));
+          }
+          targetGraphId = fresh.id;
+          createdGraphId = fresh.id;
+        }
+
         const tempToReal = new Map<string, string>();
         let imageCount = 0;
         const createdIds: string[] = [];
@@ -728,11 +753,11 @@ export class WorkflowIpc {
             restoredBoardData = { ...pn.boardData, images: nextImages };
           }
           const created = w.createNode({
-            graphId,
+            graphId: targetGraphId,
             kind: pn.kind,
             title: pn.title,
-            x: startX + pn.x,
-            y: startY + pn.y,
+            x: (createdGraphId ? 80 : startX) + pn.x,
+            y: (createdGraphId ? 80 : startY) + pn.y,
             w: pn.w,
             h: pn.h,
             config: {
@@ -740,8 +765,10 @@ export class WorkflowIpc {
               ...(pn.content ? { content: pn.content } : {}),
               ...(pn.ideaColor ? { ideaColor: pn.ideaColor } : {}),
               ...(pn.ideaStage ? { ideaStage: pn.ideaStage } : {}),
+              ...(pn.stickyMode ? { stickyMode: true } : {}),
               ...(pn.sourceUrl ? { sourceUrl: pn.sourceUrl } : {}),
               ...(pn.tableData ? { tableData: pn.tableData } : {}),
+              ...(pn.docData ? { docData: pn.docData } : {}),
               ...(restoredBoardData ? { boardData: restoredBoardData } : {}),
               ...(attachments.length > 0 ? { attachments } : {}),
             },
@@ -757,7 +784,7 @@ export class WorkflowIpc {
           if (!fromNodeId || !toNodeId) continue;
           try {
             w.createEdge({
-              graphId,
+              graphId: targetGraphId,
               fromNodeId,
               fromPort: pe.fromPort,
               toNodeId,
@@ -777,6 +804,7 @@ export class WorkflowIpc {
           nodeCount: createdIds.length,
           edgeCount,
           imageCount,
+          createdGraphId,
           nodeIds: createdIds,
         };
       }
@@ -794,6 +822,34 @@ export class WorkflowIpc {
         if (!dest) return { saved: false, path: null };
         fs.writeFileSync(dest, csv, "utf8");
         return { saved: true, path: dest };
+      }
+
+      case "workflow.exportDoc": {
+        const graph = w.getGraph(graphId);
+        const node = graph.nodes.find((n) => n.id === String(a.nodeId));
+        if (!node || node.kind !== "doc" || !node.config.docData) {
+          throw new CommandError("找不到目标文档节点", "not_found");
+        }
+        const fmt = a.format === "md" ? "md" : a.format === "html" ? "html" : "doc";
+        const content = fmt === "md" ? docToMarkdown(node.title, node.config.docData) : docToHtml(node.title, node.config.docData);
+        const safeBase = node.title.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "-").trim() || "document";
+        if (!this.sh.saveFileDialog) return { saved: false, path: null, content };
+        const dest = await this.sh.saveFileDialog(`${safeBase}.${fmt}`, fmt);
+        if (!dest) return { saved: false, path: null };
+        fs.writeFileSync(dest, (fmt === "md" ? "" : "\uFEFF") + content, "utf8");
+        return { saved: true, path: dest };
+      }
+
+      case "workflow.spawnSpokenOutline": {
+        return w.spawnSpokenOutline({
+          graphId,
+          parentNodeId: a.parentNodeId === null || typeof a.parentNodeId === "string" ? (a.parentNodeId as string | null) : undefined,
+          text: String(a.text ?? ""),
+          stickyMode: Boolean(a.stickyMode),
+          ideaColor: typeof a.ideaColor === "string" ? (a.ideaColor as WorkflowIdeaColor) : undefined,
+          startX: typeof a.startX === "number" ? a.startX : undefined,
+          startY: typeof a.startY === "number" ? a.startY : undefined,
+        });
       }
     }
     throw new CommandError("Lệnh không hợp lệ", "unknown_command");

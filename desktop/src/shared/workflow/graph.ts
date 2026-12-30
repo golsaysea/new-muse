@@ -21,7 +21,7 @@ import type {
   WorkflowToolProvider,
   WorkflowTriggerMode,
 } from "./types";
-import { sanitizeBoardData, sanitizeTableData } from "../mindmapPack";
+import { sanitizeBoardData, sanitizeDocData, sanitizeTableData } from "../mindmapPack";
 import {
   WORKFLOW_CONTENT_MAX,
   WORKFLOW_DEFAULT_COOLDOWN_SEC,
@@ -50,6 +50,7 @@ export const DEFAULT_NODE_SIZE: Record<WorkflowNodeKind, { w: number; h: number 
   idea: { w: 240, h: 128 },
   table: { w: 320, h: 196 },
   board: { w: 300, h: 214 },
+  doc: { w: 284, h: 178 },
 };
 
 export const VALID_NODE_KINDS: ReadonlySet<WorkflowNodeKind> = new Set([
@@ -63,6 +64,7 @@ export const VALID_NODE_KINDS: ReadonlySet<WorkflowNodeKind> = new Set([
   "idea",
   "table",
   "board",
+  "doc",
 ]);
 
 export const VALID_IDEA_COLORS: ReadonlySet<WorkflowIdeaColor> = new Set([
@@ -390,6 +392,7 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
   } else if (kind === "idea") {
     out.ideaColor = VALID_IDEA_COLORS.has(src.ideaColor as WorkflowIdeaColor) ? (src.ideaColor as WorkflowIdeaColor) : "amber";
     out.ideaStage = VALID_IDEA_STAGES.has(src.ideaStage as WorkflowIdeaStage) ? (src.ideaStage as WorkflowIdeaStage) : "spark";
+    if (typeof src.stickyMode === "boolean") out.stickyMode = src.stickyMode;
     if (typeof src.collapsed === "boolean") out.collapsed = src.collapsed;
     if (typeof src.sourceUrl === "string") {
       const safe = safeExternalHttpUrl(src.sourceUrl);
@@ -414,6 +417,17 @@ export function sanitizeNodeConfig(kind: WorkflowNodeKind, raw: unknown): Workfl
     }
   } else if (kind === "table") {
     out.tableData = sanitizeTableData(src.tableData);
+    if (typeof src.sourceUrl === "string") {
+      const safe = safeExternalHttpUrl(src.sourceUrl);
+      if (safe) out.sourceUrl = safe;
+    }
+  } else if (kind === "doc") {
+    out.docData = sanitizeDocData(src.docData);
+    if (typeof src.sourceUrl === "string") {
+      const safe = safeExternalHttpUrl(src.sourceUrl);
+      if (safe) out.sourceUrl = safe;
+    }
+    if (out.docData.googleUrl && !out.sourceUrl) out.sourceUrl = out.docData.googleUrl;
   } else if (kind === "board") {
     out.boardData = sanitizeBoardData(src.boardData);
   }
@@ -435,6 +449,7 @@ export function nodePorts(kind: WorkflowNodeKind): readonly WorkflowPortSide[] {
     case "idea":
     case "table":
     case "board":
+    case "doc":
       return ["in", "out"];
     case "employee":
     case "group":
@@ -658,7 +673,7 @@ export function collectBranchContext(graph: Pick<WorkflowGraph, "nodes" | "edges
 
   const lines: string[] = [];
   for (const { node } of ordered) {
-    const body = (node.config.note || node.config.content || node.config.defaultBrief || "").trim();
+    const body = (node.config.docData?.body || node.config.note || node.config.content || node.config.defaultBrief || "").trim();
     const header = node.id === nodeId ? `★ ${node.title}` : `• ${node.title}`;
     lines.push(body ? `${header}\n${body}` : header);
   }
@@ -730,11 +745,12 @@ export function hiddenByCollapse(graph: Pick<WorkflowGraph, "nodes" | "edges">):
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const outgoing = new Map<string, string[]>();
   const incomingCount = new Map<string, number>();
+  const collapsibleChildKinds = new Set<WorkflowNodeKind>(["idea", "doc", "table", "board"]);
   for (const e of graph.edges) {
     if (!e.enabled || e.kind === "feedback" || e.kind === "asset") continue;
     const from = byId.get(e.fromNodeId);
     const to = byId.get(e.toNodeId);
-    if (!from || !to || to.kind !== "idea") continue;
+    if (!from || !to || !collapsibleChildKinds.has(to.kind)) continue;
     const list = outgoing.get(e.fromNodeId) ?? [];
     list.push(e.toNodeId);
     outgoing.set(e.fromNodeId, list);
@@ -1049,4 +1065,297 @@ export function extractBrowserActionsFromReply(
     }
   }
   return out;
+}
+
+// =================================================================================================
+// Build 6.17 (v1.0.23) — Mind-Map Hierarchy Depth, Auto Tree Layout & Spoken Voice Outline Parser
+// =================================================================================================
+
+const HIERARCHY_NODE_KINDS = new Set<WorkflowNodeKind>(["idea", "doc", "table", "board"]);
+
+/**
+ * Computes hierarchy depth (`0` = Center Topic / Root, `1` = Level 1 Branch, `2` = Level 2 Sub-branch, `3+` = Deep)
+ * for all content nodes (`idea`, `doc`, `table`, `board`) via enabled non-feedback/non-asset edges, safely guarded against cycles.
+ */
+export function computeIdeaDepthMap(
+  nodes: readonly WorkflowNode[],
+  edges: readonly WorkflowEdge[],
+): Map<string, number> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const children = new Map<string, string[]>();
+  const hasParent = new Set<string>();
+  for (const e of edges) {
+    if (!e.enabled || e.kind === "feedback" || e.kind === "asset") continue;
+    const from = byId.get(e.fromNodeId);
+    const to = byId.get(e.toNodeId);
+    if (!from || !to) continue;
+    if (!HIERARCHY_NODE_KINDS.has(from.kind) || !HIERARCHY_NODE_KINDS.has(to.kind)) continue;
+    const list = children.get(from.id) ?? [];
+    list.push(to.id);
+    children.set(from.id, list);
+    hasParent.add(to.id);
+  }
+  const depthMap = new Map<string, number>();
+  const contentNodes = nodes
+    .filter((n) => HIERARCHY_NODE_KINDS.has(n.kind))
+    .sort((a, b) => a.x - b.x || a.y - b.y);
+  const queue: { id: string; depth: number }[] = [];
+  for (const n of contentNodes) {
+    if (!hasParent.has(n.id)) {
+      depthMap.set(n.id, 0);
+      queue.push({ id: n.id, depth: 0 });
+    }
+  }
+  const bfs = () => {
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      if (cur.depth >= 12) continue;
+      for (const cid of children.get(cur.id) ?? []) {
+        if (!depthMap.has(cid)) {
+          depthMap.set(cid, cur.depth + 1);
+          queue.push({ id: cid, depth: cur.depth + 1 });
+        }
+      }
+    }
+  };
+  bfs();
+  // Pure cycles without an in-degree-0 root still get depth 0 on the leftmost node
+  for (const n of contentNodes) {
+    if (!depthMap.has(n.id)) {
+      depthMap.set(n.id, 0);
+      queue.push({ id: n.id, depth: 0 });
+      bfs();
+    }
+  }
+  return depthMap;
+}
+
+/**
+ * Automatically arranges content mind-map trees (`idea`, `doc`, `table`, `board`) into a crisp left-to-right
+ * hierarchical layout (Center Topic -> Level 1 -> Level 2 -> Level 3) without touching Employee/Group nodes.
+ */
+export function layoutIdeaHierarchy(
+  nodes: readonly WorkflowNode[],
+  edges: readonly WorkflowEdge[],
+  rootNodeId?: string | null,
+): { id: string; x: number; y: number }[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const childrenMap = new Map<string, string[]>();
+  const hasParent = new Set<string>();
+  for (const e of edges) {
+    if (!e.enabled || e.kind === "feedback" || e.kind === "asset") continue;
+    const from = byId.get(e.fromNodeId);
+    const to = byId.get(e.toNodeId);
+    if (!from || !to) continue;
+    if (!HIERARCHY_NODE_KINDS.has(from.kind) || !HIERARCHY_NODE_KINDS.has(to.kind)) continue;
+    const list = childrenMap.get(from.id) ?? [];
+    if (!list.includes(to.id)) list.push(to.id);
+    childrenMap.set(from.id, list);
+    hasParent.add(to.id);
+  }
+  for (const list of childrenMap.values()) {
+    list.sort((a, b) => (byId.get(a)?.y ?? 0) - (byId.get(b)?.y ?? 0));
+  }
+
+  let roots: WorkflowNode[];
+  if (rootNodeId && byId.has(rootNodeId) && HIERARCHY_NODE_KINDS.has(byId.get(rootNodeId)!.kind)) {
+    roots = [byId.get(rootNodeId)!];
+  } else {
+    roots = nodes
+      .filter((n) => HIERARCHY_NODE_KINDS.has(n.kind) && !hasParent.has(n.id))
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+  }
+  if (roots.length === 0) return [];
+
+  const colGap = 76;
+  const rowGap = 28;
+  const visitedMeasure = new Set<string>();
+  const spanCache = new Map<string, number>();
+
+  const measure = (id: string, depth = 0): number => {
+    if (spanCache.has(id)) return spanCache.get(id)!;
+    const node = byId.get(id);
+    if (!node) return 128;
+    const ownH = node.h || DEFAULT_NODE_SIZE[node.kind].h;
+    if (visitedMeasure.has(id) || depth > 12 || node.config.collapsed) {
+      spanCache.set(id, ownH);
+      return ownH;
+    }
+    visitedMeasure.add(id);
+    const kids = (childrenMap.get(id) ?? []).filter((cid) => !visitedMeasure.has(cid));
+    if (kids.length === 0) {
+      spanCache.set(id, ownH);
+      return ownH;
+    }
+    const kidsSpan = kids.reduce((sum, cid, i) => sum + measure(cid, depth + 1) + (i > 0 ? rowGap : 0), 0);
+    const total = Math.max(ownH, kidsSpan);
+    spanCache.set(id, total);
+    return total;
+  };
+
+  const moves: { id: string; x: number; y: number }[] = [];
+  const placed = new Set<string>();
+
+  const place = (id: string, leftX: number, topY: number, depth = 0) => {
+    if (placed.has(id) || depth > 12) return;
+    const node = byId.get(id);
+    if (!node) return;
+    placed.add(id);
+    const ownW = node.w || DEFAULT_NODE_SIZE[node.kind].w;
+    const ownH = node.h || DEFAULT_NODE_SIZE[node.kind].h;
+    const span = measure(id, depth);
+    const y = snapCoord(Math.max(24, topY + Math.max(0, (span - ownH) / 2)));
+    const x = snapCoord(Math.max(24, leftX));
+    moves.push({ id, x, y });
+    if (node.config.collapsed) return;
+    const kids = (childrenMap.get(id) ?? []).filter((cid) => !placed.has(cid));
+    let cursorY = topY;
+    for (const cid of kids) {
+      const kSpan = measure(cid, depth + 1);
+      place(cid, x + ownW + colGap, cursorY, depth + 1);
+      cursorY += kSpan + rowGap;
+    }
+  };
+
+  const baseX = Math.max(48, Math.min(...roots.map((r) => r.x)));
+  let cursorY = Math.max(48, Math.min(...roots.map((r) => r.y)));
+  for (const r of roots) {
+    const rSpan = measure(r.id, 0);
+    place(r.id, rootNodeId ? r.x : baseX, rootNodeId ? r.y : cursorY, 0);
+    cursorY += rSpan + rowGap * 2;
+  }
+  return moves;
+}
+
+export interface SpokenOutlineBranch {
+  title: string;
+  note: string;
+  subItems: { title: string; note: string }[];
+}
+
+export interface SpokenOutlinePlan {
+  rootTitle: string;
+  rootNote: string;
+  branches: SpokenOutlineBranch[];
+}
+
+/**
+ * Splits spoken voice dictation (or quick brainstorm text) into a clean Mind-Map hierarchy:
+ * Center Topic -> Level-1 Branches -> Level-2 Sub-branches.
+ */
+export function parseSpokenTextToOutline(rawText: string, fallbackTitle = "语音灵感主题"): SpokenOutlinePlan {
+  const cleaned = String(rawText || "").replace(/\r\n?/g, "\n").trim();
+  if (!cleaned) {
+    return { rootTitle: fallbackTitle, rootNote: "", branches: [] };
+  }
+
+  // Normalize lines; if single long dictated paragraph without newlines, split on Chinese/English sentence boundaries or ordinals
+  let rawLines = cleaned
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .filter((l) => l.trim().length > 0);
+
+  if (rawLines.length === 1) {
+    const single = rawLines[0]!;
+    const byOrdinal = single
+      .replace(/(?=(?:第[一二三四五六七八九十\d]+[点条步项部分]?|[一二三四五六七八九十]+、|\d+[.、)]))(?<!^)/g, "\n")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (byOrdinal.length >= 2) {
+      rawLines = byOrdinal;
+    } else {
+      const bySentence = single
+        .split(/[。！？；;!?]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (bySentence.length >= 2) rawLines = bySentence;
+    }
+  }
+
+  const stripMarker = (s: string) =>
+    s
+      .replace(/^\s*(?:#{1,4}\s+|[-*•+]\s+|\d{1,2}[.)、]\s*|[一二三四五六七八九十]+[、.．]\s*)/, "")
+      .trim();
+
+  // If indented hierarchy exists, honor indent depth (root -> L1 -> L2)
+  const hasIndent = rawLines.some((l) => /^\s{2,}/.test(l));
+  if (hasIndent && rawLines.length >= 2) {
+    const rootTitle = cleanSingleLine(stripMarker(rawLines[0]!), 72) || fallbackTitle;
+    const branches: SpokenOutlineBranch[] = [];
+    for (const line of rawLines.slice(1)) {
+      const indent = /^(\s*)/.exec(line)?.[1]?.replace(/\t/g, "  ").length ?? 0;
+      const body = stripMarker(line);
+      if (!body) continue;
+      if (indent >= 2 && branches.length > 0) {
+        const parent = branches[branches.length - 1]!;
+        if (parent.subItems.length < 6) {
+          parent.subItems.push({
+            title: cleanSingleLine(body.slice(0, 68), WORKFLOW_TITLE_MAX) || body.slice(0, 40),
+            note: body.length > 68 ? body.slice(0, 800) : "",
+          });
+        }
+      } else if (branches.length < 8) {
+        branches.push({
+          title: cleanSingleLine(body.slice(0, 68), WORKFLOW_TITLE_MAX) || body.slice(0, 40),
+          note: body.length > 68 ? body.slice(0, 800) : "",
+          subItems: [],
+        });
+      }
+    }
+    return { rootTitle, rootNote: "", branches };
+  }
+
+  // Flat list of spoken clauses: first clause is root if >= 3 items, otherwise synthesize root + branches
+  if (rawLines.length === 1) {
+    const only = stripMarker(rawLines[0]!);
+    return {
+      rootTitle: cleanSingleLine(only.slice(0, 64), WORKFLOW_TITLE_MAX) || fallbackTitle,
+      rootNote: only.length > 64 ? only.slice(0, 1800) : "",
+      branches: [],
+    };
+  }
+
+  const first = stripMarker(rawLines[0]!);
+  const rest = rawLines.slice(1).map(stripMarker).filter(Boolean);
+  const branches: SpokenOutlineBranch[] = [];
+  for (const item of rest.slice(0, 8)) {
+    // Allow "一级标题：子要点A，子要点B" or "标题 - 细节" to auto-split into L1 + L2
+    const colonIdx = item.search(/[:：]/);
+    if (colonIdx > 1 && colonIdx <= 36) {
+      const head = cleanSingleLine(item.slice(0, colonIdx), WORKFLOW_TITLE_MAX);
+      const tail = item.slice(colonIdx + 1).trim();
+      const subParts = tail
+        .split(/[、，,;；]+/)
+        .map((p) => p.trim())
+        .filter((p) => p.length >= 2);
+      if (subParts.length >= 2) {
+        branches.push({
+          title: head || cleanSingleLine(item.slice(0, 64), WORKFLOW_TITLE_MAX),
+          note: "",
+          subItems: subParts.slice(0, 5).map((p) => ({
+            title: cleanSingleLine(p.slice(0, 64), WORKFLOW_TITLE_MAX),
+            note: p.length > 64 ? p.slice(0, 600) : "",
+          })),
+        });
+        continue;
+      }
+      branches.push({
+        title: head || cleanSingleLine(item.slice(0, 64), WORKFLOW_TITLE_MAX),
+        note: tail.slice(0, 1000),
+        subItems: [],
+      });
+      continue;
+    }
+    branches.push({
+      title: cleanSingleLine(item.slice(0, 64), WORKFLOW_TITLE_MAX) || item.slice(0, 40),
+      note: item.length > 64 ? item.slice(0, 1000) : "",
+      subItems: [],
+    });
+  }
+  return {
+    rootTitle: cleanSingleLine(first.slice(0, 64), WORKFLOW_TITLE_MAX) || fallbackTitle,
+    rootNote: first.length > 64 ? first.slice(0, 1000) : "",
+    branches,
+  };
 }

@@ -1,6 +1,6 @@
 {
   "product": "New-muse",
-  "version": "1.0.22",
+  "version": "1.0.23",
   "date": "2026-12-30",
   "url": null,
   "sha256": null,
@@ -12,8 +12,8 @@
   },
   "notes": [
     {
-      "zh": "New-muse v1.0.22 × 火狐配套插件 v1.15.0-y：思维导图群组支持拖入自动入组收纳、点击「展开」在下方整齐展示完整员工大卡片（拖出自由摆放仍保组员关系）；新增 Canva 独立平台；设置页新增本地 Chrome 浏览器插件管理器（支持 Muse / Canva / GPT / Flow 窗口加载本地解压插件并一键弹出 Popup/Options）。",
-      "en": "New-muse v1.0.22 + Firefox Companion v1.15.0-y: Expandable Mind-Map Group department trays (drag employees in/out while preserving membership), dedicated Canva browser platform, and Local Unpacked Chrome Extension Manager for Muse/Canva/ChatGPT/Flow windows with native Popup & Options menu."
+      "zh": "New-muse v1.0.23 × 火狐配套插件 v1.15.0-y：新增护眼夜间/白天模式一键切换与标题栏同步；全面换装可爱星月新图标并彻底修复任务栏与安装器图标；思维导图新增语音记灵感、彩色便签、一级/二级自动整理树、Google 文档与升级版 Google 表格大窗编辑器，以及项目重命名与多格式导出/导入。",
+      "en": "New-muse v1.0.23 + Firefox Companion v1.15.0-y: Eye-friendly Night/Day theme switching with native titlebar sync, unified cute Moon & Stars app/taskbar/installer icons, Mind-Map Voice Notes, sticky notes & L1/L2 Auto Tree layout, Google Docs & Sheets editors, and full project rename & export/import."
     }
   ],
   "page": "https://golsaysea.github.io/new-muse/#download",

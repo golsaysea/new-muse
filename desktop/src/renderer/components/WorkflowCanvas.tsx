@@ -7,6 +7,7 @@ import {
   Cpu,
   Crown,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
   FileUp,
   Film,
@@ -23,8 +24,10 @@ import {
   Maximize2,
   MessageSquare,
   MessagesSquare,
+  Mic,
   Minus,
   MonitorPlay,
+  Network,
   Package,
   Pause,
   Play,
@@ -34,6 +37,7 @@ import {
   Settings2,
   ShieldCheck,
   Sparkles,
+  StickyNote,
   Table2,
   Trash2,
   Unlink,
@@ -54,9 +58,11 @@ import { getLocale, t } from "@shared/i18n";
 import {
   canConnectPorts,
   clampZoom,
+  computeIdeaDepthMap,
   DEFAULT_NODE_SIZE,
   DEFAULT_TOOL_WEB_URL,
   defaultBoardData,
+  defaultDocData,
   defaultTableData,
   groupTrayRect,
   hiddenByCollapse,
@@ -229,6 +235,11 @@ export interface WorkflowCanvasProps {
   onSendMindMapToMuse?: (mode: "node" | "branch" | "full", nodeId?: string | null) => void;
   onOpenImportMindMap?: () => void;
   onOpenBoard?: (nodeId: string) => void;
+  onOpenDoc?: (node: WorkflowNode) => void;
+  onOpenSheet?: (node: WorkflowNode) => void;
+  onOpenVoiceNote?: () => void;
+  onAutoLayoutTree?: () => void;
+  onToggleStickyMode?: (node: WorkflowNode) => void;
   onExportPack?: (nodeIds?: string[]) => void;
   onImportPack?: (mode: "pack" | "folder", pos?: WorkflowPoint) => void;
   onPickImagePackAt?: (mode: "files" | "folder", targetNodeId: string | null, pos?: WorkflowPoint) => void;
@@ -299,6 +310,11 @@ export function WorkflowCanvas({
   onSendMindMapToMuse,
   onOpenImportMindMap,
   onOpenBoard,
+  onOpenDoc,
+  onOpenSheet,
+  onOpenVoiceNote,
+  onAutoLayoutTree,
+  onToggleStickyMode,
   onExportPack,
   onImportPack,
   onPickImagePackAt,
@@ -400,14 +416,17 @@ export function WorkflowCanvas({
   const ideaChildCount = useMemo(() => {
     const m = new Map<string, number>();
     const allById = new Map(graph.nodes.map((n) => [n.id, n]));
+    const childKinds = new Set<WorkflowNodeKind>(["idea", "doc", "table", "board"]);
     for (const e of graph.edges) {
       if (!e.enabled || e.kind === "feedback" || e.kind === "asset") continue;
-      if (allById.get(e.toNodeId)?.kind === "idea") {
+      const target = allById.get(e.toNodeId);
+      if (target && childKinds.has(target.kind)) {
         m.set(e.fromNodeId, (m.get(e.fromNodeId) ?? 0) + 1);
       }
     }
     return m;
   }, [graph.nodes, graph.edges]);
+  const ideaDepthMap = useMemo(() => computeIdeaDepthMap(graph.nodes, graph.edges), [graph.nodes, graph.edges]);
 
   const canvasSize = useMemo(() => {
     let maxX = 1440;
@@ -855,6 +874,36 @@ export function WorkflowCanvas({
             <span>{graph.paused ? t("Luồng đang tạm dừng") : t("Luồng sẵn sàng")}</span>
           </button>
 
+          {onOpenVoiceNote && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 border border-rose-500/35 bg-rose-500/10 px-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 dark:text-rose-200"
+              icon={<Mic className="size-3.5" />}
+              onClick={onOpenVoiceNote}
+              title={getLocale() === "zh" ? "边说边记：语音生成彩色便签、一级/二级导图分支或 Google 风格文档" : "Voice dictation: speak to create sticky notes, L1/L2 branches, or docs"}
+            >
+              {getLocale() === "zh" ? "语音记灵感" : "Voice Note"}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+            icon={<StickyNote className="size-3.5" />}
+            onClick={() => {
+              const isZh = getLocale() === "zh";
+              onCreateNode({
+                kind: "idea",
+                title: isZh ? "新便签" : "Sticky Note",
+                ...centerNewPos(),
+                config: { ideaColor: "amber", ideaStage: "spark", stickyMode: true },
+              });
+            }}
+            title={getLocale() === "zh" ? "新建彩色便签笔记（可按 Tab 长出二级思路、支持语音追加）" : "Create colorful sticky note (press Tab for sub-branches)"}
+          >
+            {getLocale() === "zh" ? "+ 便签" : "+ Sticky"}
+          </Button>
           <Button
             size="sm"
             variant="ghost"
@@ -868,21 +917,51 @@ export function WorkflowCanvas({
           <Button
             size="sm"
             variant="ghost"
+            className="h-7 px-2 text-xs text-blue-700 hover:bg-blue-500/15 dark:text-blue-300"
+            icon={<FileText className="size-3.5" />}
+            onClick={() => {
+              const isZh = getLocale() === "zh";
+              onCreateNode({
+                kind: "doc",
+                title: isZh ? "新建 Google 文档" : "New Google Doc",
+                ...centerNewPos(),
+                config: { docData: defaultDocData(isZh) },
+              });
+            }}
+            title={getLocale() === "zh" ? "新建 Google 文档风格富文本笔记（支持标题/待办/语音听写/绑定云端链接/导出 .doc）" : "Create Google Docs-style document node (headings, checklist, voice, .doc export)"}
+          >
+            {getLocale() === "zh" ? "+ Google 文档" : "+ Doc"}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             className="h-7 px-2 text-xs text-teal-700 hover:bg-teal-500/15 dark:text-teal-300"
-            icon={<Table2 className="size-3.5" />}
+            icon={<FileSpreadsheet className="size-3.5" />}
             onClick={() => {
               const isZh = getLocale() === "zh";
               onCreateNode({
                 kind: "table",
-                title: isZh ? "新建表格" : "New Table",
+                title: isZh ? "新建 Google 表格" : "New Google Sheet",
                 ...centerNewPos(),
                 config: { tableData: defaultTableData(isZh) },
               });
             }}
-            title={getLocale() === "zh" ? "新建可编辑结构化表格节点（支持粘贴 Excel/谷歌表格并连线发给 AI）" : "Create editable table node (paste from Excel/Sheets & wire to AI)"}
+            title={getLocale() === "zh" ? "新建 Google Sheets 风格表格节点（大窗行列编辑、粘贴自动分列、绑定云端表格、导出 CSV）" : "Create Google Sheets-style table node"}
           >
-            {getLocale() === "zh" ? "+ 表格" : "+ Table"}
+            {getLocale() === "zh" ? "+ Google 表格" : "+ Sheet"}
           </Button>
+          {onAutoLayoutTree && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+              icon={<Network className="size-3.5" />}
+              onClick={onAutoLayoutTree}
+              title={getLocale() === "zh" ? "一键将所有便签/想法/文档整理成规整的一级/二级/三级思维导图树" : "Auto-arrange mind-map notes into a neat L1/L2/L3 hierarchy tree"}
+            >
+              {getLocale() === "zh" ? "整理脑图树" : "Auto Tree"}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"
@@ -1972,10 +2051,30 @@ export function WorkflowCanvas({
               }
 
               if (node.kind === "idea") {
+                const isZh = getLocale() === "zh";
                 const ic = (node.config.ideaColor ?? "amber") as WorkflowIdeaColor;
                 const st = (node.config.ideaStage ?? "spark") as WorkflowIdeaStage;
+                const isSticky = Boolean(node.config.stickyMode);
                 const sty = IDEA_COLOR_STYLE[ic] ?? IDEA_COLOR_STYLE.amber;
                 const childTotal = ideaChildCount.get(node.id) ?? 0;
+                const depth = ideaDepthMap.get(node.id) ?? 0;
+                const showLevelBadge = depth > 0 || childTotal > 0;
+                const levelLabel =
+                  depth === 0
+                    ? isZh ? "中心主题" : "Root"
+                    : depth === 1
+                      ? isZh ? "一级" : "L1"
+                      : depth === 2
+                        ? isZh ? "二级" : "L2"
+                        : isZh ? `${depth}级` : `L${depth}`;
+                const levelBadgeCls =
+                  depth === 0
+                    ? "bg-accent-soft text-accent-ink"
+                    : depth === 1
+                      ? "bg-sky-500/18 text-sky-800 dark:text-sky-200"
+                      : depth === 2
+                        ? "bg-violet-500/18 text-violet-800 dark:text-violet-200"
+                        : "bg-ink/10 text-ink-2";
                 const hiddenCount = collapsedCounts.get(node.id) ?? 0;
                 const isCollapsed = !!node.config.collapsed && hiddenCount > 0;
                 const atts: WorkflowNodeAttachment[] = node.config.attachments ?? [];
@@ -1996,23 +2095,35 @@ export function WorkflowCanvas({
                     onDoubleClick={() => onInspectNode(node.id)}
                     onContextMenu={(e) => openNodeMenu(e, node)}
                     className={cx(
-                      "absolute flex flex-col justify-between rounded-[14px] border-2 p-2.5 shadow-sm transition-shadow",
+                      "absolute flex flex-col justify-between border-2 p-2.5 shadow-sm transition-shadow",
+                      isSticky ? "rounded-[6px] border-dashed pt-3 shadow-md" : "rounded-[14px]",
                       sty.border,
                       sty.bg,
                       selected && "ring-2 ring-accent shadow-md",
                     )}
                   >
+                    {isSticky && (
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute -top-2 left-1/2 h-3.5 w-14 -translate-x-1/2 rounded-sm bg-amber-300/65 shadow-xs dark:bg-amber-400/35"
+                      />
+                    )}
                     {renderPort("in")}
                     {renderPort("out")}
                     <div className="flex items-start gap-2">
                       <span className={cx("flex size-7 shrink-0 items-center justify-center rounded-lg", sty.iconBg)}>
-                        {atts.length > 0 ? <ImageIcon className="size-4" /> : <Lightbulb className="size-4" />}
+                        {atts.length > 0 ? <ImageIcon className="size-4" /> : isSticky ? <StickyNote className="size-4" /> : <Lightbulb className="size-4" />}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="line-clamp-2 text-xs font-bold leading-snug text-ink">{node.title}</div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                          {showLevelBadge && (
+                            <span className={cx("inline-block rounded px-1.5 py-0.5 text-[9px] font-bold", levelBadgeCls)}>
+                              {levelLabel}
+                            </span>
+                          )}
                           <span className={cx("inline-block rounded px-1.5 py-0.5 text-[9px] font-semibold", sty.badge)}>
-                            {t(IDEA_STAGE_LABEL[st])}
+                            {isSticky ? (isZh ? "便签" : "Sticky") : t(IDEA_STAGE_LABEL[st])}
                           </span>
                           {atts.length > 0 && (
                             <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-800 dark:text-emerald-200">
@@ -2125,18 +2236,110 @@ export function WorkflowCanvas({
                 );
               }
 
+              if (node.kind === "doc") {
+                const isZh = getLocale() === "zh";
+                const dd = node.config.docData ?? defaultDocData(isZh);
+                const previewLines = dd.body
+                  .split("\n")
+                  .map((l) => l.replace(/^#+\s+/, "").trim())
+                  .filter(Boolean)
+                  .slice(0, 4);
+                const hasCloud = Boolean(dd.googleUrl || node.config.sourceUrl);
+                return (
+                  <div
+                    key={node.id}
+                    data-wf-node
+                    style={{ left: node.x, top: node.y, width: Math.max(node.w, 276), minHeight: Math.max(node.h, 168) }}
+                    onMouseDown={(e) => startNodeDrag(e, node)}
+                    onDoubleClick={(ev) => {
+                      ev.stopPropagation();
+                      if (onOpenDoc) onOpenDoc(node);
+                      else onInspectNode(node.id);
+                    }}
+                    onContextMenu={(e) => openNodeMenu(e, node)}
+                    className={cx(
+                      "absolute flex flex-col justify-between rounded-[14px] border-2 border-blue-500/55 bg-surface/95 p-2.5 shadow-sm",
+                      selected && "ring-2 ring-accent shadow-md",
+                    )}
+                  >
+                    {renderPort("in")}
+                    {renderPort("out")}
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-700 dark:text-blue-300">
+                        <FileText className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-ink">{node.title}</div>
+                        <div className="flex items-center gap-1.5 text-[10px] font-medium text-blue-700 dark:text-blue-300">
+                          <span>{isZh ? "Google 文档笔记" : "Google Doc"}</span>
+                          {hasCloud && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-blue-500/15 px-1 py-0.2 text-[9px]">
+                              <ExternalLink className="size-2.5" />
+                              {isZh ? "已连云端" : "Cloud"}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-2 rounded-lg border border-line/70 bg-canvas/60 px-2.5 py-2 text-[10px] leading-relaxed text-ink-2">
+                      {previewLines.length > 0 ? (
+                        previewLines.map((line, i) => (
+                          <div key={i} className="truncate">
+                            {line}
+                          </div>
+                        ))
+                      ) : (
+                        <div className="text-ink-3">{isZh ? "双击打开白纸文档编辑或语音听写..." : "Double-click to write or dictate..."}</div>
+                      )}
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          if (onOpenDoc) onOpenDoc(node);
+                          else onInspectNode(node.id);
+                        }}
+                        className="inline-flex h-5 items-center gap-1 rounded bg-blue-500/15 px-1.5 text-[10px] font-medium text-blue-800 hover:bg-blue-500/25 dark:text-blue-200"
+                      >
+                        <FileText className="size-2.5" />
+                        <span>{isZh ? "打开文档" : "Open Doc"}</span>
+                      </button>
+                      {onSendMindMapToMuse && (
+                        <button
+                          type="button"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onSendMindMapToMuse("branch", node.id);
+                          }}
+                          className="inline-flex h-5 items-center gap-1 rounded bg-sky-500/18 px-1.5 text-[10px] font-semibold text-sky-800 hover:bg-sky-500/28 dark:text-sky-200"
+                        >
+                          <Send className="size-2.5" />
+                          <span>{isZh ? "发给 Muse" : "Send Muse"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
               if (node.kind === "table") {
                 const isZh = getLocale() === "zh";
                 const td = node.config.tableData ?? defaultTableData(isZh);
                 const previewCols = td.columns.slice(0, 4);
                 const previewRows = td.rows.slice(0, 4);
+                const hasCloud = Boolean(node.config.sourceUrl);
                 return (
                   <div
                     key={node.id}
                     data-wf-node
                     style={{ left: node.x, top: node.y, width: Math.max(node.w, 300), minHeight: Math.max(node.h, 176) }}
                     onMouseDown={(e) => startNodeDrag(e, node)}
-                    onDoubleClick={() => onInspectNode(node.id)}
+                    onDoubleClick={(ev) => {
+                      ev.stopPropagation();
+                      if (onOpenSheet) onOpenSheet(node);
+                      else onInspectNode(node.id);
+                    }}
                     onContextMenu={(e) => openNodeMenu(e, node)}
                     className={cx(
                       "absolute flex flex-col justify-between rounded-[14px] border-2 border-teal-500/55 bg-surface/95 p-2.5 shadow-sm",
@@ -2147,14 +2350,22 @@ export function WorkflowCanvas({
                     {renderPort("out")}
                     <div className="flex items-center gap-2">
                       <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-teal-500/15 text-teal-700 dark:text-teal-300">
-                        <Table2 className="size-4" />
+                        <FileSpreadsheet className="size-4" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-bold text-ink">{node.title}</div>
-                        <div className="text-[10px] font-medium text-teal-700 dark:text-teal-300">
-                          {isZh
-                            ? `${td.rows.length} 行 · ${td.columns.length} 列`
-                            : `${td.rows.length} rows · ${td.columns.length} cols`}
+                        <div className="flex items-center gap-1.5 text-[10px] font-medium text-teal-700 dark:text-teal-300">
+                          <span>
+                            {isZh
+                              ? `Google 表格 · ${td.rows.length} 行 · ${td.columns.length} 列`
+                              : `Sheet · ${td.rows.length} rows · ${td.columns.length} cols`}
+                          </span>
+                          {hasCloud && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1 text-[9px]">
+                              <ExternalLink className="size-2.5" />
+                              {isZh ? "云端" : "Cloud"}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2187,12 +2398,13 @@ export function WorkflowCanvas({
                         type="button"
                         onClick={(ev) => {
                           ev.stopPropagation();
-                          onInspectNode(node.id);
+                          if (onOpenSheet) onOpenSheet(node);
+                          else onInspectNode(node.id);
                         }}
                         className="inline-flex h-5 items-center gap-1 rounded bg-teal-500/15 px-1.5 text-[10px] font-medium text-teal-800 hover:bg-teal-500/25 dark:text-teal-200"
                       >
-                        <Table2 className="size-2.5" />
-                        <span>{isZh ? "编辑表格" : "Edit Table"}</span>
+                        <FileSpreadsheet className="size-2.5" />
+                        <span>{isZh ? "大窗编辑表格" : "Open Sheet"}</span>
                       </button>
                       {onSendMindMapToMuse && (
                         <button
@@ -2655,14 +2867,54 @@ export function WorkflowCanvas({
                       setCtxMenu(null);
                     }}
                   />
+                  {onOpenVoiceNote && (
+                    <MenuBtn
+                      icon={<Mic className="size-3.5 text-rose-600" />}
+                      label={getLocale() === "zh" ? "语音记灵感 / 拆成一级二级分支…" : "Voice Note / L1-L2 Tree…"}
+                      onClick={() => {
+                        setCtxMenu(null);
+                        onOpenVoiceNote();
+                      }}
+                    />
+                  )}
                   <MenuBtn
-                    icon={<Table2 className="size-3.5 text-teal-600" />}
-                    label={getLocale() === "zh" ? "+ 新建表格节点（选题/分镜/排期表）" : "+ New Table Node (Sheet / Script)"}
+                    icon={<StickyNote className="size-3.5 text-amber-600" />}
+                    label={getLocale() === "zh" ? "+ 新建彩色便签" : "+ New Sticky Note"}
+                    onClick={() => {
+                      const isZh = getLocale() === "zh";
+                      onCreateNode({
+                        kind: "idea",
+                        title: isZh ? "新便签" : "Sticky Note",
+                        x: canvasPos.x,
+                        y: canvasPos.y,
+                        config: { ideaColor: "amber", ideaStage: "spark", stickyMode: true },
+                      });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<FileText className="size-3.5 text-blue-600" />}
+                    label={getLocale() === "zh" ? "+ 新建 Google 文档笔记（大窗编辑/语音/导出 .doc）" : "+ New Google Doc Note"}
+                    onClick={() => {
+                      const isZh = getLocale() === "zh";
+                      onCreateNode({
+                        kind: "doc",
+                        title: isZh ? "新建 Google 文档" : "New Google Doc",
+                        x: canvasPos.x,
+                        y: canvasPos.y,
+                        config: { docData: defaultDocData(isZh) },
+                      });
+                      setCtxMenu(null);
+                    }}
+                  />
+                  <MenuBtn
+                    icon={<FileSpreadsheet className="size-3.5 text-teal-600" />}
+                    label={getLocale() === "zh" ? "+ 新建 Google 表格（大窗表格/分列粘贴/导出 CSV）" : "+ New Google Sheet Node"}
                     onClick={() => {
                       const isZh = getLocale() === "zh";
                       onCreateNode({
                         kind: "table",
-                        title: isZh ? "新建表格" : "New Table",
+                        title: isZh ? "新建 Google 表格" : "New Google Sheet",
                         x: canvasPos.x,
                         y: canvasPos.y,
                         config: { tableData: defaultTableData(isZh) },
@@ -2670,6 +2922,16 @@ export function WorkflowCanvas({
                       setCtxMenu(null);
                     }}
                   />
+                  {onAutoLayoutTree && (
+                    <MenuBtn
+                      icon={<Network className="size-3.5 text-emerald-600" />}
+                      label={getLocale() === "zh" ? "一键整理一级/二级思维导图树" : "Auto-Layout Hierarchy Tree"}
+                      onClick={() => {
+                        setCtxMenu(null);
+                        onAutoLayoutTree();
+                      }}
+                    />
+                  )}
                   <MenuBtn
                     icon={<LayoutGrid className="size-3.5 text-indigo-600" />}
                     label={getLocale() === "zh" ? "+ 新建 PureRef 图片灵感板（可钻入放图写思路）" : "+ New PureRef Visual Board (Drill-Down)"}
@@ -3078,13 +3340,39 @@ export function WorkflowCanvas({
                   </>
                 )}
 
+                {node.kind === "doc" && (
+                  <>
+                    <MenuBtn
+                      icon={<FileText className="size-3.5 text-blue-600" />}
+                      label={getLocale() === "zh" ? "打开 Google 文档大窗编辑" : "Open Document Editor"}
+                      onClick={() => {
+                        if (onOpenDoc) onOpenDoc(node);
+                        else onInspectNode(node.id);
+                        setCtxMenu(null);
+                      }}
+                    />
+                    {onSendMindMapToMuse && (
+                      <MenuBtn
+                        icon={<Send className="size-3.5 text-sky-600" />}
+                        label={getLocale() === "zh" ? "发送此文档给 Muse AI" : "Send Doc to Muse AI"}
+                        onClick={() => {
+                          onSendMindMapToMuse("branch", node.id);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
+                    <div className="my-1 border-t border-line" />
+                  </>
+                )}
+
                 {node.kind === "table" && (
                   <>
                     <MenuBtn
-                      icon={<Table2 className="size-3.5 text-teal-600" />}
-                      label={getLocale() === "zh" ? "编辑表格内容" : "Edit Table Cells"}
+                      icon={<FileSpreadsheet className="size-3.5 text-teal-600" />}
+                      label={getLocale() === "zh" ? "打开 Google Sheets 大窗编辑" : "Open Spreadsheet Editor"}
                       onClick={() => {
-                        onInspectNode(node.id);
+                        if (onOpenSheet) onOpenSheet(node);
+                        else onInspectNode(node.id);
                         setCtxMenu(null);
                       }}
                     />
@@ -3115,6 +3403,20 @@ export function WorkflowCanvas({
 
                 {node.kind === "idea" && (
                   <>
+                    {onToggleStickyMode && (
+                      <MenuBtn
+                        icon={<StickyNote className="size-3.5 text-amber-600" />}
+                        label={
+                          node.config.stickyMode
+                            ? getLocale() === "zh" ? "切换为普通导图卡片" : "Switch to Standard Card"
+                            : getLocale() === "zh" ? "切换为彩色便签样式" : "Switch to Sticky Note Style"
+                        }
+                        onClick={() => {
+                          onToggleStickyMode(node);
+                          setCtxMenu(null);
+                        }}
+                      />
+                    )}
                     {onExportPack && (
                       <MenuBtn
                         icon={<Package className="size-3.5 text-violet-600" />}

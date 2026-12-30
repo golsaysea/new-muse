@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { shrinkImage } from "./imageFit";
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, net, Notification, safeStorage, screen, session, type Session, shell, systemPreferences, Tray, type WebContents } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, safeStorage, screen, session, type Session, shell, systemPreferences, Tray, type WebContents } from "electron";
 import { registerAllLocales } from "@content/locales/all";
 import { BRAND } from "../shared/brand";
 import { EVENT_BATCH_MS, HEARTBEAT_MS } from "../shared/constants";
@@ -286,7 +286,46 @@ async function boot(): Promise<void> {
     return isAudioOnlyMicPermission({ permission: perm, mediaType: details.mediaType });
   });
   session.defaultSession.setDevicePermissionHandler?.(() => false);
-  const icon = resourcePath("icon.png");
+  const icon = process.platform === "win32" ? resourcePath("icon.ico") : resourcePath("icon.png");
+  const iconPng = resourcePath("icon.png");
+  const applyWindowIcon = (win: BrowserWindow | null | undefined) => {
+    if (!win || win.isDestroyed() || process.platform !== "win32") return;
+    try {
+      const img = nativeImage.createFromPath(icon);
+      if (!img.isEmpty()) win.setIcon(img);
+    } catch {
+      /* keep constructor icon */
+    }
+  };
+  let activeThemeMode: "system" | "light" | "dark" = "system";
+  const isEffectiveDark = (mode: "system" | "light" | "dark" = activeThemeMode) =>
+    mode === "dark" || (mode === "system" && nativeTheme.shouldUseDarkColors);
+  const applyMainThemeChrome = (mode?: unknown) => {
+    if (mode === "light" || mode === "dark" || mode === "system") {
+      activeThemeMode = mode;
+      try {
+        nativeTheme.themeSource = mode;
+      } catch {
+        /* ignore */
+      }
+    }
+    const dark = isEffectiveDark();
+    const bg = dark ? "#101518" : "#F3F7F4";
+    const sym = dark ? "#EFECE6" : "#1C1A17";
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      try {
+        mainWindow.setBackgroundColor(bg);
+        if (process.platform !== "darwin") {
+          mainWindow.setTitleBarOverlay({ color: bg, symbolColor: sym, height: 44 });
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+  nativeTheme.on("updated", () => {
+    if (activeThemeMode === "system") applyMainThemeChrome("system");
+  });
   handleProtocols(path.join(__dirname, "..", "renderer"), {
     asset: async (id) => (await core, services.assetFile(id)),
     thumb: async (id) => (await core, services.thumbFor(id)),
@@ -404,7 +443,10 @@ async function boot(): Promise<void> {
   jobBus.setMaxListeners(0);
   const emit = (type: string, payload: unknown) => {
     if (type === "job" && payload) jobBus.emit("job", payload);
-    if (type === "settings" && payload) applyLocale((payload as { language?: unknown }).language);
+    if (type === "settings" && payload) {
+      applyLocale((payload as { language?: unknown }).language);
+      applyMainThemeChrome((payload as { themeMode?: unknown }).themeMode);
+    }
     const p = payload as { id?: string; accountId?: string } | null;
     const key = type === "notice" ? `notice:${++noticeSeq}` : `${type}:${p?.id ?? p?.accountId ?? ""}`;
     pending.delete(key);
@@ -810,7 +852,7 @@ async function boot(): Promise<void> {
         title: `${BRAND.name} — ${title}`,
         icon,
         autoHideMenuBar: true,
-        backgroundColor: "#F6F3EC",
+        backgroundColor: isEffectiveDark() ? "#101518" : "#F6F3EC",
         webPreferences: {
           session: part,
           sandbox: true,
@@ -819,6 +861,7 @@ async function boot(): Promise<void> {
           spellcheck: false,
         },
       });
+      applyWindowIcon(win);
       win.setMenu(null);
       win.webContents.setWebRTCIPHandlingPolicy(
         webrtcPolicyForWindow({ hasDedicatedProxy: !!boundProxy, windowVisible: true }),
@@ -1190,6 +1233,9 @@ async function boot(): Promise<void> {
     const wa = screen.getPrimaryDisplay().workAreaSize;
     const width = Math.min(state?.width ?? 1280, wa.width);
     const height = Math.min(state?.height ?? 820, wa.height);
+    const dark = isEffectiveDark();
+    const bg = dark ? "#101518" : "#F3F7F4";
+    const sym = dark ? "#EFECE6" : "#1C1A17";
     const w = new BrowserWindow({
       width: Math.max(1000, width),
       height: Math.max(680, height),
@@ -1198,10 +1244,10 @@ async function boot(): Promise<void> {
       show: false,
       title: BRAND.name,
       icon,
-      backgroundColor: "#F6F3EC",
+      backgroundColor: bg,
       ...(process.platform === "darwin"
         ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 16 } }
-        : { titleBarStyle: "hidden" as const, titleBarOverlay: { color: "#F6F3EC", symbolColor: "#1C1A17", height: 44 } }),
+        : { titleBarStyle: "hidden" as const, titleBarOverlay: { color: bg, symbolColor: sym, height: 44 } }),
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"),
         sandbox: true,
@@ -1211,6 +1257,7 @@ async function boot(): Promise<void> {
         webSecurity: true,
       },
     });
+    applyWindowIcon(w);
     // maximize() also shows a hidden window, so apply it only when the window is shown.
     let pendingMax = !!state?.maximized || wa.width < 1100 || wa.height < 720;
     w.on("show", () => {
@@ -1307,7 +1354,7 @@ async function boot(): Promise<void> {
     const id = toastId(++toastSeq);
     const n = WIN_ACTIVATION
       ? new Notification({ id, title, body, toastXml: buildToastXml({ title, body, route, iconUrl: pathToFileURL(icon).href, run: RUN_ID }) })
-      : new Notification({ id, title, body, icon, silent: false });
+      : new Notification({ id, title, body, icon: iconPng, silent: false });
     liveNotices.add(n);
     const release = () => liveNotices.delete(n);
     n.on("click", () => {
@@ -1546,7 +1593,7 @@ async function boot(): Promise<void> {
     copyFile,
     setLoginItem: (on) => {
       if (process.platform === "linux") setLinuxAutostart(on, logger);
-      else if (!TEST) app.setLoginItemSettings({ openAtLogin: on, args: ["--hidden"], name: "New-muse" });
+      else if (!TEST && app.isPackaged) app.setLoginItemSettings({ openAtLogin: on, args: ["--hidden"], name: "New-muse" });
     },
     dataDir: () => paths.roaming,
     previewStart: (id) => (TEST ? emit("preview", { accountId: id, dataUrl: "" }) : accounts.startPreview(id)),
@@ -1715,6 +1762,7 @@ async function boot(): Promise<void> {
     coord.setSetting("language", startUiLocale);
   }
   applyLocale(startUiLocale);
+  applyMainThemeChrome(coord.settings().themeMode);
   await coord.init({ deferSessionChecks: true });
   employees.recover();
   tasks.recover();

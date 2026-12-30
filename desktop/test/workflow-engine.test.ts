@@ -166,7 +166,7 @@ describe("WorkflowEngine, Tool Runners, Asset Sync & Rework Loop", () => {
     // Run end-to-end: Input -> Arena Image (saves PNG) -> Colab Motion (saves MP4) -> stops at QA Review Gate!
     const started = await engine.startRun({ entryNodeId: inputNode.id, inputText: "Snowy Christmas village" });
     expect(started.run.state).toBe("waiting_approval");
-    expect(started.steps.map((s) => s.nodeTitle)).toEqual(["Cổng tiếp nhận yêu cầu", "Arena Image", "Colab Motion", "QA Review"]);
+    expect(started.steps.map((s) => s.nodeTitle)).toEqual([inputNode.title, "Arena Image", "Colab Motion", "QA Review"]);
     const pending = started.approvals.find((a) => a.state === "pending" && a.reason === "review_gate")!;
     expect(pending).toBeTruthy();
     expect(pending.files.some((f) => f.kind === "video" && f.name.endsWith("scene1.mp4"))).toBe(true);

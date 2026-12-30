@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { getLocale, localeTag, setLocale, type Locale } from "@shared/i18n";
 import type { Snapshot } from "@shared/types";
 import { HubTopBar, Sidebar, SystemBanners, TitleBar, Toasts } from "./components/Chrome";
+import { applyDocumentTheme, readStoredThemeMode } from "./components/ThemeSwitch";
 import { GlobalQuickOverlays } from "./components/QuickAccountPopovers";
 import { Confirm } from "./components/Overlay";
 import { Button, Spinner } from "./components/ui";
@@ -110,9 +111,22 @@ function useLanguage(): Locale {
   return lang;
 }
 
+function useThemeMode() {
+  const mode = useUi((s) => s.snap?.settings.themeMode) ?? readStoredThemeMode();
+  useEffect(() => {
+    applyDocumentTheme(mode);
+    if (mode !== "system" || typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyDocumentTheme("system");
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, [mode]);
+}
+
 export function App() {
   useBoot();
   useDisplayMode();
+  useThemeMode();
   const lang = useLanguage();
   const ready = useUi((s) => s.ready);
   const bootError = useUi((s) => s.bootError);

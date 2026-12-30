@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { getLocale } from "../../shared/i18n";
 import { checkProfileOp, MEMORY_DIR, SKILLS_DIR } from "../../shared/employee/scope";
 import {
   boundingBoxOfNodes,
@@ -13,6 +14,7 @@ import {
   DEFAULT_TOOL_MODEL,
   DEFAULT_WORKFLOW_GRAPH_ID,
   edgeCreatesCycle,
+  parseSpokenTextToOutline,
   sanitizeEdgeLabel,
   sanitizeKeyword,
   sanitizeNodeConfig,
@@ -68,6 +70,7 @@ const DEFAULT_TITLE_BY_KIND: Record<WorkflowNodeKind, string> = {
   idea: "Ý tưởng mới",
   table: "Bảng dữ liệu",
   board: "Bảng ảnh cảm hứng",
+  doc: "Google 文档",
 };
 
 const TONES = ["crimson", "pine", "amber", "sky", "violet", "teal"] as const;
@@ -145,7 +148,7 @@ export class WorkflowService {
       this.store.insertNode({
         graphId: created.id,
         kind: "input",
-        title: "Cổng tiếp nhận yêu cầu",
+        title: getLocale() === "zh" ? "需求接收口" : "Request Intake",
         x: 64,
         y: 160,
         w: DEFAULT_NODE_SIZE.input.w,
@@ -436,9 +439,10 @@ export class WorkflowService {
   private seedDefaultGraph(): WorkflowGraph {
     const t0 = this.now();
     return this.store.tx(() => {
+      const isZh = getLocale() === "zh";
       const created = this.store.createGraph({
         id: DEFAULT_WORKFLOW_GRAPH_ID,
-        name: "Sơ đồ vận hành đội ngũ AI",
+        name: isZh ? "AI 团队思维导图" : "AI Team Mind Map",
         description: "",
         paused: false,
         viewport: { x: 0, y: 0, zoom: 0.92 },
@@ -456,7 +460,7 @@ export class WorkflowService {
       const inputNode = this.store.insertNode({
         graphId: created.id,
         kind: "input",
-        title: "Cổng tiếp nhận yêu cầu",
+        title: isZh ? "需求接收口" : "Request Intake",
         x: 64,
         y: 160,
         w: DEFAULT_NODE_SIZE.input.w,
@@ -1011,6 +1015,154 @@ export class WorkflowService {
     const next = this.decorateGraph(this.store.getGraph(graph.id)!);
     this.emitGraph(next);
     return { graph: next, createdNodes };
+  }
+
+  /**
+   * Parses spoken voice dictation text into a Center Topic -> Level-1 -> Level-2 Mind-Map hierarchy
+   * (or sticky note card) and inserts all nodes & connectors atomically.
+   */
+  spawnSpokenOutline(input: {
+    graphId?: string;
+    parentNodeId?: string | null;
+    text: string;
+    stickyMode?: boolean;
+    ideaColor?: WorkflowIdeaColor;
+    startX?: number;
+    startY?: number;
+  }): { graph: WorkflowGraph; createdNodes: WorkflowNode[]; rootNodeId: string } {
+    const graph = this.getGraph(input.graphId ?? DEFAULT_WORKFLOW_GRAPH_ID);
+    const plan = parseSpokenTextToOutline(input.text, getLocale() === "zh" ? "语音灵感" : "Voice Idea");
+    const t0 = this.now();
+    const palette: WorkflowIdeaColor[] = ["amber", "sky", "violet", "emerald", "rose", "slate"];
+    const w = DEFAULT_NODE_SIZE.idea.w;
+    const h = DEFAULT_NODE_SIZE.idea.h;
+    const colStep = w + 76;
+    const rowGap = 28;
+    const parent = input.parentNodeId ? graph.nodes.find((n) => n.id === input.parentNodeId) ?? null : null;
+    const baseX = snapCoord(
+      typeof input.startX === "number"
+        ? input.startX
+        : parent
+          ? parent.x + parent.w + 80
+          : Math.max(80, ...graph.nodes.map((n) => n.x)) > 80
+            ? 80
+            : 112,
+    );
+    const baseY = snapCoord(
+      typeof input.startY === "number"
+        ? input.startY
+        : parent
+          ? parent.y
+          : graph.nodes.length > 0
+            ? Math.max(...graph.nodes.map((n) => n.y + n.h)) + 64
+            : 120,
+    );
+
+    const createdNodes: WorkflowNode[] = [];
+    let rootId = "";
+
+    const wire = (fromId: string, toId: string) => {
+      this.store.insertEdge({
+        graphId: graph.id,
+        fromNodeId: fromId,
+        fromPort: "out",
+        toNodeId: toId,
+        toPort: "in",
+        kind: "flow",
+        label: "",
+        triggerMode: "manual",
+        conditionKeyword: "",
+        promptTemplate: "",
+        maxLoops: 1,
+        cooldownSec: 0,
+        enabled: true,
+        now: t0,
+      });
+    };
+
+    this.store.tx(() => {
+      const branchSpans = plan.branches.map((b) => Math.max(1, b.subItems.length) * (h + rowGap) - rowGap);
+      const totalSpan =
+        branchSpans.length > 0 ? branchSpans.reduce((a, b) => a + b, 0) + (branchSpans.length - 1) * rowGap : h;
+      const rootNode = this.store.insertNode({
+        graphId: graph.id,
+        kind: "idea",
+        title: sanitizeNodeTitle(plan.rootTitle, getLocale() === "zh" ? "语音灵感" : "Voice Idea"),
+        refId: null,
+        x: baseX,
+        y: snapCoord(baseY + Math.max(0, (totalSpan - h) / 2)),
+        w,
+        h,
+        config: sanitizeNodeConfig("idea", {
+          note: plan.rootNote,
+          ideaColor: input.ideaColor ?? "amber",
+          ideaStage: "spark",
+          stickyMode: Boolean(input.stickyMode),
+          collapsed: false,
+        }),
+        now: t0,
+      });
+      rootId = rootNode.id;
+      createdNodes.push(rootNode);
+      if (parent && parent.kind !== "asset") {
+        wire(parent.id, rootNode.id);
+      }
+
+      let cursorY = baseY;
+      plan.branches.forEach((b, bIdx) => {
+        const span = branchSpans[bIdx] ?? h;
+        const bColor = input.ideaColor ?? palette[(bIdx + 1) % palette.length]!;
+        const bNode = this.store.insertNode({
+          graphId: graph.id,
+          kind: "idea",
+          title: sanitizeNodeTitle(b.title, getLocale() === "zh" ? "一级分支" : "Branch"),
+          refId: null,
+          x: snapCoord(baseX + colStep),
+          y: snapCoord(cursorY + Math.max(0, (span - h) / 2)),
+          w,
+          h,
+          config: sanitizeNodeConfig("idea", {
+            note: b.note,
+            ideaColor: bColor,
+            ideaStage: "spark",
+            stickyMode: Boolean(input.stickyMode),
+            collapsed: false,
+          }),
+          now: t0,
+        });
+        createdNodes.push(bNode);
+        wire(rootNode.id, bNode.id);
+
+        b.subItems.forEach((sub, sIdx) => {
+          const sNode = this.store.insertNode({
+            graphId: graph.id,
+            kind: "idea",
+            title: sanitizeNodeTitle(sub.title, getLocale() === "zh" ? "二级要点" : "Sub-idea"),
+            refId: null,
+            x: snapCoord(baseX + colStep * 2),
+            y: snapCoord(cursorY + sIdx * (h + rowGap)),
+            w,
+            h,
+            config: sanitizeNodeConfig("idea", {
+              note: sub.note,
+              ideaColor: bColor,
+              ideaStage: "spark",
+              stickyMode: Boolean(input.stickyMode),
+              collapsed: false,
+            }),
+            now: t0,
+          });
+          createdNodes.push(sNode);
+          wire(bNode.id, sNode.id);
+        });
+
+        cursorY += span + rowGap;
+      });
+    });
+
+    const next = this.decorateGraph(this.store.getGraph(graph.id)!);
+    this.emitGraph(next);
+    return { graph: next, createdNodes, rootNodeId: rootId };
   }
 
   /**

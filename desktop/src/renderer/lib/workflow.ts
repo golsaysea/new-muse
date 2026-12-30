@@ -144,6 +144,20 @@ export function useWorkflowProjects() {
     [reloadProjects],
   );
 
+  const renameProject = useCallback(
+    async (graphId: string, name: string, description?: string) => {
+      const updated = await call<WorkflowGraph>(
+        "workflow.updateGraph",
+        { graphId, name, ...(description !== undefined ? { description } : {}) },
+        { quiet: true },
+      );
+      if (graphId === activeGraphId) setActiveGraph(updated);
+      await reloadProjects();
+      return updated;
+    },
+    [activeGraphId, reloadProjects],
+  );
+
   const deleteProject = useCallback(
     async (graphId: string) => {
       const res = await call<{ deleted: boolean; nextGraphId: string }>("workflow.deleteGraph", { graphId }, { quiet: true });
@@ -163,6 +177,7 @@ export function useWorkflowProjects() {
     templates,
     switchProject,
     createProject,
+    renameProject,
     duplicateProject,
     deleteProject,
     reloadProjects,

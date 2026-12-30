@@ -12,6 +12,7 @@ import { accountStatus, cx } from "../lib/ui";
 import { Avatar } from "./Avatar";
 import { openAvatarContextMenu } from "./QuickAccountPopovers";
 import { LanguageSwitch, LanguageToggle } from "./LanguageSwitch";
+import { ThemeSwitch, ThemeToggle } from "./ThemeSwitch";
 import { SidebarCredit } from "./MakerCredit";
 import { useOverlays } from "./Overlay";
 import { Button, IconButton } from "./ui";
@@ -209,11 +210,13 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         </div>
       )}
       {collapsed ? (
-        <div className="flex justify-center pb-3 pt-1">
+        <div className="flex flex-col items-center gap-1 pb-3 pt-1">
+          <ThemeToggle />
           <LanguageToggle origin="sidebar" />
         </div>
       ) : (
-        <div className="px-5 pb-3 pt-2">
+        <div className="flex flex-col gap-2 px-5 pb-3 pt-2">
+          <ThemeSwitch compact />
           <LanguageSwitch origin="sidebar" compact />
         </div>
       )}

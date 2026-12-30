@@ -14,7 +14,7 @@ New-muse là ứng dụng máy tính mã nguồn mở, tăng cường bảo mậ
 [English](../README.md)
 
 ![giấy phép MIT](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-1B6B4B?style=flat-square)
-![phiên bản 1.0.22 · Giáng Sinh](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.0.22%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
+![phiên bản 1.0.23 · Giáng Sinh](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.0.23%20%C2%B7%20Holiday%20Edition-B4232C?style=flat-square)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-1B6B4B?style=flat-square)
 ![Linux x64 thử nghiệm](https://img.shields.io/badge/Linux%20x64-th%E1%BB%AD%20nghi%E1%BB%87m-5F5A52?style=flat-square)
 
@@ -22,7 +22,7 @@ New-muse là ứng dụng máy tính mã nguồn mở, tăng cường bảo mậ
 
 > New-muse phát triển độc lập từ dự án mã nguồn mở [Muse4AI](https://github.com/andrew-babo/muse4ai) (MIT), không liên kết với Meta hay Muse. Không có telemetry hay máy chủ trung gian; tự động kiểm tra bản phát hành mới từ GitHub Releases kèm xác thực SHA-256. Bạn tự chịu trách nhiệm tuân thủ điều khoản của Muse.
 
-**1.0.22 + Firefox Companion -Y (`v1.15.0-y`):** Mở rộng thẻ nhóm thành thẻ nhân viên lớn ngay dưới nhóm (kéo vào tự gia nhập, kéo ra vẫn giữ thành viên), thêm nền tảng **Canva** độc lập & **Trình quản lý tiện ích Chrome cục bộ** (hỗ trợ MV2/MV3 + mở nhanh Popup/Options cho Muse & Canva), cùng Bảng ảnh PureRef (+ Board), nút Bảng tính, KeePass RAM, Cookie tự huỷ và đồng bộ Firefox -Y. Tự build trong `desktop/` hoặc tải bản cài tại [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
+**1.0.23 + Firefox Companion -Y (`v1.15.0-y`):** Chế độ Ban ngày / Ban đêm dịu mắt đồng bộ thanh tiêu đề Windows, bộ biểu tượng M trăng sao mới đồng bộ từ trình cài đặt tới thanh tác vụ, ghi chú giọng nói & giấy nhớ màu + nhánh cấp 1/2/3 tự sắp cây trên Sơ đồ tư duy, trình soạn thảo kiểu Google Docs & Google Sheets toàn màn hình, cùng đổi tên & xuất/nhập dự án đầy đủ. Tự build trong `desktop/` hoặc tải bản cài tại [GitHub Releases](https://github.com/golsaysea/new-muse/releases).
 
 ## Bắt đầu nhanh
 

@@ -406,6 +406,7 @@ export type ApiAccess = "local" | "lan" | "cloudflare_quick" | "cloudflare_named
 export type ApiDomainProxy = "managed" | "external";
 /** read ⊂ generate ⊂ staff (Build 4.0: manage employees). */
 export type ApiScope = "generate" | "read" | "staff";
+export type ThemeMode = "system" | "light" | "dark";
 
 export interface Settings {
   onboardingStep: number; // 0..4, 4 = done
@@ -417,6 +418,8 @@ export interface Settings {
   notifications: boolean;
   launchAtLogin: boolean;
   displayMode: DisplayMode | "auto";
+  /** Build 6.17 (v1.0.23) — Day / Night / Follow System UI theme. */
+  themeMode: ThemeMode;
   lastRoute: string;
   closeToTrayExplained: boolean;
   /** R23 — API off by default; these three persist across restarts. */

@@ -1719,6 +1719,15 @@ function NodeInspector({
       })()}
 
       <Field label={node.kind === "idea" ? t("Nội dung ý tưởng / dàn ý chi tiết") : t("Ghi chú hiển thị trên thẻ")} htmlFor="wf-node-note">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <VoiceInputButton
+            compact
+            onText={(spoken) => setNote((prev) => mergeDictatedText(prev, spoken))}
+          />
+          <span className="text-[10px] text-ink-3">
+            {getLocale() === "zh" ? "点麦克风直接语音追加笔记" : "Click mic to dictate"}
+          </span>
+        </div>
         <TextArea id="wf-node-note" rows={node.kind === "idea" ? 6 : 2} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
     </div>

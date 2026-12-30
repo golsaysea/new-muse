@@ -327,7 +327,7 @@ export const COMMANDS = {
   }),
   "workflow.createNode": z.object({
     graphId: id.optional(),
-    kind: z.enum(["employee", "group", "input", "output", "asset", "router", "tool", "idea", "table", "board"]),
+    kind: z.enum(["employee", "group", "input", "output", "asset", "router", "tool", "idea", "table", "board", "doc"]),
     title: z.string().max(120).optional(),
     refId: id.nullable().optional(),
     parentNodeId: id.nullable().optional(),
@@ -479,6 +479,7 @@ export const COMMANDS = {
     graphId: id.optional(),
     mode: z.enum(["file", "text"]).optional(),
     text: z.string().max(500_000).optional(),
+    asNewProject: z.boolean().optional(),
     startX: z.number().optional(),
     startY: z.number().optional(),
   }),
@@ -494,12 +495,27 @@ export const COMMANDS = {
   "workflow.importPack": z.object({
     graphId: id.optional(),
     mode: z.enum(["pack", "folder"]).optional(),
+    asNewProject: z.boolean().optional(),
     startX: z.number().optional(),
     startY: z.number().optional(),
   }),
   "workflow.exportTableCsv": z.object({
     graphId: id.optional(),
     nodeId: id,
+  }),
+  "workflow.exportDoc": z.object({
+    graphId: id.optional(),
+    nodeId: id,
+    format: z.enum(["md", "html", "doc"]).optional(),
+  }),
+  "workflow.spawnSpokenOutline": z.object({
+    graphId: id.optional(),
+    parentNodeId: id.nullable().optional(),
+    text: z.string().min(1).max(20_000),
+    stickyMode: z.boolean().optional(),
+    ideaColor: z.enum(["amber", "sky", "violet", "emerald", "rose", "slate"]).optional(),
+    startX: z.number().optional(),
+    startY: z.number().optional(),
   }),
   // Build 6.8 (v1.0.12) — Multi-platform External Account Pool & Jobs (ChatGPT, Flow/Google, Arena AI, Hedra, Canva, Social/Web)
   "extAccount.list": z.object({ platform: z.enum(["chatgpt", "google_flow", "arena_ai", "hedra", "canva", "social"]).optional() }),
@@ -743,6 +759,7 @@ export const SETTINGS_VALIDATORS: Record<string, z.ZodTypeAny> = {
   notifications: z.boolean(),
   launchAtLogin: z.boolean(),
   displayMode: z.enum(["auto", "full", "light", "solid"]),
+  themeMode: z.enum(["system", "light", "dark"]),
   onboardingStep: z.number().int().min(0).max(4),
   riskAccepted: z.boolean(),
   lastRoute: z.string().max(300),

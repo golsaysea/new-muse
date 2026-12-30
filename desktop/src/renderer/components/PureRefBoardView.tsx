@@ -836,6 +836,12 @@ export function PureRefBoardView({
           <Button size="sm" variant="ghost" icon={<StickyNote className="size-3.5 text-amber-500" />} onClick={() => addNoteAt()}>
             {L("+ 思路便签", "+ Note")}
           </Button>
+          <VoiceInputButton
+            compact
+            onText={(spoken) => {
+              if (spoken.trim()) addNoteAt(undefined, spoken.trim(), "amber");
+            }}
+          />
           <Button size="sm" variant="ghost" icon={<Frame className="size-3.5 text-sky-500" />} onClick={() => addSectionAt()}>
             {L("+ 分区框", "+ Section")}
           </Button>

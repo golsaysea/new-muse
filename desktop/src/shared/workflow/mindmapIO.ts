@@ -1,5 +1,5 @@
 import { cleanMultiLine, cleanSingleLine, DEFAULT_NODE_SIZE, safeExternalHttpUrl, snapCoord } from "./graph";
-import { boardToMuseSummary, tableToMarkdown } from "../mindmapPack";
+import { boardToMuseSummary, docToMarkdown, tableToMarkdown } from "../mindmapPack";
 import {
   WORKFLOW_TITLE_MAX,
   type WorkflowGraph,
@@ -493,7 +493,7 @@ function graphToForest(graph: Pick<WorkflowGraph, "nodes" | "edges">): MindMapTr
       const k = walk(cid, depth + 1);
       if (k) kids.push(k);
     }
-    const note = (n.config.note || n.config.content || n.config.defaultBrief || "").trim();
+    const note = (n.config.docData?.body || n.config.note || n.config.content || n.config.defaultBrief || "").trim();
     return {
       title: n.title,
       ...(note ? { note } : {}),
@@ -539,6 +539,21 @@ export function exportMindMapToMarkdown(graph: Pick<WorkflowGraph, "name" | "nod
     for (const c of node.children) emit(c, depth + 1);
   };
   for (const r of roots) emit(r, 0);
+  const tables = graph.nodes.filter((n) => n.kind === "table" && n.config.tableData);
+  if (tables.length > 0) {
+    lines.push("");
+    for (const tn of tables) {
+      lines.push(tableToMarkdown(tn.title, tn.config.tableData!));
+      lines.push("");
+    }
+  }
+  const docs = graph.nodes.filter((n) => n.kind === "doc" && n.config.docData);
+  if (docs.length > 0) {
+    lines.push("");
+    for (const dn of docs) {
+      lines.push(docToMarkdown(dn.title, dn.config.docData!));
+    }
+  }
   return lines.join("\n").trim() + "\n";
 }
 
@@ -787,7 +802,7 @@ export function collectMindMapPackageForMuse(
     }
   } else if (opts.mode === "branch" && opts.nodeId && byId.has(opts.nodeId)) {
     // Walk upstream AND downstream across idea/input/asset nodes (stopping when hitting an employee/group, which becomes suggestedTarget!)
-    const contentKinds = new Set(["idea", "table", "board", "input", "asset", "output"]);
+    const contentKinds = new Set(["idea", "table", "board", "doc", "input", "asset", "output"]);
     const queue = [opts.nodeId];
     includedIds.add(opts.nodeId);
     while (queue.length > 0 && includedIds.size < 120) {
@@ -818,7 +833,7 @@ export function collectMindMapPackageForMuse(
   } else {
     // Full mind map: include all idea / input / asset nodes; also suggest first wired employee or group
     for (const n of graph.nodes) {
-      if (n.kind === "idea" || n.kind === "table" || n.kind === "board" || n.kind === "asset" || (n.kind === "input" && (n.config.defaultBrief || n.config.note))) {
+      if (n.kind === "idea" || n.kind === "table" || n.kind === "board" || n.kind === "doc" || n.kind === "asset" || (n.kind === "input" && (n.config.defaultBrief || n.config.note))) {
         includedIds.add(n.id);
       } else if (n.kind === "group" || n.kind === "employee") {
         pickTargetFromNode(n);

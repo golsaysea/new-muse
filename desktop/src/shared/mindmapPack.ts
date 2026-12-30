@@ -5,6 +5,7 @@ import type {
   BoardNoteItem,
   BoardSectionItem,
   WorkflowBoardData,
+  WorkflowDocData,
   WorkflowEdge,
   WorkflowEdgeKind,
   WorkflowIdeaColor,
@@ -153,6 +154,153 @@ export function tableToCsv(table: WorkflowTableData, withBom = true): string {
     ...clean.rows.map((r) => r.map(escapeCsvCell).join(",")),
   ];
   return (withBom ? "\uFEFF" : "") + lines.join("\r\n");
+}
+
+/** Exports a Table Node to tab-separated TSV ready to paste directly into Google Sheets or Excel. */
+export function tableToTsv(table: WorkflowTableData): string {
+  const clean = sanitizeTableData(table);
+  const cleanCell = (v: string) => String(v ?? "").replace(/\t/g, " ").replace(/\r?\n/g, " / ");
+  return [
+    clean.columns.map(cleanCell).join("\t"),
+    ...clean.rows.map((r) => r.map(cleanCell).join("\t")),
+  ].join("\n");
+}
+
+// =================================================================================================
+// Google Docs-style Rich Document Node (`kind === "doc"`) — Sanitizer, Markdown & Word/Docs HTML
+// =================================================================================================
+
+export const MAX_DOC_BODY_LEN = 60_000;
+
+export function defaultDocData(isZh = true): WorkflowDocData {
+  return {
+    body: isZh
+      ? "# 核心主题\n\n## 一、核心思路\n- 记录灵感、脚本要点或团队决策\n- 点击上方麦克风可直接语音听写输入\n\n## 二、待办清单\n- [ ] 整理开场钩子\n- [ ] 发给 AI 员工生成初稿\n"
+      : "# Main Topic\n\n## 1. Key Ideas\n- Capture ideas, outlines, or creative notes\n- Click the microphone above to dictate by voice\n\n## 2. Action Checklist\n- [ ] Draft opening hook\n- [ ] Send to AI team for production\n",
+  };
+}
+
+export function sanitizeDocData(raw: unknown): WorkflowDocData {
+  if (!raw || typeof raw !== "object") return { body: "" };
+  const obj = raw as Record<string, unknown>;
+  const body =
+    typeof obj.body === "string"
+      ? obj.body.replace(/\r\n?/g, "\n").slice(0, MAX_DOC_BODY_LEN)
+      : "";
+  let googleUrl: string | undefined;
+  if (typeof obj.googleUrl === "string" && obj.googleUrl.trim()) {
+    try {
+      const u = new URL(obj.googleUrl.trim());
+      if (u.protocol === "https:") googleUrl = u.toString().slice(0, 500);
+    } catch {
+      /* ignore invalid URL */
+    }
+  }
+  return { body, ...(googleUrl ? { googleUrl } : {}) };
+}
+
+export function docToMarkdown(title: string, doc: WorkflowDocData): string {
+  const clean = sanitizeDocData(doc);
+  const lines: string[] = [];
+  if (title.trim()) lines.push(`# ${title.trim()}`);
+  if (clean.googleUrl) lines.push(`> Google Docs: ${clean.googleUrl}`);
+  if (lines.length > 0 && clean.body.trim()) lines.push("");
+  if (clean.body.trim()) lines.push(clean.body.trim());
+  return lines.join("\n").trim() + "\n";
+}
+
+function escapeHtmlText(s: string): string {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderInlineMarkdownHtml(line: string): string {
+  let out = escapeHtmlText(line);
+  out = out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+  return out;
+}
+
+/** Converts a Google Docs-style document node into clean standalone HTML (opens cleanly in Google Docs, Word & browsers). */
+export function docToHtml(title: string, doc: WorkflowDocData): string {
+  const clean = sanitizeDocData(doc);
+  const bodyLines = clean.body.split("\n");
+  const blocks: string[] = [];
+  let inList = false;
+  const closeList = () => {
+    if (inList) {
+      blocks.push("</ul>");
+      inList = false;
+    }
+  };
+  for (const raw of bodyLines) {
+    const line = raw.trimEnd();
+    if (!line.trim()) {
+      closeList();
+      continue;
+    }
+    if (/^---+$/.test(line.trim())) {
+      closeList();
+      blocks.push("<hr />");
+      continue;
+    }
+    const h = /^(#{1,3})\s+(.+)$/.exec(line);
+    if (h) {
+      closeList();
+      const lvl = h[1]!.length;
+      blocks.push(`<h${lvl}>${renderInlineMarkdownHtml(h[2]!)}</h${lvl}>`);
+      continue;
+    }
+    const chk = /^\s*[-*]\s+\[([ xX])\]\s+(.+)$/.exec(line);
+    if (chk) {
+      if (!inList) {
+        blocks.push('<ul style="list-style:none;padding-left:8px;">');
+        inList = true;
+      }
+      const mark = chk[1]!.toLowerCase() === "x" ? "&#9745;" : "&#9744;";
+      blocks.push(`<li>${mark} ${renderInlineMarkdownHtml(chk[2]!)}</li>`);
+      continue;
+    }
+    const li = /^\s*[-*•]\s+(.+)$/.exec(line);
+    if (li) {
+      if (!inList) {
+        blocks.push("<ul>");
+        inList = true;
+      }
+      blocks.push(`<li>${renderInlineMarkdownHtml(li[1]!)}</li>`);
+      continue;
+    }
+    closeList();
+    blocks.push(`<p>${renderInlineMarkdownHtml(line)}</p>`);
+  }
+  closeList();
+  const safeTitle = escapeHtmlText(title || "Document");
+  const linkBanner = clean.googleUrl
+    ? `<p style="font-size:12px;color:#4b5563;">Google Docs: <a href="${escapeHtmlText(clean.googleUrl)}">${escapeHtmlText(clean.googleUrl)}</a></p>`
+    : "";
+  return `<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<title>${safeTitle}</title>
+<style>
+  body { font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; max-width: 780px; margin: 36px auto; padding: 0 24px; line-height: 1.7; color: #1a1814; }
+  h1 { font-size: 26px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
+  h2 { font-size: 20px; margin-top: 24px; }
+  h3 { font-size: 16px; margin-top: 18px; }
+  code { background: #f3f4f6; padding: 2px 5px; border-radius: 4px; font-family: Consolas, monospace; }
+  hr { border: none; border-top: 1px solid #e5e7eb; margin: 20px 0; }
+</style>
+</head>
+<body>
+<h1>${safeTitle}</h1>
+${linkBanner}
+${blocks.join("\n")}
+</body>
+</html>`;
 }
 
 // =================================================================================================
@@ -418,7 +566,7 @@ export interface PackedMediaItem {
 
 export interface PackedMindMapNode {
   tempId: string;
-  kind: Extract<WorkflowNodeKind, "idea" | "table" | "board" | "asset" | "input" | "output">;
+  kind: Extract<WorkflowNodeKind, "idea" | "table" | "board" | "doc" | "asset" | "input" | "output">;
   title: string;
   x: number;
   y: number;
@@ -428,8 +576,10 @@ export interface PackedMindMapNode {
   content?: string;
   ideaColor?: WorkflowIdeaColor;
   ideaStage?: WorkflowIdeaStage;
+  stickyMode?: boolean;
   sourceUrl?: string;
   tableData?: WorkflowTableData;
+  docData?: WorkflowDocData;
   boardData?: WorkflowBoardData;
   /** Maps board image item `id` -> archive path inside `media/` for lossless PureRef board packing. */
   boardImageArchiveMap?: Record<string, string>;
@@ -454,7 +604,7 @@ export interface MindMapPackManifest {
   edges: PackedMindMapEdge[];
 }
 
-const PACKABLE_KINDS = new Set<WorkflowNodeKind>(["idea", "table", "board", "asset", "input", "output"]);
+const PACKABLE_KINDS = new Set<WorkflowNodeKind>(["idea", "table", "board", "doc", "asset", "input", "output"]);
 
 export function buildMindMapPackManifest(
   name: string,
@@ -504,8 +654,10 @@ export function buildMindMapPackManifest(
       ...(n.config.content ? { content: n.config.content } : {}),
       ...(n.config.ideaColor ? { ideaColor: n.config.ideaColor } : {}),
       ...(n.config.ideaStage ? { ideaStage: n.config.ideaStage } : {}),
+      ...(n.config.stickyMode ? { stickyMode: true } : {}),
       ...(n.config.sourceUrl ? { sourceUrl: n.config.sourceUrl } : {}),
       ...(n.config.tableData ? { tableData: sanitizeTableData(n.config.tableData) } : {}),
+      ...(n.config.docData ? { docData: sanitizeDocData(n.config.docData) } : {}),
       ...(cleanBoard ? { boardData: cleanBoard } : {}),
       ...(Object.keys(boardImageArchiveMap).length > 0 ? { boardImageArchiveMap } : {}),
       ...(mediaFiles.length > 0 ? { mediaFiles } : {}),
@@ -568,8 +720,10 @@ export function parseMindMapPackManifest(rawJson: string): MindMapPackManifest {
       ...(typeof r.content === "string" ? { content: r.content.slice(0, 40_000) } : {}),
       ...(typeof r.ideaColor === "string" ? { ideaColor: r.ideaColor as WorkflowIdeaColor } : {}),
       ...(typeof r.ideaStage === "string" ? { ideaStage: r.ideaStage as WorkflowIdeaStage } : {}),
+      ...(r.stickyMode === true ? { stickyMode: true } : {}),
       ...(typeof r.sourceUrl === "string" ? { sourceUrl: r.sourceUrl } : {}),
       ...(r.tableData ? { tableData: sanitizeTableData(r.tableData) } : {}),
+      ...(r.docData ? { docData: sanitizeDocData(r.docData) } : {}),
       ...(r.boardData ? { boardData: sanitizeBoardData(r.boardData) } : {}),
       ...(r.boardImageArchiveMap && typeof r.boardImageArchiveMap === "object"
         ? {

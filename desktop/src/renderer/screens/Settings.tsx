@@ -21,6 +21,7 @@ import { BrowserExtensionsSettings } from "./SettingsExtensions";
 import { UpdateCard, useUpdateDot } from "./SettingsUpdate";
 import { RunSettings } from "./Execution";
 import { LanguageSwitch } from "../components/LanguageSwitch";
+import { ThemeSwitch } from "../components/ThemeSwitch";
 import { MakerCard } from "../components/MakerCredit";
 import { getLocale, t } from "@shared/i18n";
 import { CREDITS, pick } from "@content/index";
@@ -113,6 +114,12 @@ function General() {
     <>
       <Card title={t("Ngôn ngữ")} sub={t("Đổi là có hiệu lực ngay trên mọi màn, thông báo và menu khay; lưu cho lần mở sau.")}>
         <LanguageSwitch origin="settings" size="md" />
+      </Card>
+      <Card
+        title={getLocale() === "zh" ? "夜间 / 白天模式" : "Day & Night Theme"}
+        sub={getLocale() === "zh" ? "熬夜工作推荐开启护眼夜间模式，标题栏与思维导图画布会同步变色。" : "Switch between Light, eye-friendly Dark, or Follow System across all windows."}
+      >
+        <ThemeSwitch size="md" />
       </Card>
       <Card title={t("Thư viện")} sub={t("Ảnh và video tải về được lưu thẳng vào thư mục này, chia theo tháng và theo lô.")}>
         <div className="flex flex-wrap items-center gap-3">

@@ -1,4 +1,4 @@
-import { AtSign, BookOpen, Check, CheckCheck, Copy, Crown, FolderKanban, GitBranch, Library, Lightbulb, List, MessageSquare, MessagesSquare, Pause, Play, Plus, RefreshCw, Save, Send, Settings2, Trash2, Users, Workflow } from "lucide-react";
+import { AtSign, BookOpen, Check, CheckCheck, Copy, Crown, Download, FolderKanban, GitBranch, Library, Lightbulb, List, MessageSquare, MessagesSquare, Pause, Pencil, Play, Plus, RefreshCw, Save, Send, Settings2, Trash2, Upload, Users, Workflow } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   clampGroupRounds,
@@ -28,9 +28,11 @@ import {
   collectBranchContext,
   DEFAULT_TOOL_WEB_URL,
   DEFAULT_WORKFLOW_GRAPH_ID,
+  defaultDocData,
   extractIdeasFromReply,
   getMountedBrowserTools,
   layoutDockedGroupMembers,
+  layoutIdeaHierarchy,
   looksLikeSpreadsheetText,
   parseClipboardContent,
   parseDelimitedTable,
@@ -38,7 +40,9 @@ import {
   type OpenToolBrowserResult,
   type WorkflowAssetSyncResult,
   type WorkflowBoardData,
+  type WorkflowDocData,
   type WorkflowGraph,
+  type WorkflowIdeaColor,
   type WorkflowNode,
   type WorkflowNodeAttachment,
   type WorkflowNodeKind,
@@ -46,6 +50,7 @@ import {
   type WorkflowPortSide,
   type WorkflowPreset,
   type WorkflowStepState,
+  type WorkflowTableData,
 } from "@shared/workflow";
 import { Band, EmployeeAvatar, Select, TextArea } from "../components/EmployeeBits";
 import { mergeDictatedText } from "@shared/voice";
@@ -54,6 +59,8 @@ import { AutoSpeakToggle, SpeakReplyButton, VoiceInputButton } from "../componen
 import { FirefoxReplyDispatchBar } from "./SettingsApproverFirefox";
 import { GroupMindMap } from "../components/GroupMindMap";
 import { ImportMindMapDialog, SendMindMapToMuseDialog } from "../components/MindMapMuseBridgeDialogs";
+import { MindMapDocModal, MindMapSheetModal, VoiceIdeaModal } from "../components/MindMapDocSheetEditor";
+import { ExportProjectDialog, ImportProjectDialog, RenameProjectDialog } from "../components/ProjectManageDialogs";
 import { PureRefBoardView } from "../components/PureRefBoardView";
 import { WorkflowCanvas } from "../components/WorkflowCanvas";
 import { WorkflowLibraryPane } from "../components/WorkflowLibraryPane";
@@ -146,7 +153,13 @@ export function EmployeeGroups({
   const [newProjectName, setNewProjectName] = useState("");
   const [newProjectDesc, setNewProjectDesc] = useState("");
   const [newProjectTemplate, setNewProjectTemplate] = useState<"blank" | "brainstorm_starter" | "christian_studio" | "studio_pipeline">("brainstorm_starter");
+  const [renameProjectOpen, setRenameProjectOpen] = useState(false);
+  const [exportProjectOpen, setExportProjectOpen] = useState(false);
+  const [importProjectOpen, setImportProjectOpen] = useState(false);
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
+  const [voiceModalOpen, setVoiceModalOpen] = useState(false);
+  const [openDocNodeId, setOpenDocNodeId] = useState<string | null>(null);
+  const [openSheetNodeId, setOpenSheetNodeId] = useState<string | null>(null);
   const [forceRemoveEmpTarget, setForceRemoveEmpTarget] = useState<EmployeeView | null>(null);
   const [loginBindEmp, setLoginBindEmp] = useState<EmployeeView | null>(null);
   const [importMindMapOpen, setImportMindMapOpen] = useState(false);
@@ -1513,6 +1526,152 @@ export function EmployeeGroups({
     }
   };
 
+  const handleRenameProject = async (nextName: string, nextDesc: string) => {
+    try {
+      await wfProjects.renameProject(wfGraphId, nextName, nextDesc);
+      pushToast(
+        { tone: "ok", title: getLocale() === "zh" ? `项目已改名为「${nextName}」` : `Renamed project to "${nextName}"` },
+        3000,
+      );
+    } catch (err) {
+      pushToast({ tone: "danger", title: errText(err) }, 4500);
+    }
+  };
+
+  const handleAutoLayoutTree = async () => {
+    if (!workflowGraph) return;
+    const anchor = selectedNodeIds.length === 1 ? selectedNodeIds[0]! : null;
+    const moves = layoutIdeaHierarchy(workflowGraph.nodes, workflowGraph.edges, anchor);
+    if (moves.length === 0) {
+      pushToast(
+        {
+          tone: "info",
+          title: getLocale() === "zh" ? "画布中暂无可整理的便签 / 想法 / 文档节点" : "No notes/docs to arrange",
+        },
+        3000,
+      );
+      return;
+    }
+    await wfMoveNodes(moves);
+    pushToast(
+      {
+        tone: "ok",
+        title: getLocale() === "zh" ? `已按一级/二级层级自动整理 ${moves.length} 个节点` : `Arranged ${moves.length} mind-map nodes`,
+      },
+      3000,
+    );
+  };
+
+  const handleToggleStickyMode = async (node: WorkflowNode) => {
+    await wfSaveNode(node.id, {
+      config: { ...node.config, stickyMode: !node.config.stickyMode },
+    });
+  };
+
+  const handleOpenGoogleUrl = (url: string, title: string) => {
+    void call<OpenToolBrowserResult>(
+      "workflow.openToolBrowser",
+      { graphId: wfGraphId, url, mode: "builtin_session" },
+      { quiet: true },
+    )
+      .then((res) => {
+        pushToast(
+          {
+            tone: "ok",
+            title: getLocale() === "zh" ? `已在内置浏览器打开：${title}` : `Opened in built-in browser: ${title}`,
+            body: res?.url,
+          },
+          3500,
+        );
+      })
+      .catch((err) => pushToast({ tone: "danger", title: errText(err) }, 4500));
+  };
+
+  const activeDocNode = useMemo(
+    () => (openDocNodeId && workflowGraph ? workflowGraph.nodes.find((n) => n.id === openDocNodeId && n.kind === "doc") ?? null : null),
+    [openDocNodeId, workflowGraph],
+  );
+
+  const activeSheetNode = useMemo(
+    () => (openSheetNodeId && workflowGraph ? workflowGraph.nodes.find((n) => n.id === openSheetNodeId && n.kind === "table") ?? null : null),
+    [openSheetNodeId, workflowGraph],
+  );
+
+  const handleSaveDoc = async (nodeId: string, nextTitle: string, docData: WorkflowDocData) => {
+    const existing = workflowGraph?.nodes.find((n) => n.id === nodeId);
+    await wfSaveNode(nodeId, {
+      title: nextTitle,
+      config: { ...(existing?.config ?? {}), docData, ...(docData.googleUrl ? { sourceUrl: docData.googleUrl } : {}) },
+    });
+  };
+
+  const handleSaveSheet = async (nodeId: string, nextTitle: string, tableData: WorkflowTableData, sourceUrl: string) => {
+    const existing = workflowGraph?.nodes.find((n) => n.id === nodeId);
+    await wfSaveNode(nodeId, {
+      title: nextTitle,
+      config: { ...(existing?.config ?? {}), tableData, ...(sourceUrl ? { sourceUrl } : { sourceUrl: undefined }) },
+    });
+  };
+
+  const handleCreateStickyFromVoice = async (title: string, note: string, color: WorkflowIdeaColor) => {
+    const pos = nextLibraryPlacePos();
+    await wfCreateNode({
+      kind: "idea",
+      title,
+      x: pos.x,
+      y: pos.y,
+      config: { note, ideaColor: color, ideaStage: "spark", stickyMode: true },
+    });
+  };
+
+  const handleAppendVoiceToNode = async (node: WorkflowNode, spoken: string) => {
+    if (node.kind === "doc") {
+      const cur = node.config.docData ?? defaultDocData(getLocale() === "zh");
+      const nextBody = cur.body.trim() ? `${cur.body.trim()}\n\n${spoken}` : spoken;
+      await wfSaveNode(node.id, { config: { ...node.config, docData: { ...cur, body: nextBody } } });
+    } else {
+      const curNote = (node.config.note ?? "").trim();
+      const nextNote = curNote ? `${curNote}\n${spoken}` : spoken;
+      await wfSaveNode(node.id, { config: { ...node.config, note: nextNote } });
+    }
+    pushToast({ tone: "ok", title: getLocale() === "zh" ? `已语音追加到「${node.title}」` : `Appended to "${node.title}"` }, 3000);
+  };
+
+  const handleCreateVoiceOutline = async (text: string, color: WorkflowIdeaColor, stickyMode: boolean) => {
+    const parentId =
+      selectedNodeIds.length === 1 && workflowGraph?.nodes.find((n) => n.id === selectedNodeIds[0] && n.kind === "idea")
+        ? selectedNodeIds[0]!
+        : null;
+    const res = await call<{ createdNodes: WorkflowNode[]; rootNodeId: string }>(
+      "workflow.spawnSpokenOutline",
+      { graphId: wfGraphId, parentNodeId: parentId, text, stickyMode, ideaColor: color },
+      { quiet: true },
+    );
+    await wfProjects.reloadActive();
+    if (res?.rootNodeId) setSelectedNodeIds([res.rootNodeId]);
+    pushToast(
+      {
+        tone: "ok",
+        title:
+          getLocale() === "zh"
+            ? `已由语音生成 ${res?.createdNodes?.length ?? 1} 个层级思维导图节点`
+            : `Created ${res?.createdNodes?.length ?? 1} hierarchy nodes from voice`,
+      },
+      3500,
+    );
+  };
+
+  const handleCreateDocFromVoice = async (title: string, body: string) => {
+    const pos = nextLibraryPlacePos();
+    await wfCreateNode({
+      kind: "doc",
+      title,
+      x: pos.x,
+      y: pos.y,
+      config: { docData: { body } },
+    });
+  };
+
   const activeBoardNode = useMemo(
     () => (openBoardNodeId && workflowGraph ? workflowGraph.nodes.find((n) => n.id === openBoardNodeId && n.kind === "board") ?? null : null),
     [openBoardNodeId, workflowGraph],
@@ -1569,17 +1728,46 @@ export function EmployeeGroups({
               {(wfProjects.projects.length > 0
                 ? wfProjects.projects
                 : [{ id: wfGraphId, name: workflowGraph?.name ?? t("Sơ đồ đội ngũ AI"), nodeCount: workflowGraph?.nodes.length ?? 0 }]
-              ).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.nodeCount})
-                </option>
-              ))}
+              ).map((p) => {
+                const displayName =
+                  p.name === "Sơ đồ vận hành đội ngũ AI"
+                    ? getLocale() === "zh"
+                      ? "AI 团队思维导图"
+                      : "AI Team Mind Map"
+                    : p.name;
+                return (
+                  <option key={p.id} value={p.id}>
+                    {displayName} ({p.nodeCount})
+                  </option>
+                );
+              })}
             </Select>
+            <IconButton
+              label={getLocale() === "zh" ? "重命名当前项目" : "Rename Project"}
+              size="sm"
+              onClick={() => setRenameProjectOpen(true)}
+            >
+              <Pencil className="size-3.5" />
+            </IconButton>
             <IconButton label={t("Tạo dự án sơ đồ mới")} size="sm" onClick={() => setNewProjectOpen(true)}>
               <Plus className="size-3.5" />
             </IconButton>
             <IconButton label={t("Nhân bản dự án hiện tại")} size="sm" onClick={() => void handleDuplicateProject()}>
               <Copy className="size-3.5" />
+            </IconButton>
+            <IconButton
+              label={getLocale() === "zh" ? "导出当前项目 (.nmpack / Markdown / JSON)" : "Export Project"}
+              size="sm"
+              onClick={() => setExportProjectOpen(true)}
+            >
+              <Download className="size-3.5" />
+            </IconButton>
+            <IconButton
+              label={getLocale() === "zh" ? "导入项目 / 灵感包为新项目" : "Import Project"}
+              size="sm"
+              onClick={() => setImportProjectOpen(true)}
+            >
+              <Upload className="size-3.5" />
             </IconButton>
             {wfProjects.projects.length > 1 && (
               <IconButton label={t("Xoá dự án hiện tại")} size="sm" onClick={() => setDeleteProjectOpen(true)}>
@@ -1754,6 +1942,11 @@ export function EmployeeGroups({
                 onSendMindMapToMuse={(mode, nid) => setSendMuseDialog({ mode, nodeId: nid ?? null })}
                 onOpenImportMindMap={() => setImportMindMapOpen(true)}
                 onOpenBoard={(nid) => setOpenBoardNodeId(nid)}
+                onOpenDoc={(node) => setOpenDocNodeId(node.id)}
+                onOpenSheet={(node) => setOpenSheetNodeId(node.id)}
+                onOpenVoiceNote={() => setVoiceModalOpen(true)}
+                onAutoLayoutTree={() => void handleAutoLayoutTree()}
+                onToggleStickyMode={(node) => void handleToggleStickyMode(node)}
                 onExportPack={(ids) => void handleExportPack(ids)}
                 onImportPack={(mode, pos) => void handleImportPack(mode, pos)}
                 onPickImagePackAt={(mode, tid, pos) => void handlePickImagePackAt(mode, tid, pos)}
@@ -2303,6 +2496,77 @@ export function EmployeeGroups({
         confirmLabel={t("Xoá dự án")}
         onConfirm={() => void handleDeleteProject()}
         onCancel={() => setDeleteProjectOpen(false)}
+      />
+
+      <RenameProjectDialog
+        open={renameProjectOpen}
+        onClose={() => setRenameProjectOpen(false)}
+        initialName={
+          workflowGraph?.name === "Sơ đồ vận hành đội ngũ AI"
+            ? getLocale() === "zh"
+              ? "AI 团队思维导图"
+              : "AI Team Mind Map"
+            : (workflowGraph?.name ?? "")
+        }
+        initialDescription={workflowGraph?.description ?? ""}
+        onSave={handleRenameProject}
+      />
+
+      <ExportProjectDialog
+        open={exportProjectOpen}
+        onClose={() => setExportProjectOpen(false)}
+        graphId={wfGraphId}
+        projectName={
+          workflowGraph?.name === "Sơ đồ vận hành đội ngũ AI"
+            ? getLocale() === "zh"
+              ? "AI 团队思维导图"
+              : "AI Team Mind Map"
+            : (workflowGraph?.name ?? "New-muse")
+        }
+      />
+
+      <ImportProjectDialog
+        open={importProjectOpen}
+        onClose={() => setImportProjectOpen(false)}
+        graphId={wfGraphId}
+        onImported={async (createdGraphId) => {
+          await wfProjects.reloadProjects();
+          if (createdGraphId) {
+            wfProjects.switchProject(createdGraphId);
+            setSelectedNodeIds([]);
+            setSelectedEdgeId(null);
+          } else {
+            await wfProjects.reloadActive();
+          }
+        }}
+      />
+
+      <VoiceIdeaModal
+        open={voiceModalOpen}
+        onClose={() => setVoiceModalOpen(false)}
+        selectedNode={inspectedNode}
+        onCreateSticky={handleCreateStickyFromVoice}
+        onAppendToSelected={handleAppendVoiceToNode}
+        onCreateOutlineTree={handleCreateVoiceOutline}
+        onCreateDoc={handleCreateDocFromVoice}
+      />
+
+      <MindMapDocModal
+        node={activeDocNode}
+        graphId={wfGraphId}
+        onClose={() => setOpenDocNodeId(null)}
+        onSave={handleSaveDoc}
+        onOpenGoogleUrl={handleOpenGoogleUrl}
+        onSendToMuse={(nid) => setSendMuseDialog({ mode: "branch", nodeId: nid })}
+      />
+
+      <MindMapSheetModal
+        node={activeSheetNode}
+        graphId={wfGraphId}
+        onClose={() => setOpenSheetNodeId(null)}
+        onSave={handleSaveSheet}
+        onOpenGoogleUrl={handleOpenGoogleUrl}
+        onSendToMuse={(nid) => setSendMuseDialog({ mode: "branch", nodeId: nid })}
       />
 
       <QuickLoginBindAccountDialog

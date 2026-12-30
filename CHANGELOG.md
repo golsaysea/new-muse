@@ -5,6 +5,10 @@ All notable changes to New-muse, newest first. Downloads and notes:
 
 <!-- Generated from content/site.ts (RELEASES) by `bun scripts/changelog.ts`. Edit the release notes there, not here. -->
 
+## 1.0.23 — 2026-12-30
+
+- Add Day / Night / Follow-System appearance switching (sidebar footer quick switcher + Settings → General) with an eye-friendly deep charcoal night palette and live Windows titlebar overlay & nativeTheme sync; replace all app, taskbar, tray, website, and Inno Setup installer welcome & progress icons with a cute Moon & Stars glass-jelly M icon backed by a Windows-standard multi-resolution hybrid `icon.ico` (32-bit DIB frames for 16–128px + 256px PNG, fixing taskbar fallback to the default Electron icon) and guard dev-mode login items; add Mind-Map Voice Dictation (`Voice Note`), colorful sticky-note cards, automatic L1/L2/L3 hierarchy depth badges & 1-click Auto Tree layout; add Google Docs-style full document nodes (`+ Google Doc`, rich toolbar, voice dictation, `.doc`/`.html`/`.md` export, cloud link launch) and upgraded Google Sheets-style full modal spreadsheet editors (`A/B/C` columns, TSV copy, `.csv` export, cloud link launch); and add complete Mind-Map project rename, multi-format project export (`.nmpack.zip` / `.md` / `.json`), and import-as-new-project controls.
+
 ## 1.0.22 — 2026-12-30
 
 - Upgrade Mind-Map Studio groups with drag-in auto-join & docking, 1-click Expand/Fold large full-size Employee cards neatly arranged beneath the group inside a soft department tray (with individual right-click control on every card), drag-out free positioning while preserving group membership badges, and 1-click Dock recall; add Canva as a dedicated persistent-session platform across Accounts, Cookie Burn-Sync, and Mind-Map browser components; and add a Local Unpacked Chrome Extension Manager under Settings → Browser Extensions supporting MV2/MV3 extensions across Muse, Canva, ChatGPT, and Flow windows with a native Extensions top menu bar to open Popup and Options UIs directly inside each session.
